@@ -28,6 +28,7 @@ export interface ShowPageResponse {
 }
 
 const GDATA_CACHE = new Map<string, GDataItem>();
+const GDATA_IN_FLIGHT = new Map<string, Promise<GDataItem | null>>();
 const FAVCAT_STORAGE_KEY = 'core.favcats.v1';
 
 export const FAVCAT_COLORS: readonly string[] = [
@@ -85,6 +86,7 @@ export async function fetchGDataBatch(
   entries: ReadonlyArray<{ gid: number; token: string }>,
 ): Promise<Map<string, GDataItem>> {
   const result = new Map<string, GDataItem>();
+  const pendingWaiters: Array<{ key: string; promise: Promise<GDataItem | null> }> = [];
   const missing: Array<[number, string]> = [];
 
   for (const item of entries) {
@@ -92,7 +94,14 @@ export async function fetchGDataBatch(
     const cached = GDATA_CACHE.get(key);
     if (cached) {
       result.set(key, cached);
-    } else if (!missing.some(([g]) => g === item.gid)) {
+      continue;
+    }
+    const inFlight = GDATA_IN_FLIGHT.get(key);
+    if (inFlight) {
+      pendingWaiters.push({ key, promise: inFlight });
+      continue;
+    }
+    if (!missing.some(([g]) => g === item.gid)) {
       missing.push([item.gid, item.token]);
     }
   }
@@ -100,7 +109,7 @@ export async function fetchGDataBatch(
   const endpoint = getApiEndpoint();
   for (let i = 0; i < missing.length; i += 25) {
     const chunk = missing.slice(i, i + 25);
-    const res = await queuedRequest({
+    const chunkPromise = queuedRequest({
       method: 'POST',
       url: endpoint,
       headers: { 'Content-Type': 'application/json' },
@@ -110,20 +119,50 @@ export async function fetchGDataBatch(
         namespace: 1,
       }),
       priority: 4,
-    });
-    if (res.status < 200 || res.status >= 300) continue;
-    try {
-      const parsed = JSON.parse(res.text) as {
-        gmetadata?: Array<GDataItem & { error?: string }>;
-      };
-      for (const meta of parsed.gmetadata ?? []) {
-        if (!meta || meta.error || typeof meta.gid !== 'number') continue;
-        const key = `${meta.gid}.${(meta.token || '').toLowerCase()}`;
-        GDATA_CACHE.set(key, meta);
-        result.set(key, meta);
+      kind: 'api',
+    })
+      .then((res) => {
+        const map = new Map<string, GDataItem>();
+        if (res.status < 200 || res.status >= 300) return map;
+        try {
+          const parsed = JSON.parse(res.text) as {
+            gmetadata?: Array<GDataItem & { error?: string }>;
+          };
+          for (const meta of parsed.gmetadata ?? []) {
+            if (!meta || meta.error || typeof meta.gid !== 'number') continue;
+            const key = `${meta.gid}.${(meta.token || '').toLowerCase()}`;
+            GDATA_CACHE.set(key, meta);
+            map.set(key, meta);
+          }
+        } catch {
+          // Ignore malformed chunk
+        }
+        return map;
+      })
+      .finally(() => {
+        for (const [gid, token] of chunk) {
+          GDATA_IN_FLIGHT.delete(`${gid}.${token.toLowerCase()}`);
+        }
+      });
+
+    for (const [gid, token] of chunk) {
+      const key = `${gid}.${token.toLowerCase()}`;
+      const p = chunkPromise.then((map) => map.get(key) ?? null);
+      GDATA_IN_FLIGHT.set(key, p);
+      pendingWaiters.push({ key, promise: p });
+    }
+  }
+
+  if (pendingWaiters.length > 0) {
+    const settled = await Promise.allSettled(
+      pendingWaiters.map((w) => w.promise),
+    );
+    for (let i = 0; i < settled.length; i += 1) {
+      const outcome = settled[i];
+      const waiter = pendingWaiters[i];
+      if (outcome?.status === 'fulfilled' && outcome.value && waiter) {
+        result.set(waiter.key, outcome.value);
       }
-    } catch {
-      // Ignore malformed chunk
     }
   }
 
@@ -148,6 +187,7 @@ export async function fetchShowPage(params: {
       showkey: params.showkey,
     }),
     priority: 8,
+    kind: 'api',
   });
   if (res.status < 200 || res.status >= 300) {
     throw new Error(`showpage HTTP ${res.status}`);

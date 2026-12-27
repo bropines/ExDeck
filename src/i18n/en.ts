@@ -261,6 +261,17 @@ export const EN = {
   'fav.noHits': 'No favorites found on this page',
   'fav.items': 'items',
   'fav.pages': 'pages',
+  'antiban.title': 'Anti-ban guard',
+  'antiban.profile': 'Request profile',
+  'antiban.profile.safe': 'Safe',
+  'antiban.profile.balanced': 'Balanced',
+  'antiban.profile.fast': 'Fast',
+  'antiban.status': 'Status',
+  'antiban.ok': 'OK',
+  'antiban.cooldown': 'Cooldown',
+  'antiban.reset': 'Reset',
+  'antiban.toast': 'Rate limit detected — requests paused',
+  'ap.delayMs': 'Page delay (ms)',
 } as const;
 
 export type UiKey = keyof typeof EN;

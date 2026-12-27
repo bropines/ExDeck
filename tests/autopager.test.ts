@@ -109,13 +109,13 @@ describe('normalizeAutopagerSettings & storage', () => {
     );
   });
 
-  test('clamps maxPages to 0..500 and delayMs to 150..5000', () => {
+  test('clamps maxPages to 0..500 and delayMs to 500..10000', () => {
     expect(
       normalizeAutopagerSettings({ maxPages: -10, delayMs: 50 }),
     ).toEqual({
       ...DEFAULT_AUTOPAGER_SETTINGS,
       maxPages: 0,
-      delayMs: 150,
+      delayMs: 500,
     });
 
     expect(
@@ -123,15 +123,15 @@ describe('normalizeAutopagerSettings & storage', () => {
     ).toEqual({
       ...DEFAULT_AUTOPAGER_SETTINGS,
       maxPages: 500,
-      delayMs: 5000,
+      delayMs: 10000,
     });
 
     expect(
-      normalizeAutopagerSettings({ maxPages: 12.7, delayMs: 420.4 }),
+      normalizeAutopagerSettings({ maxPages: 12.7, delayMs: 1420.4 }),
     ).toEqual({
       ...DEFAULT_AUTOPAGER_SETTINGS,
       maxPages: 13,
-      delayMs: 420,
+      delayMs: 1420,
     });
 
     expect(
@@ -153,7 +153,7 @@ describe('normalizeAutopagerSettings & storage', () => {
       ...DEFAULT_AUTOPAGER_SETTINGS,
       infiniteList: false,
       maxPages: 500,
-      delayMs: 150,
+      delayMs: 500,
       fullWidth: true,
     });
     expect(loadAutopagerSettings()).toEqual(saved);

@@ -19,9 +19,9 @@ export const DEFAULT_AUTOPAGER_SETTINGS: AutopagerSettings = {
   infiniteList: true,
   moreThumbs: true,
   commentPauseControl: true,
-  prefetchNext: true,
-  maxPages: 0,
-  delayMs: 400,
+  prefetchNext: false,
+  maxPages: 15,
+  delayMs: 1500,
   liveUrlUpdate: false,
   adsBeGone: true,
   fullWidth: false,
@@ -56,8 +56,8 @@ export function normalizeAutopagerSettings(raw: unknown): AutopagerSettings {
     maxPages: clampInt(input.maxPages, 0, 500, DEFAULT_AUTOPAGER_SETTINGS.maxPages),
     delayMs: clampInt(
       input.delayMs,
-      150,
-      5000,
+      500,
+      10000,
       DEFAULT_AUTOPAGER_SETTINGS.delayMs,
     ),
     liveUrlUpdate: asBool(

@@ -19,6 +19,14 @@ import {
 import { notifySurfaceOpen, registerSurface } from '@/ui/surfaces';
 import { gmCopy } from '@/core/gm';
 import {
+  getCooldownRemainingMs,
+  getRateLimitProfile,
+  onRateLimitChange,
+  resetRateLimitCooldown,
+  setRateLimitProfile,
+  type RateLimitProfile,
+} from '@/core/queue';
+import {
   isModuleEnabled,
   listModules,
   onRegistryChange,
@@ -305,6 +313,7 @@ interface HubSyncRefs {
     string,
     { sw: HTMLButtonElement; badgeEl: HTMLSpanElement }
   >;
+  updateAntibanStatus: (() => void) | null;
 }
 
 function updateModuleBadge(badgeEl: HTMLSpanElement, enabled: boolean): void {
@@ -788,7 +797,65 @@ function buildFiltersTab(): HTMLElement {
   return el('div', { className: 'ehx-hub-stack' }, [filtersCard, dataCard]);
 }
 
-function buildToolsTab(): HTMLElement {
+function buildToolsTab(refs: HubSyncRefs): HTMLElement {
+  // 0. Anti-ban card
+  const antibanBadge = badge({ text: t('antiban.ok'), variant: 'success' });
+  const resetCooldownBtn = button({
+    label: t('antiban.reset'),
+    variant: 'outline',
+    size: 'sm',
+    onClick: () => {
+      resetRateLimitCooldown();
+      updateAntibanStatus();
+    },
+  });
+
+  const updateAntibanStatus = () => {
+    const remainingMs = getCooldownRemainingMs();
+    if (remainingMs > 0) {
+      const secs = Math.max(1, Math.ceil(remainingMs / 1000));
+      antibanBadge.textContent = `${t('antiban.cooldown')} ${secs}s`;
+      antibanBadge.className = 'ehx-ui-badge ehx-ui-badge--destructive';
+      resetCooldownBtn.hidden = false;
+    } else {
+      antibanBadge.textContent = t('antiban.ok');
+      antibanBadge.className = 'ehx-ui-badge ehx-ui-badge--success';
+      resetCooldownBtn.hidden = true;
+    }
+  };
+  refs.updateAntibanStatus = updateAntibanStatus;
+  updateAntibanStatus();
+
+  const profileControl = segmented({
+    value: getRateLimitProfile(),
+    options: (['safe', 'balanced', 'fast'] as const).map((id) => ({
+      value: id,
+      label: t(`antiban.profile.${id}`),
+    })),
+    onChange: (next) => {
+      setRateLimitProfile(next as RateLimitProfile);
+    },
+  });
+
+  const antibanCard = card({
+    title: t('antiban.title'),
+    content: [
+      el('div', { className: 'ehx-hub-stack' }, [
+        settingRow({
+          label: t('antiban.profile'),
+          control: profileControl,
+        }),
+        settingRow({
+          label: t('antiban.status'),
+          control: el('div', { className: 'ehx-hub-mod-right' }, [
+            antibanBadge,
+            resetCooldownBtn,
+          ]),
+        }),
+      ]),
+    ],
+  });
+
   // 1. Tag Autocomplete card
   const tsSettings = loadTagSuggestSettings();
   const chipsSwitch = switchControl({
@@ -855,6 +922,22 @@ function buildToolsTab(): HTMLElement {
       saveAutopagerSettings({ maxPages: val });
     },
   });
+  const delayMsInput = input({
+    type: 'number',
+    value: String(ap.delayMs),
+    className: 'ehx-hub-num',
+    onChange: () => {
+      const raw = Number.parseInt(delayMsInput.value, 10);
+      const val = Number.isFinite(raw)
+        ? Math.max(500, Math.min(10000, raw))
+        : ap.delayMs;
+      delayMsInput.value = String(val);
+      saveAutopagerSettings({ delayMs: val });
+    },
+  });
+  delayMsInput.setAttribute('min', '500');
+  delayMsInput.setAttribute('max', '10000');
+  delayMsInput.setAttribute('step', '100');
 
   const apCard = card({
     title: t('mod.gallery.autopager.name'),
@@ -897,6 +980,7 @@ function buildToolsTab(): HTMLElement {
           }),
         }),
         settingRow({ label: t('ap.maxPages'), control: maxPagesInput }),
+        settingRow({ label: t('ap.delayMs'), control: delayMsInput }),
       ]),
     ],
   });
@@ -940,7 +1024,12 @@ function buildToolsTab(): HTMLElement {
     ],
   });
 
-  return el('div', { className: 'ehx-hub-stack' }, [tagCard, apCard, enhCard]);
+  return el('div', { className: 'ehx-hub-stack' }, [
+    antibanCard,
+    tagCard,
+    apCard,
+    enhCard,
+  ]);
 }
 
 export function openSettingsHub(initialTab: SettingsTabId = 'appearance'): void {
@@ -954,17 +1043,20 @@ export function openSettingsHub(initialTab: SettingsTabId = 'appearance'): void 
   let currentTab: SettingsTabId = initialTab;
   let unsubRegistry: (() => void) | null = null;
   let unsubLang: (() => void) | null = null;
+  let unsubRateLimit: (() => void) | null = null;
 
   const refs: HubSyncRefs = {
     masterSwitch: null,
     themeControlsWrap: null,
     moduleRows: new Map(),
+    updateAntibanStatus: null,
   };
 
   function buildTabs(): HTMLElement {
     refs.masterSwitch = null;
     refs.themeControlsWrap = null;
     refs.moduleRows.clear();
+    refs.updateAntibanStatus = null;
 
     return tabs({
       value: currentTab,
@@ -997,7 +1089,7 @@ export function openSettingsHub(initialTab: SettingsTabId = 'appearance'): void 
         {
           value: 'tools',
           label: t('settings.tab.tools'),
-          content: () => buildToolsTab(),
+          content: () => buildToolsTab(refs),
         },
       ],
     });
@@ -1023,11 +1115,18 @@ export function openSettingsHub(initialTab: SettingsTabId = 'appearance'): void 
       unsubRegistry = null;
       unsubLang?.();
       unsubLang = null;
+      unsubRateLimit?.();
+      unsubRateLimit = null;
       activeDialog = null;
     },
   });
 
   activeDialog.open();
+
+  unsubRateLimit = onRateLimitChange(() => {
+    if (!activeDialog?.isOpen()) return;
+    refs.updateAntibanStatus?.();
+  });
 
   unsubRegistry = onRegistryChange(() => {
     if (!activeDialog?.isOpen()) return;

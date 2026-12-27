@@ -5,6 +5,7 @@ import {
   parseRatingSprite,
   type GDataItem,
 } from '@/core/api';
+import { isRateLimited } from '@/core/queue';
 import { isGalleryListLike } from '@/core/router';
 import type { EhxModule, ModuleContext } from '@/core/types';
 import { resolveLang, t } from '@/i18n';
@@ -44,9 +45,9 @@ export * from './historyModal';
 const KIT_STYLE_ID = 'ehx-tracker-kit';
 const PAGE_STYLE_ID = 'ehx-tracker-page-styles';
 const MUTATION_DEBOUNCE_MS = 180;
-const HOVER_DELAY_MS = 220;
-const BATCH_OPEN_LIMIT = 10;
-const BATCH_OPEN_INTERVAL_MS = 400;
+const HOVER_DELAY_MS = 450;
+const BATCH_OPEN_LIMIT = 5;
+const BATCH_OPEN_INTERVAL_MS = 1800;
 const VIEWPORT_PAD = 12;
 
 const TRACKER_KIT_CSS = `
@@ -668,6 +669,10 @@ function mountListTracker(): () => void {
   activeRefresh = scanAndRender;
 
   const runBatchOpen = () => {
+    if (isRateLimited()) {
+      toast({ title: t('antiban.toast'), variant: 'destructive' });
+      return;
+    }
     const settings = loadTrackerSettings();
     const candidates: Array<{ key: string; href: string; card: HTMLElement }> = [];
     for (const card of getGalleryCards()) {
@@ -693,13 +698,22 @@ function mountListTracker(): () => void {
     });
 
     candidates.forEach((item, index) => {
+      const jitter = index === 0 ? 0 : Math.floor(Math.random() * 350);
       const timerId = window.setTimeout(() => {
         batchTimers.delete(timerId);
+        if (isRateLimited()) {
+          for (const id of batchTimers) {
+            window.clearTimeout(id);
+          }
+          batchTimers.clear();
+          toast({ title: t('antiban.toast'), variant: 'destructive' });
+          return;
+        }
         markVisited(item.key);
         window.open(item.href, '_blank', 'noopener,noreferrer');
         updateCardUI(item.card, loadTrackerSettings());
         recountFilteredAndBar(loadTrackerSettings());
-      }, index * BATCH_OPEN_INTERVAL_MS);
+      }, index * BATCH_OPEN_INTERVAL_MS + jitter);
       batchTimers.add(timerId);
     });
 
@@ -803,6 +817,7 @@ function mountListTracker(): () => void {
         renderPreviewContent(cached);
         return;
       }
+      if (isRateLimited()) return;
       void fetchGDataBatch([{ gid: parsed.gid, token: parsed.token }])
         .then((res) => {
           if (hoveredKey !== key || seq !== previewSeq) return;

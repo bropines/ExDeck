@@ -1,4 +1,9 @@
-import { parseHtmlDoc, queuedRequest } from '@/core/queue';
+import {
+  isRateLimited,
+  onRateLimitChange,
+  parseHtmlDoc,
+  queuedRequest,
+} from '@/core/queue';
 import { detectDisplayMode, isGalleryListLike } from '@/core/router';
 import type { DisplayMode, EhxModule, ModuleContext } from '@/core/types';
 import { onLanguageChange, t } from '@/i18n';
@@ -492,7 +497,15 @@ function setupListAutopager(): () => void {
 
   function startPrefetch(targetUrl: string): void {
     const cur = loadAutopagerSettings();
-    if (!cur.prefetchNext || disposed || paused || isDone || hasReachedMaxPages()) {
+    if (
+      !cur.prefetchNext ||
+      disposed ||
+      paused ||
+      isDone ||
+      hasReachedMaxPages() ||
+      document.hidden ||
+      isRateLimited()
+    ) {
       return;
     }
     const key = canonicalUrl(targetUrl);
@@ -613,6 +626,7 @@ function setupListAutopager(): () => void {
 
   async function loadNextPage(): Promise<void> {
     if (disposed || paused || isLoading || isDone || !nextUrl) return;
+    if (document.hidden || isRateLimited()) return;
     if (hasReachedMaxPages()) {
       isDone = true;
       return;
@@ -723,12 +737,27 @@ function setupListAutopager(): () => void {
   }
 
   const unsubLang = onLanguageChange(updateSeparatorLabels);
+  const unsubRateLimit = onRateLimitChange(() => {
+    if (isRateLimited()) {
+      paused = true;
+      clearDelayTimer();
+      updateSeparatorLabels();
+    }
+  });
+  const onVisibilityChange = () => {
+    if (!document.hidden && sentinelVisible && !paused && !isDone && !disposed) {
+      scheduleLoadIfVisible();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   return () => {
     disposed = true;
     clearDelayTimer();
     clearUrlTimer();
     unsubLang();
+    unsubRateLimit();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     observer?.disconnect();
     linkObserver?.disconnect();
     delete (container as { __ehxObserveLinks?: unknown }).__ehxObserveLinks;
@@ -876,7 +905,9 @@ function setupGalleryThumbAutopager(): () => void {
       disposed ||
       paused ||
       isDone ||
-      hasReachedMaxPages()
+      hasReachedMaxPages() ||
+      document.hidden ||
+      isRateLimited()
     ) {
       return;
     }
@@ -951,6 +982,7 @@ function setupGalleryThumbAutopager(): () => void {
     ) {
       return;
     }
+    if (document.hidden || isRateLimited()) return;
     if (hasReachedMaxPages()) {
       isDone = true;
       updatePill();
@@ -1098,6 +1130,19 @@ function setupGalleryThumbAutopager(): () => void {
 
   window.addEventListener('hashchange', onHashChange);
   const unsubLang = onLanguageChange(updatePill);
+  const unsubRateLimit = onRateLimitChange(() => {
+    if (isRateLimited()) {
+      paused = true;
+      clearDelayTimer();
+      updatePill();
+    }
+  });
+  const onVisibilityChange = () => {
+    if (!document.hidden && triggerVisible && !paused && !isDone && !disposed) {
+      void loadNextThumbPage();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   if (settings.moreThumbs && !paused && !isDone) {
     connectObserver();
@@ -1112,6 +1157,8 @@ function setupGalleryThumbAutopager(): () => void {
     disconnectObserver();
     window.removeEventListener('hashchange', onHashChange);
     unsubLang();
+    unsubRateLimit();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     for (const thumb of appendedThumbs) {
       thumb.remove();
     }

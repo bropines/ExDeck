@@ -183,11 +183,12 @@ export function openFavExportModal(): void {
   const delaySelect = select({
     className: 'ehx-favexp-select',
     ariaLabel: t('fav.delay'),
-    value: '1500',
+    value: '2000',
     options: [
-      { value: '1000', label: '1000 ms' },
       { value: '1500', label: '1500 ms' },
+      { value: '2000', label: '2000 ms' },
       { value: '3000', label: '3000 ms' },
+      { value: '5000', label: '5000 ms' },
     ],
   });
 

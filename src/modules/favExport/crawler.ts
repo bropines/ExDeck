@@ -1,5 +1,11 @@
 import { getStoredFavCategories } from '@/core/api';
-import { parseHtmlDoc, queuedRequest } from '@/core/queue';
+import {
+  RateLimitError,
+  getCooldownRemainingMs,
+  isRateLimited,
+  parseHtmlDoc,
+  queuedRequest,
+} from '@/core/queue';
 import {
   buildFavcatMap,
   findNextFavoritesUrl,
@@ -118,6 +124,9 @@ async function fetchWithRetry(
     if (signal.aborted) {
       throw new Error('Aborted');
     }
+    if (isRateLimited()) {
+      throw new RateLimitError(getCooldownRemainingMs());
+    }
     try {
       const res = await queuedRequest({
         method: 'GET',
@@ -130,6 +139,9 @@ async function fetchWithRetry(
       }
       lastError = new Error(`HTTP ${res.status}`);
     } catch (err) {
+      if (err instanceof RateLimitError) {
+        throw err;
+      }
       lastError = err instanceof Error ? err : new Error('Request failed');
     }
 
@@ -220,7 +232,10 @@ export async function crawlFavorites(
       }
       visitedUrls.add(nextUrl);
 
-      await sleepAbortable(delayMs, signal);
+      await sleepAbortable(
+        delayMs + Math.floor(Math.random() * 400),
+        signal,
+      );
       if (signal.aborted) break;
 
       const nextPage = page + 1;

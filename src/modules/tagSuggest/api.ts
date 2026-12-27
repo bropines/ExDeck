@@ -1,4 +1,4 @@
-import { gmRequest } from '@/core/gm';
+import { queuedRequest } from '@/core/queue';
 import { detectSite } from '@/core/router';
 import { readModuleSetting, writeModuleSetting } from '@/core/storage';
 import type { SiteId } from '@/core/types';
@@ -252,7 +252,7 @@ export async function fetchTagSuggestions(
   }
 
   const endpoint = getTagSuggestEndpoint(options?.site);
-  const res = await gmRequest({
+  const res = await queuedRequest({
     method: 'POST',
     url: endpoint,
     headers: {
@@ -262,13 +262,15 @@ export async function fetchTagSuggestions(
       method: 'tagsuggest',
       text: normalized,
     }),
+    kind: 'api',
+    priority: 9,
   });
 
   if (res.status < 200 || res.status >= 300) {
     throw new Error(`Tag suggest request failed with HTTP ${res.status}`);
   }
 
-  const items = parseTagSuggestResponse(res.responseText);
+  const items = parseTagSuggestResponse(res.text);
   cache.delete(normalized);
   cache.set(normalized, { ts: now, items });
   trimLru(cache);

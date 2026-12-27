@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import {
   isValidIgneous,
   isValidMemberId,
@@ -6,6 +6,17 @@ import {
   parseBulkCookieInput,
   parseSetCookieHeaders,
 } from '../src/modules/auth/cookies';
+import {
+  RateLimitError,
+  getCooldownRemainingMs,
+  getRateLimitProfile,
+  isRateLimitResponse,
+  isRateLimited,
+  queuedRequest,
+  resetRateLimitCooldown,
+  setRateLimitProfile,
+  triggerRateLimitCooldown,
+} from '../src/core/queue';
 import { detectPage, detectSite, isAllowedOriginUrl } from '../src/core/router';
 import { isNewerVersion } from '../src/core/updater';
 import { sortModuleIds } from '../src/core/registry';
@@ -116,5 +127,84 @@ describe('router, updater, and registry', () => {
       'b',
       'c',
     ]);
+  });
+});
+
+describe('anti-ban request queue & circuit breaker', () => {
+  const originalGet = (globalThis as Record<string, unknown>).GM_getValue;
+  const originalSet = (globalThis as Record<string, unknown>).GM_setValue;
+  const store = new Map<string, unknown>();
+
+  function setupStorage() {
+    store.clear();
+    (globalThis as Record<string, unknown>).GM_getValue = (
+      key: string,
+      def: unknown,
+    ) => (store.has(key) ? store.get(key) : def);
+    (globalThis as Record<string, unknown>).GM_setValue = (
+      key: string,
+      val: unknown,
+    ) => {
+      store.set(key, val);
+    };
+  }
+
+  afterEach(() => {
+    store.clear();
+    if (originalGet === undefined) {
+      delete (globalThis as Record<string, unknown>).GM_getValue;
+    } else {
+      (globalThis as Record<string, unknown>).GM_getValue = originalGet;
+    }
+    if (originalSet === undefined) {
+      delete (globalThis as Record<string, unknown>).GM_setValue;
+    } else {
+      (globalThis as Record<string, unknown>).GM_setValue = originalSet;
+    }
+  });
+
+  test('detects rate limit responses by status and body text', () => {
+    expect(isRateLimitResponse(429, '')).toBe(true);
+    expect(isRateLimitResponse(503, '')).toBe(true);
+    expect(isRateLimitResponse(509, '')).toBe(true);
+    expect(isRateLimitResponse(200, 'Your IP address has been temporarily banned')).toBe(true);
+    expect(isRateLimitResponse(200, 'excessive pageloads detected')).toBe(true);
+    expect(isRateLimitResponse(200, 'You are opening pages too fast')).toBe(true);
+    expect(isRateLimitResponse(200, 'https://ehgt.org/g/509.gif')).toBe(true);
+    expect(isRateLimitResponse(200, 'Image Viewing Limit reached')).toBe(true);
+    expect(isRateLimitResponse(200, '<html><body>normal gallery page</body></html>')).toBe(false);
+  });
+
+  test('persists and reads rate limit profile', () => {
+    setupStorage();
+    expect(getRateLimitProfile()).toBe('balanced');
+    setRateLimitProfile('safe');
+    expect(getRateLimitProfile()).toBe('safe');
+    setRateLimitProfile('fast');
+    expect(getRateLimitProfile()).toBe('fast');
+  });
+
+  test('triggers cooldown, fails fast in queuedRequest, and resets cleanly', async () => {
+    setupStorage();
+    expect(isRateLimited()).toBe(false);
+    expect(getCooldownRemainingMs()).toBe(0);
+
+    const backoff = triggerRateLimitCooldown(30_000);
+    expect(backoff).toBe(30_000);
+    expect(isRateLimited()).toBe(true);
+    expect(getCooldownRemainingMs()).toBeGreaterThan(0);
+
+    let caught: unknown = null;
+    try {
+      await queuedRequest({ url: 'https://exhentai.org/?next=1' });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(RateLimitError);
+    expect((caught as RateLimitError).retryAfterMs).toBeGreaterThan(0);
+
+    resetRateLimitCooldown();
+    expect(isRateLimited()).toBe(false);
+    expect(getCooldownRemainingMs()).toBe(0);
   });
 });
