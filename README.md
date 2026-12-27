@@ -1,44 +1,80 @@
-# ExHentai Auth Guard (Userscript)
+# ExHentai Auth Guard
 
-Tampermonkey userscript built with Vite, React, TypeScript, Tailwind CSS, and shadcn/ui-style components inside an isolated Shadow DOM.
+[![CI](https://github.com/bropines/exhentai-auth-userscript/actions/workflows/build.yml/badge.svg)](https://github.com/bropines/exhentai-auth-userscript/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/bropines/exhentai-auth-userscript?label=release)](https://github.com/bropines/exhentai-auth-userscript/releases/latest)
+[![Size](https://img.shields.io/github/size/bropines/exhentai-auth-userscript/src/lib/cookies.ts?label=core)](https://github.com/bropines/exhentai-auth-userscript/tree/main/src)
 
-## Features
-
-- Persistent storage of `ipb_member_id`, `ipb_pass_hash`, `igneous`, `nw`, and `datatags` in Tampermonkey (`GM_setValue`).
-- Ignores `igneous=mystery` and `igneous=deleted` overwrites and restores the last valid token (same core idea used in JHenTai).
-- Uses `GM_cookie` when enabled in Tampermonkey and automatically falls back to `document.cookie`.
-- Syncs `ipb_member_id` and `ipb_pass_hash` when visiting `e-hentai.org` or `forums.e-hentai.org`.
-- Automatically opens a recovery login dialog when missing credentials, `igneous=mystery`, Sad Panda, or guest forum pages are detected.
-- Bulk import supports both raw `Cookie` header strings and Cookie-Editor JSON exports.
-- One-click Cookie-Editor JSON copy, cookie restore, and `e-hentai.org` / `exhentai.org` route switching via Tampermonkey menu commands.
-
-## Design Principles
-
-The dialog layout follows Material Design 3 dark surface hierarchy and Google People + AI Guidebook (PAIR) principles:
-
-- Clear mental model with familiar form controls and zero decorative noise.
-- Transparent cookie state (`page`, `backed up`, `rejected`, `missing`) explaining why the dialog opened.
-- User autonomy: never silently overwrites valid tokens, keeps automation toggles explicit, and allows dismissing or exporting at any time.
-- Inline validation and clear recovery actions instead of opaque error states.
+Minimal Tampermonkey userscript for ExHentai / E-Hentai authentication, session persistence, and `igneous=mystery` protection.
 
 ## Install
 
-Download `exhentai-auth.user.js` from the latest [GitHub Release](https://github.com/bropines/exhentai-auth-userscript/releases/latest) and open it with Tampermonkey, or build it locally from source.
+[![Install with Tampermonkey](https://img.shields.io/badge/Install-Tampermonkey-00485B?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/exhentai-auth.user.js)
+[![Download Release](https://img.shields.io/badge/Releases-Latest-18181b?style=for-the-badge&logo=github&logoColor=white)](https://github.com/bropines/exhentai-auth-userscript/releases/latest)
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) (or Violentmonkey).
+2. Click **Install** above.
+3. Optional: enable **Allow in Incognito** in Tampermonkey extension settings to sync saved credentials between normal and incognito windows.
+
+If the intermediate Tampermonkey install page does not redirect automatically, open the Tampermonkey Dashboard, create a new script, and paste the contents of `exhentai-auth.user.js` from the latest release.
+
+## Features
+
+- **Compact corner status indicator** (`12px` dot, bottom-right)
+  - Green dot: session active.
+  - Orange dot: sign-in required or cookie error detected.
+  - Click to toggle the `248px` login popover (rendered inside an isolated Shadow DOM with explicit `px` sizing).
+- **Automated sign-in**
+  - Direct forum login via `GM_xmlhttpRequest` (`forums.e-hentai.org/index.php?act=Login&CODE=01`) followed by automatic `igneous` fetch from `exhentai.org/uconfig.php`.
+  - Graceful fallback to browser login page when Cloudflare or a captcha challenge blocks direct POST, with automatic return back to ExHentai after login.
+- **JHenTai-style cookie guard**
+  - Rejects `igneous=mystery` / `igneous=deleted` overwrites and keeps the last valid token in `GM_setValue`.
+  - Uses `GM_cookie` when available and falls back to `document.cookie`.
+  - Applies a dark backdrop fallback on `exhentai.org` when signed out or blocked (no white flash).
+- **Cross-domain & incognito sync**
+  - Optional sync from `e-hentai.org`, `forums.e-hentai.org`, and `exhentai.org` (each toggleable inside **Расширенные настройки**).
+- **Clean UI & progressive disclosure**
+  - Primary view shows only login/password and submit.
+  - Raw cookie fields (`ipb_member_id`, `ipb_pass_hash`, `igneous`), Cookie-Editor JSON import/export, and toggles stay collapsed under **Расширенные настройки**.
+
+## Tampermonkey Menu Commands
+
+| Command | Action |
+| --- | --- |
+| `Вход и настройки` | Opens the login / settings popover |
+| `Восстановить сессию` | Re-applies stored cookies and reloads |
+| `Копировать JSON` | Copies session cookies in Cookie-Editor JSON format |
+| `Открыть E-Hentai` / `Открыть ExHentai` | Switches host while keeping the current path |
 
 ## Development
 
+Requires [Bun](https://bun.sh/).
+
 ```bash
 bun install
+bun run typecheck
 bun run build
 ```
 
-The compiled userscript is emitted to `dist/exhentai-auth.user.js`. Load it in Tampermonkey to install.
+The single-file userscript is emitted to `dist/exhentai-auth.user.js` with the `// ==UserScript==` header injected at build time.
 
-## CI / Releases
+### Project Structure
 
-- Every push and pull request runs typecheck and Vite build via `.github/workflows/build.yml` and uploads `exhentai-auth.user.js` as a build artifact.
-- Pushing a `v*` tag automatically publishes a GitHub Release with `exhentai-auth.user.js` attached.
+```text
+src/
+  components/AuthDialog.tsx   Compact popover login UI and status dot
+  lib/cookies.ts              Forum login, igneous fetch, cookie guard & sync
+  styles/globals.css          Semantic @apply styles with explicit px sizing
+  types/gm.d.ts               Tampermonkey GM_* type declarations
+  main.tsx                    Shadow DOM mount, menu commands, auto-return flow
+vite.config.ts                IIFE bundle + userscript banner plugin
+.github/workflows/build.yml   CI typecheck, build, artifact & tag releases
+```
 
-## Roadmap for Full Extension
+## CI & Releases
 
-Tampermonkey cannot spoof `CF-Connecting-IP` or intercept `Set-Cookie` HTTP response headers before the browser stores them. A future browser extension (MV3 / Firefox) can move cookie protection to `declarativeNetRequest` / `webRequest` and optionally pair with a local helper for direct origin checks against `s.exhentai.org`.
+- Every push and pull request runs `bun run typecheck` and `bun run build` and uploads `exhentai-auth.user.js` as a workflow artifact.
+- Pushing a `v*` tag automatically creates a GitHub Release with `exhentai-auth.user.js` attached.
+
+## Limitations
+
+Userscripts run inside the browser sandbox and cannot spoof `CF-Connecting-IP` or intercept `Set-Cookie` HTTP response headers before the browser stores them. A future full browser extension (MV3 / Firefox) can handle `Set-Cookie` filtering via `declarativeNetRequest` / `webRequest` and optionally pair with a local helper for direct origin requests.
