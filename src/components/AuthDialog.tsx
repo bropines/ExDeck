@@ -26,6 +26,7 @@ import {
   saveState,
   setPendingReturnUrl,
 } from '@/lib/cookies';
+import { getMessages, type LangCode } from '@/lib/i18n';
 import type { UpdateInfo } from '@/lib/updater';
 
 interface AuthDialogProps {
@@ -106,10 +107,13 @@ export function AuthDialog({
   const [autoOpenOnFail, setAutoOpenOnFail] = useState(
     initialState.autoOpenOnFail,
   );
+  const [lang, setLang] = useState<LangCode>(initialState.lang || 'auto');
 
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [suggestBrowserLogin, setSuggestBrowserLogin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const t = getMessages(lang);
 
   useEffect(() => {
     setMemberId(initialState.ipb_member_id);
@@ -119,6 +123,7 @@ export function AuthDialog({
     setAutoSyncEH(initialState.autoSyncEH);
     setSyncFromExHentai(initialState.syncFromExHentai);
     setAutoOpenOnFail(initialState.autoOpenOnFail);
+    setLang(initialState.lang || 'auto');
     setFeedback(null);
     setSuggestBrowserLogin(false);
   }, [initialState, open]);
@@ -132,9 +137,31 @@ export function AuthDialog({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  function localizeSummary(reason: DiagnosticSnapshot['reason']): string {
+    switch (reason) {
+      case 'sad_panda':
+        return t.statusExpired;
+      case 'missing_credentials':
+      case 'unauthenticated_page':
+        return t.statusNeedLogin;
+      case 'igneous_mystery':
+        return t.statusTokenRejected;
+      case 'missing_igneous':
+        return t.statusNoToken;
+      default:
+        return t.statusManual;
+    }
+  }
+
   function handleDismiss() {
     sessionStorage.setItem(DISMISS_FLAG_KEY, '1');
     onClose();
+  }
+
+  function handleLangChange(nextLang: LangCode) {
+    setLang(nextLang);
+    const saved = saveState({ lang: nextLang });
+    onStateChange(saved);
   }
 
   async function handleLoginSubmit(e: FormEvent) {
@@ -151,7 +178,7 @@ export function AuthDialog({
         sessionStorage.removeItem(DISMISS_FLAG_KEY);
         setFeedback({
           tone: result.igneousFound ? 'success' : 'warning',
-          message: result.igneousFound ? 'Готово' : 'Вошёл, но токена нет',
+          message: result.igneousFound ? t.msgDone : t.msgDoneNoToken,
         });
         window.setTimeout(() => location.reload(), 300);
         return;
@@ -192,7 +219,7 @@ export function AuthDialog({
       } else {
         setFeedback({
           tone: 'warning',
-          message: `Отклонён "${parsed.igneous}"`,
+          message: `${t.msgRejectedToken}: "${parsed.igneous}"`,
         });
         return;
       }
@@ -201,7 +228,7 @@ export function AuthDialog({
     if (filled > 0) {
       setFeedback({
         tone: 'success',
-        message: `Импортировано: ${filled}`,
+        message: `${t.msgImported}: ${filled}`,
       });
     }
   }
@@ -212,17 +239,17 @@ export function AuthDialog({
     const cleanIgneous = igneous.trim();
 
     if (cleanId && !isValidMemberId(cleanId)) {
-      setFeedback({ tone: 'destructive', message: 'Некорректный ID' });
+      setFeedback({ tone: 'destructive', message: t.msgBadId });
       return;
     }
     if (cleanHash && !isValidPassHash(cleanHash)) {
-      setFeedback({ tone: 'destructive', message: 'Некорректный hash' });
+      setFeedback({ tone: 'destructive', message: t.msgBadHash });
       return;
     }
     if (cleanIgneous && !isValidIgneous(cleanIgneous)) {
       setFeedback({
         tone: 'destructive',
-        message: `Недопустимый igneous: "${cleanIgneous}"`,
+        message: `${t.msgBadIgneous}: "${cleanIgneous}"`,
       });
       return;
     }
@@ -237,12 +264,13 @@ export function AuthDialog({
         autoSyncEH,
         syncFromExHentai,
         autoOpenOnFail,
+        lang,
       });
       onStateChange(next);
       await applySavedCookies(next);
       sessionStorage.removeItem(RELOAD_FLAG_KEY);
       sessionStorage.removeItem(DISMISS_FLAG_KEY);
-      setFeedback({ tone: 'success', message: 'Сохранено' });
+      setFeedback({ tone: 'success', message: t.msgSaved });
       window.setTimeout(() => location.reload(), 250);
     } finally {
       setSubmitting(false);
@@ -257,7 +285,7 @@ export function AuthDialog({
       igneous: igneous.trim(),
     });
     GM_setClipboard(json);
-    setFeedback({ tone: 'success', message: 'Скопировано' });
+    setFeedback({ tone: 'success', message: t.msgCopied });
   }
 
   async function handleRestoreOnly() {
@@ -266,7 +294,7 @@ export function AuthDialog({
       await applySavedCookies(initialState);
       sessionStorage.removeItem(RELOAD_FLAG_KEY);
       sessionStorage.removeItem(DISMISS_FLAG_KEY);
-      setFeedback({ tone: 'success', message: 'Восстановлено' });
+      setFeedback({ tone: 'success', message: t.msgRestored });
       window.setTimeout(() => location.reload(), 250);
     } finally {
       setSubmitting(false);
@@ -287,14 +315,16 @@ export function AuthDialog({
           <header className="eh-header">
             <div>
               <h2 id="eh-auth-title" className="eh-title">
-                ExHentai
+                {t.title}
               </h2>
-              <p className="eh-subtitle">{diagnostic.summary}</p>
+              <p className="eh-subtitle">
+                {localizeSummary(diagnostic.reason)}
+              </p>
             </div>
             <button
               type="button"
               className="eh-btn-icon"
-              aria-label="Закрыть"
+              aria-label={t.close}
               onClick={handleDismiss}
             >
               <X className="eh-icon-sm" />
@@ -305,7 +335,7 @@ export function AuthDialog({
             <form onSubmit={handleLoginSubmit} className="eh-form">
               <div className="eh-field">
                 <label htmlFor="eh-username" className="eh-label">
-                  Логин
+                  {t.login}
                 </label>
                 <input
                   id="eh-username"
@@ -320,7 +350,7 @@ export function AuthDialog({
 
               <div className="eh-field">
                 <label htmlFor="eh-password" className="eh-label">
-                  Пароль
+                  {t.password}
                 </label>
                 <input
                   id="eh-password"
@@ -342,7 +372,7 @@ export function AuthDialog({
                 ) : (
                   <LogIn className="eh-icon-sm" />
                 )}
-                Войти
+                {t.signIn}
               </button>
             </form>
 
@@ -359,13 +389,15 @@ export function AuthDialog({
 
             {updateInfo?.hasUpdate && (
               <div className="eh-alert-warning eh-update-row">
-                <span>Доступна v{updateInfo.latestVersion}</span>
+                <span>
+                  {t.updateAvailable} v{updateInfo.latestVersion}
+                </span>
                 <button
                   type="button"
                   className="eh-btn-secondary eh-btn-compact"
                   onClick={() => window.open(updateInfo.downloadUrl, '_blank')}
                 >
-                  Обновить
+                  {t.updateBtn}
                 </button>
               </div>
             )}
@@ -381,7 +413,7 @@ export function AuthDialog({
                 onClick={handleContinueInBrowser}
               >
                 <ExternalLink className="eh-icon-xs" />
-                Форум
+                {t.forum}
               </button>
 
               <button
@@ -389,7 +421,7 @@ export function AuthDialog({
                 className="eh-btn-ghost eh-btn-compact"
                 onClick={() => setShowAdvanced((v) => !v)}
               >
-                Расширенные настройки
+                {t.advanced}
                 {showAdvanced ? (
                   <ChevronUp className="eh-icon-xs" />
                 ) : (
@@ -402,7 +434,7 @@ export function AuthDialog({
               <div className="eh-advanced">
                 <div className="eh-field">
                   <label htmlFor="eh-bulk" className="eh-label">
-                    Импорт (cookie / JSON)
+                    {t.importLabel}
                   </label>
                   <textarea
                     id="eh-bulk"
@@ -415,7 +447,7 @@ export function AuthDialog({
                 <div className="eh-grid-2">
                   <div className="eh-field">
                     <label htmlFor="eh-member-id" className="eh-label">
-                      Member ID
+                      {t.memberId}
                     </label>
                     <input
                       id="eh-member-id"
@@ -428,7 +460,7 @@ export function AuthDialog({
                   </div>
                   <div className="eh-field">
                     <label htmlFor="eh-igneous" className="eh-label">
-                      Igneous
+                      {t.igneous}
                     </label>
                     <input
                       id="eh-igneous"
@@ -443,7 +475,7 @@ export function AuthDialog({
 
                 <div className="eh-field">
                   <label htmlFor="eh-pass-hash" className="eh-label">
-                    Pass hash
+                    {t.passHash}
                   </label>
                   <input
                     id="eh-pass-hash"
@@ -455,28 +487,54 @@ export function AuthDialog({
                   />
                 </div>
 
+                <div className="eh-toggle-row">
+                  <span className="eh-label-muted">{t.language}</span>
+                  <div className="eh-lang-group">
+                    {(
+                      [
+                        ['auto', t.langAuto],
+                        ['ru', t.langRu],
+                        ['en', t.langEn],
+                      ] as const
+                    ).map(([code, label]) => (
+                      <button
+                        key={code}
+                        type="button"
+                        className={
+                          lang === code
+                            ? 'eh-lang-btn eh-lang-btn--active'
+                            : 'eh-lang-btn'
+                        }
+                        onClick={() => handleLangChange(code)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="eh-toggles">
                   <ToggleRow
                     id="eh-auto-open"
-                    label="Автооткрытие окна"
+                    label={t.autoOpen}
                     checked={autoOpenOnFail}
                     onChange={setAutoOpenOnFail}
                   />
                   <ToggleRow
                     id="eh-auto-reload"
-                    label="Автообновление страницы"
+                    label={t.autoReload}
                     checked={autoReload}
                     onChange={setAutoReload}
                   />
                   <ToggleRow
                     id="eh-auto-sync"
-                    label="Синк с E-Hentai"
+                    label={t.syncEH}
                     checked={autoSyncEH}
                     onChange={setAutoSyncEH}
                   />
                   <ToggleRow
                     id="eh-sync-ex"
-                    label="Синк с ExHentai"
+                    label={t.syncEx}
                     checked={syncFromExHentai}
                     onChange={setSyncFromExHentai}
                   />
@@ -489,7 +547,7 @@ export function AuthDialog({
                     onClick={handleCopyJson}
                   >
                     <ClipboardCopy className="eh-icon-xs" />
-                    JSON
+                    {t.copyJson}
                   </button>
                   <div className="eh-actions-right">
                     {initialState.ipb_member_id && (
@@ -500,7 +558,7 @@ export function AuthDialog({
                         onClick={handleRestoreOnly}
                       >
                         <RefreshCw className="eh-icon-xs" />
-                        Восстановить
+                        {t.restore}
                       </button>
                     )}
                     <button
@@ -509,7 +567,7 @@ export function AuthDialog({
                       disabled={submitting}
                       onClick={handleSaveAdvanced}
                     >
-                      Сохранить
+                      {t.save}
                     </button>
                   </div>
                 </div>
@@ -526,9 +584,9 @@ export function AuthDialog({
             ? 'eh-dot-btn eh-dot-btn--warn'
             : 'eh-dot-btn eh-dot-btn--ok'
         }
-        title={hasWarning ? 'ExHentai: нужен вход' : 'ExHentai: вход выполнен'}
+        title={hasWarning ? t.dotWarn : t.dotOk}
         aria-expanded={open}
-        aria-label={hasWarning ? 'Нужен вход' : 'Вход выполнен'}
+        aria-label={hasWarning ? t.statusNeedLogin : t.dotOk}
         onClick={onToggle}
       />
     </div>

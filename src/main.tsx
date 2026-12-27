@@ -26,6 +26,7 @@ import {
   getCachedUpdateInfo,
   type UpdateInfo,
 } from './lib/updater';
+import { getMessages } from './lib/i18n';
 
 const HOST_ID = 'exhentai-auth-guard-root';
 const DARK_FALLBACK_ID = 'eh-auth-dark-fallback';
@@ -133,36 +134,38 @@ async function openDialog(override?: DiagnosticSnapshot) {
 }
 
 function registerMenuCommands() {
-  GM_registerMenuCommand('Вход и настройки', () => {
+  const t = getMessages(loadState().lang || 'auto');
+
+  GM_registerMenuCommand(t.menuOpen, () => {
     void openDialog();
   });
 
-  GM_registerMenuCommand('Восстановить сессию', async () => {
+  GM_registerMenuCommand(t.menuRestore, async () => {
     await applySavedCookies();
     sessionStorage.removeItem(RELOAD_FLAG_KEY);
     sessionStorage.removeItem(DISMISS_FLAG_KEY);
     location.reload();
   });
 
-  GM_registerMenuCommand('Копировать JSON', () => {
+  GM_registerMenuCommand(t.menuCopyJson, () => {
     GM_setClipboard(buildCookieEditorJson(loadState()));
   });
 
   const isEx = location.hostname === 'exhentai.org';
-  GM_registerMenuCommand(isEx ? 'Открыть E-Hentai' : 'Открыть ExHentai', () => {
+  GM_registerMenuCommand(isEx ? t.menuToEH : t.menuToEx, () => {
     const target = isEx ? 'e-hentai.org' : 'exhentai.org';
     location.href = `https://${target}${location.pathname}${location.search}${location.hash}`;
   });
 
-  GM_registerMenuCommand('Проверить обновления', async () => {
+  GM_registerMenuCommand(t.menuCheckUpdates, async () => {
     const info = await checkForUpdates(true);
     updateInfo = info;
     if (info?.hasUpdate) {
       await openDialog();
     } else if (info) {
-      alert(`Установлена актуальная версия: v${info.currentVersion}`);
+      alert(`${t.alertUpToDate}: v${info.currentVersion}`);
     } else {
-      alert('Не удалось проверить обновления');
+      alert(t.alertUpdateFailed);
     }
   });
 }

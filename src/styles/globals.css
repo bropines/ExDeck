@@ -88,8 +88,11 @@
   }
 
   .eh-popover {
-    width: 248px;
+    width: 284px;
     max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 44px);
+    overflow-y: auto;
+    overflow-x: hidden;
     border-radius: 10px;
     border: 1px solid hsl(var(--border));
     background-color: hsl(var(--card));
@@ -187,6 +190,33 @@
   .eh-input-mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 11px;
+    padding: 0 6px;
+  }
+
+  .eh-lang-group {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+  }
+
+  .eh-lang-btn {
+    height: 20px;
+    padding: 0 6px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    font-size: 10px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .eh-lang-btn--active {
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--foreground));
   }
 
   .eh-textarea {
@@ -366,6 +396,7 @@
 
   .eh-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
@@ -373,8 +404,10 @@
 
   .eh-actions-right {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    margin-left: auto;
   }
 
   .eh-switch {

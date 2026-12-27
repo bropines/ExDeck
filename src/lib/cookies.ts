@@ -1,3 +1,5 @@
+import type { LangCode } from './i18n';
+
 export const STORAGE_KEY = 'eh_auth_guard_state_v1';
 export const RETURN_URL_KEY = 'eh_auth_guard_return_url';
 export const RELOAD_FLAG_KEY = 'eh_auth_guard_reloaded_once';
@@ -23,6 +25,7 @@ export interface AuthState {
   autoSyncEH: boolean;
   syncFromExHentai: boolean;
   autoOpenOnFail: boolean;
+  lang: LangCode;
   lastUpdatedAt: number | null;
 }
 
@@ -59,6 +62,7 @@ const DEFAULT_STATE: AuthState = {
   autoSyncEH: true,
   syncFromExHentai: true,
   autoOpenOnFail: true,
+  lang: 'auto',
   lastUpdatedAt: null,
 };
 
@@ -585,12 +589,24 @@ export function parseBulkCookieInput(
   const trimmed = raw.trim();
   if (!trimmed) return {};
 
+  const out: Partial<Record<ManagedCookieName, string>> = {};
+  const allowed = new Set<string>(MANAGED_COOKIE_NAMES);
+
+  // 1. JSON (Cookie-Editor array, { cookies: [...] }, or plain key/value object)
   if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed) as unknown;
-      const out: Partial<Record<ManagedCookieName, string>> = {};
-      if (Array.isArray(parsed)) {
-        for (const item of parsed) {
+      const list = Array.isArray(parsed)
+        ? parsed
+        : parsed &&
+            typeof parsed === 'object' &&
+            'cookies' in parsed &&
+            Array.isArray((parsed as { cookies?: unknown }).cookies)
+          ? (parsed as { cookies: unknown[] }).cookies
+          : null;
+
+      if (list) {
+        for (const item of list) {
           if (
             item &&
             typeof item === 'object' &&
@@ -598,14 +614,14 @@ export function parseBulkCookieInput(
             'value' in item &&
             typeof item.name === 'string' &&
             typeof item.value === 'string' &&
-            (MANAGED_COOKIE_NAMES as readonly string[]).includes(item.name)
+            allowed.has(item.name) &&
+            item.value.trim()
           ) {
             out[item.name as ManagedCookieName] = item.value.trim();
           }
         }
-        return out;
-      }
-      if (parsed && typeof parsed === 'object') {
+        if (Object.keys(out).length > 0) return out;
+      } else if (parsed && typeof parsed === 'object') {
         const record = parsed as Record<string, unknown>;
         for (const key of MANAGED_COOKIE_NAMES) {
           const val = record[key];
@@ -613,23 +629,46 @@ export function parseBulkCookieInput(
             out[key] = val.trim();
           }
         }
-        return out;
+        if (Object.keys(out).length > 0) return out;
       }
     } catch {
-      // Fall through to raw Cookie header parsing
+      // Fall through to Netscape / header / tolerant regex parsing
     }
   }
 
-  const out: Partial<Record<ManagedCookieName, string>> = {};
-  for (const part of trimmed.split(/[;\n]+/)) {
-    const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const key = part.slice(0, idx).trim();
-    const val = part.slice(idx + 1).trim();
-    if (val && (MANAGED_COOKIE_NAMES as readonly string[]).includes(key)) {
-      out[key as ManagedCookieName] = val;
+  // 2. Netscape cookies.txt (7 tab-separated columns, with optional #HttpOnly_ prefix)
+  for (const rawLine of trimmed.split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith('#HttpOnly_')) {
+      line = line.slice('#HttpOnly_'.length);
+    } else if (line.startsWith('#')) {
+      continue;
+    }
+    const cols = line.split('\t');
+    if (cols.length >= 7) {
+      const name = cols[5].trim();
+      const val = cols[6].trim();
+      if (allowed.has(name) && val) {
+        out[name as ManagedCookieName] = val;
+      }
     }
   }
+  if (Object.keys(out).length > 0) return out;
+
+  // 3. Tolerant scan: handles Cookie header, missing semicolons, spaces, newlines, commas, or ":"
+  const cleaned = trimmed.replace(/^\s*cookie\s*:\s*/i, '');
+  const pairRe =
+    /(?:^|[\s;,:"'])(ipb_member_id|ipb_pass_hash|igneous|nw|datatags)\s*[:=]\s*["']?([^\s;,"'\}]+)["']?/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pairRe.exec(cleaned)) !== null) {
+    const key = match[1].toLowerCase() as ManagedCookieName;
+    const val = match[2].trim();
+    if (allowed.has(key) && val) {
+      out[key] = val;
+    }
+  }
+
   return out;
 }
 
