@@ -1055,7 +1055,7 @@ export const tagSuggestModule: EhxModule = {
   name: () => t('mod.search.tagSuggest.name'),
   description: () => t('mod.search.tagSuggest.desc'),
   sites: ['exhentai', 'ehentai'],
-  pages: ['galleryList'],
+  pages: ['galleryList', 'favorites'],
   defaultEnabled: true,
 
   mount(ctx: ModuleContext) {

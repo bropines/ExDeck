@@ -2,14 +2,21 @@ export type SiteId = 'exhentai' | 'ehentai' | 'forums' | 'other';
 
 export type PageType =
   | 'galleryList'
+  | 'favorites'
   | 'galleryDetail'
   | 'reader'
+  | 'mpv'
+  | 'torrents'
+  | 'toplist'
   | 'uconfig'
+  | 'mytags'
   | 'forumLogin'
   | 'forum'
   | 'bounceLogin'
   | 'sadPanda'
   | 'other';
+
+export type DisplayMode = 'm' | 'p' | 'l' | 'e' | 't';
 
 export interface ModuleContext {
   readonly moduleId: string;

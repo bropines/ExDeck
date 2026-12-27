@@ -1260,5 +1260,62 @@ div.dp a:hover {
 .optrow:last-child {
   border-bottom: none;
 }
+
+:root[data-ehx-fw="1"] #gdt,
+:root[data-ehx-fw="1"] div.ido {
+  max-width: none;
+  margin-left: 16px;
+  margin-right: 16px;
+}
+
+/* My Tags (/mytags) */
+#tagset_outer,
+#usertags_outer {
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-foreground);
+  padding: 12px 14px;
+  margin: 12px auto;
+  box-sizing: border-box;
+}
+
+.tagcomplete-items {
+  background-color: var(--ehx-popover);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-popover-foreground);
+  box-shadow: var(--ehx-shadow);
+}
+
+/* Multi-Page Viewer (/mpv/) */
+#pane_outer {
+  background-color: var(--ehx-background);
+  color: var(--ehx-foreground);
+}
+
+#pane_thumbs {
+  background-color: var(--ehx-card);
+  border-right: 1px solid var(--ehx-border);
+}
+
+#pane_images {
+  background-color: var(--ehx-background);
+}
+
+.mbar {
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: calc(var(--ehx-radius) - 2px);
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+}
+
+#bar3 {
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  box-shadow: var(--ehx-shadow);
+}
 `;
 }

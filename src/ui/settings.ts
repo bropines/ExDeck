@@ -5,12 +5,14 @@ import {
   card,
   dialog,
   el,
+  input,
   paletteSwatch,
   segmented,
   setSwitch,
   settingRow,
   switchControl,
   tabs,
+  textarea,
   toast,
   type DialogHandle,
 } from '@/ui/kit';
@@ -37,6 +39,16 @@ import {
   type DockPosition,
 } from '@/modules/auth/panel';
 import {
+  applyPerkStyles,
+  loadAutopagerSettings,
+  saveAutopagerSettings,
+} from '@/modules/autopager';
+import {
+  loadEnhancerSettings,
+  saveEnhancerSettings,
+  type EnhancerSettings,
+} from '@/modules/enhancer';
+import {
   SHADCN_ACCENT_IDS,
   SHADCN_MODULE_ID,
   SHADCN_PRESET_IDS,
@@ -59,6 +71,14 @@ import {
   refreshTagSuggestUI,
   saveTagSuggestSettings,
 } from '@/modules/tagSuggest';
+import {
+  exportAllJson,
+  importAllJson,
+  loadTrackerSettings,
+  openHistoryModal,
+  refreshTrackerUI,
+  saveTrackerSettings,
+} from '@/modules/tracker';
 
 const SETTINGS_CSS = `
 .__P__-hub-stack {
@@ -93,8 +113,16 @@ const SETTINGS_CSS = `
   width: 100%;
 }
 
+.__P__-hub-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
 @media (max-width: 520px) {
-  .__P__-hub-grid {
+  .__P__-hub-grid,
+  .__P__-hub-grid2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -237,9 +265,21 @@ const SETTINGS_CSS = `
 
 .__P__-hub-mod-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.__P__-hub-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.__P__-hub-num {
+  width: 84px;
+  height: 28px;
+  font-size: 12px;
 }
 
 .__P__-hub-version {
@@ -249,6 +289,8 @@ const SETTINGS_CSS = `
   font-variant-numeric: tabular-nums;
 }
 `;
+
+export type SettingsTabId = 'appearance' | 'modules' | 'filters' | 'tools';
 
 let activeDialog: DialogHandle | null = null;
 
@@ -274,6 +316,7 @@ function updateModuleBadge(badgeEl: HTMLSpanElement, enabled: boolean): void {
 
 function buildAppearanceTab(refs: HubSyncRefs): HTMLElement {
   const settings = loadShadcnSettings();
+  const apSettings = loadAutopagerSettings();
   const uiEnabled = isModuleEnabled(SHADCN_MODULE_ID);
 
   let themeControlsWrap: HTMLElement | null = null;
@@ -302,7 +345,7 @@ function buildAppearanceTab(refs: HubSyncRefs): HTMLElement {
   const presetTileMap = new Map<ShadcnPresetId, HTMLButtonElement>();
   const presetTiles = el(
     'div',
-    { className: 'ehx-hub-grid', role: 'radiogroup' },
+    { className: 'ehx-hub-grid' },
     SHADCN_PRESET_IDS.map((id: ShadcnPresetId) => {
       const theme = SHADCN_THEMES[id];
       const swatch = paletteSwatch({
@@ -333,11 +376,12 @@ function buildAppearanceTab(refs: HubSyncRefs): HTMLElement {
       return tile;
     }),
   );
+  presetTiles.setAttribute('role', 'radiogroup');
 
   const accentTileMap = new Map<ShadcnAccentId, HTMLButtonElement>();
   const accentTiles = el(
     'div',
-    { className: 'ehx-hub-grid', role: 'radiogroup' },
+    { className: 'ehx-hub-grid' },
     SHADCN_ACCENT_IDS.map((id: ShadcnAccentId) => {
       const dot = el('span', { className: 'ehx-hub-dot' });
       const colour =
@@ -374,6 +418,7 @@ function buildAppearanceTab(refs: HubSyncRefs): HTMLElement {
       return tile;
     }),
   );
+  accentTiles.setAttribute('role', 'radiogroup');
 
   const radiusControl = segmented({
     value: settings.radius,
@@ -397,6 +442,22 @@ function buildAppearanceTab(refs: HubSyncRefs): HTMLElement {
     onChange: (next) => {
       setDockPosition(next as DockPosition);
       getAuthPanel()?.rerender();
+    },
+  });
+
+  const fullWidthSwitch = switchControl({
+    checked: apSettings.fullWidth,
+    onChange: (checked) => {
+      saveAutopagerSettings({ fullWidth: checked });
+      applyPerkStyles();
+    },
+  });
+
+  const abgSwitch = switchControl({
+    checked: apSettings.adsBeGone,
+    onChange: (checked) => {
+      saveAutopagerSettings({ adsBeGone: checked });
+      applyPerkStyles();
     },
   });
 
@@ -435,6 +496,14 @@ function buildAppearanceTab(refs: HubSyncRefs): HTMLElement {
           control: masterSwitch,
         }),
         themeControlsWrap,
+        settingRow({
+          label: t('settings.fullWidth'),
+          control: fullWidthSwitch,
+        }),
+        settingRow({
+          label: t('settings.adsBeGone'),
+          control: abgSwitch,
+        }),
         el('div', { className: 'ehx-hub-block' }, [
           el('div', { className: 'ehx-hub-label' }, [t('settings.dockPos')]),
           dockPosControl,
@@ -533,6 +602,194 @@ function buildModulesTab(refs: HubSyncRefs): HTMLElement {
     content: [el('div', { className: 'ehx-hub-stack' }, modRows)],
   });
 
+  const generalCard = card({
+    title: t('settings.general'),
+    content: [
+      el('div', { className: 'ehx-hub-stack' }, [
+        settingRow({ label: t('common.language'), control: langControl }),
+        settingRow({ label: t('settings.updates.check'), control: updateBtn }),
+      ]),
+    ],
+  });
+
+  return el('div', { className: 'ehx-hub-stack' }, [modsCard, generalCard]);
+}
+
+function buildFiltersTab(): HTMLElement {
+  const s = loadTrackerSettings();
+
+  const swFilters = switchControl({
+    checked: s.filtersEnabled,
+    onChange: (checked) => {
+      saveTrackerSettings({ filtersEnabled: checked });
+      refreshTrackerUI();
+    },
+  });
+  const swSoftHide = switchControl({
+    checked: s.softHide,
+    onChange: (checked) => {
+      saveTrackerSettings({ softHide: checked });
+      refreshTrackerUI();
+    },
+  });
+  const swHideVisited = switchControl({
+    checked: s.hideVisited,
+    onChange: (checked) => {
+      saveTrackerSettings({ hideVisited: checked });
+      refreshTrackerUI();
+    },
+  });
+  const swTagPreview = switchControl({
+    checked: s.tagPreviewOnHover,
+    onChange: (checked) => {
+      saveTrackerSettings({ tagPreviewOnHover: checked });
+      refreshTrackerUI();
+    },
+  });
+
+  const minPagesInput = input({
+    type: 'number',
+    value: String(s.minPages),
+    className: 'ehx-hub-num',
+    onChange: () => {
+      const val = Math.max(0, Number.parseInt(minPagesInput.value, 10) || 0);
+      minPagesInput.value = String(val);
+      saveTrackerSettings({ minPages: val });
+      refreshTrackerUI();
+    },
+  });
+  const minRatingInput = input({
+    type: 'number',
+    value: String(s.minRating),
+    className: 'ehx-hub-num',
+    onChange: () => {
+      const val = Math.max(0, Math.min(5, Number.parseFloat(minRatingInput.value) || 0));
+      minRatingInput.value = String(val);
+      saveTrackerSettings({ minRating: val });
+      refreshTrackerUI();
+    },
+  });
+  minRatingInput.setAttribute('step', '0.5');
+
+  const titleRx = textarea({
+    value: s.titleRegex,
+    rows: 2,
+    className: 'ehx-hub-mono',
+    onChange: () => {
+      saveTrackerSettings({ titleRegex: titleRx.value });
+      refreshTrackerUI();
+    },
+  });
+  const uploaderRx = textarea({
+    value: s.uploaderRegex,
+    rows: 2,
+    className: 'ehx-hub-mono',
+    onChange: () => {
+      saveTrackerSettings({ uploaderRegex: uploaderRx.value });
+      refreshTrackerUI();
+    },
+  });
+  const tagRx = textarea({
+    value: s.tagRegex,
+    rows: 2,
+    className: 'ehx-hub-mono',
+    onChange: () => {
+      saveTrackerSettings({ tagRegex: tagRx.value });
+      refreshTrackerUI();
+    },
+  });
+
+  let importWrap: HTMLElement | null = null;
+  const importArea = textarea({ rows: 3, className: 'ehx-hub-mono' });
+
+  const filtersCard = card({
+    content: [
+      el('div', { className: 'ehx-hub-stack' }, [
+        settingRow({ label: t('tracker.filtersEnabled'), control: swFilters }),
+        settingRow({ label: t('tracker.softHide'), control: swSoftHide }),
+        settingRow({ label: t('tracker.hideVisited'), control: swHideVisited }),
+        settingRow({ label: t('tracker.tagPreview'), control: swTagPreview }),
+        el('div', { className: 'ehx-hub-grid2' }, [
+          settingRow({ label: t('tracker.minPages'), control: minPagesInput }),
+          settingRow({ label: t('tracker.minRating'), control: minRatingInput }),
+        ]),
+        el('div', { className: 'ehx-hub-block' }, [
+          el('div', { className: 'ehx-hub-label' }, [t('tracker.titleRegex')]),
+          titleRx,
+        ]),
+        el('div', { className: 'ehx-hub-block' }, [
+          el('div', { className: 'ehx-hub-label' }, [t('tracker.uploaderRegex')]),
+          uploaderRx,
+        ]),
+        el('div', { className: 'ehx-hub-block' }, [
+          el('div', { className: 'ehx-hub-label' }, [t('tracker.tagRegex')]),
+          tagRx,
+        ]),
+      ]),
+    ],
+  });
+
+  const applyImportBtn = button({
+    label: t('common.save'),
+    variant: 'default',
+    size: 'sm',
+    onClick: () => {
+      const count = importAllJson(importArea.value);
+      toast({ title: `${t('tracker.imported')}: ${count}`, variant: 'success' });
+      importArea.value = '';
+      if (importWrap) importWrap.hidden = true;
+      refreshTrackerUI();
+    },
+  });
+
+  importWrap = el('div', { className: 'ehx-hub-block' }, [
+    importArea,
+    el('div', { className: 'ehx-hub-mod-right' }, [applyImportBtn]),
+  ]);
+  importWrap.hidden = true;
+
+  const dataCard = card({
+    title: t('tracker.history'),
+    content: [
+      el('div', { className: 'ehx-hub-stack' }, [
+        el('div', { className: 'ehx-hub-mod-right' }, [
+          button({
+            label: t('tracker.openHistory'),
+            variant: 'secondary',
+            size: 'sm',
+            onClick: () => {
+              activeDialog?.close();
+              openHistoryModal('visited');
+            },
+          }),
+          button({
+            label: t('tracker.export'),
+            variant: 'outline',
+            size: 'sm',
+            onClick: () => {
+              gmCopy(exportAllJson());
+              toast({ title: t('common.copied'), variant: 'success' });
+            },
+          }),
+          button({
+            label: t('tracker.import'),
+            variant: 'outline',
+            size: 'sm',
+            onClick: () => {
+              if (importWrap) importWrap.hidden = !importWrap.hidden;
+            },
+          }),
+        ]),
+        importWrap,
+      ]),
+    ],
+  });
+
+  return el('div', { className: 'ehx-hub-stack' }, [filtersCard, dataCard]);
+}
+
+function buildToolsTab(): HTMLElement {
+  // 1. Tag Autocomplete card
   const tsSettings = loadTagSuggestSettings();
   const chipsSwitch = switchControl({
     checked: tsSettings.showChips,
@@ -541,7 +798,6 @@ function buildModulesTab(refs: HubSyncRefs): HTMLElement {
       refreshTagSuggestUI();
     },
   });
-
   const ttlControl = segmented({
     value: String(tsSettings.cacheTtlDays),
     options: [
@@ -553,7 +809,6 @@ function buildModulesTab(refs: HubSyncRefs): HTMLElement {
       saveTagSuggestSettings({ cacheTtlDays: Number(next) || 1 });
     },
   });
-
   const clearCacheBtn = button({
     label: `${t('ts.clearCache')} (${getTagSuggestCacheSize()})`,
     variant: 'outline',
@@ -564,7 +819,6 @@ function buildModulesTab(refs: HubSyncRefs): HTMLElement {
       toast({ title: t('ts.cacheCleared'), variant: 'success' });
     },
   });
-
   const copyBookmarksBtn = button({
     label: t('ts.copyBookmarks'),
     variant: 'outline',
@@ -575,7 +829,7 @@ function buildModulesTab(refs: HubSyncRefs): HTMLElement {
     },
   });
 
-  const tagSuggestCard = card({
+  const tagCard = card({
     title: t('mod.search.tagSuggest.name'),
     content: [
       el('div', { className: 'ehx-hub-stack' }, [
@@ -589,29 +843,107 @@ function buildModulesTab(refs: HubSyncRefs): HTMLElement {
     ],
   });
 
-  const generalCard = card({
-    title: t('settings.general'),
+  // 2. Autopager card
+  const ap = loadAutopagerSettings();
+  const maxPagesInput = input({
+    type: 'number',
+    value: String(ap.maxPages),
+    className: 'ehx-hub-num',
+    onChange: () => {
+      const val = Math.max(0, Math.min(500, Number.parseInt(maxPagesInput.value, 10) || 0));
+      maxPagesInput.value = String(val);
+      saveAutopagerSettings({ maxPages: val });
+    },
+  });
+
+  const apCard = card({
+    title: t('mod.gallery.autopager.name'),
     content: [
       el('div', { className: 'ehx-hub-stack' }, [
-        settingRow({ label: t('common.language'), control: langControl }),
         settingRow({
-          label: t('settings.updates.check'),
-          control: updateBtn,
+          label: t('ap.infiniteList'),
+          control: switchControl({
+            checked: ap.infiniteList,
+            onChange: (checked) => saveAutopagerSettings({ infiniteList: checked }),
+          }),
         }),
+        settingRow({
+          label: t('ap.moreThumbs'),
+          control: switchControl({
+            checked: ap.moreThumbs,
+            onChange: (checked) => saveAutopagerSettings({ moreThumbs: checked }),
+          }),
+        }),
+        settingRow({
+          label: t('ap.commentPause'),
+          control: switchControl({
+            checked: ap.commentPauseControl,
+            onChange: (checked) =>
+              saveAutopagerSettings({ commentPauseControl: checked }),
+          }),
+        }),
+        settingRow({
+          label: t('ap.prefetchNext'),
+          control: switchControl({
+            checked: ap.prefetchNext,
+            onChange: (checked) => saveAutopagerSettings({ prefetchNext: checked }),
+          }),
+        }),
+        settingRow({
+          label: t('ap.liveUrl'),
+          control: switchControl({
+            checked: ap.liveUrlUpdate,
+            onChange: (checked) => saveAutopagerSettings({ liveUrlUpdate: checked }),
+          }),
+        }),
+        settingRow({ label: t('ap.maxPages'), control: maxPagesInput }),
       ]),
     ],
   });
 
-  return el('div', { className: 'ehx-hub-stack' }, [
-    modsCard,
-    tagSuggestCard,
-    generalCard,
-  ]);
+  // 3. Page Enhancer card
+  const enh = loadEnhancerSettings();
+  const enhToggle = (
+    key: keyof EnhancerSettings,
+    label: string,
+  ): HTMLElement =>
+    settingRow({
+      label,
+      control: switchControl({
+        checked: Boolean(enh[key]),
+        onChange: (checked) => {
+          saveEnhancerSettings({ [key]: checked } as Partial<EnhancerSettings>);
+        },
+      }),
+    });
+
+  const enhCard = card({
+    title: t('mod.gallery.enhancer.name'),
+    content: [
+      el('div', { className: 'ehx-hub-stack' }, [
+        enhToggle('quickFavorite', t('enh.quickFav')),
+        enhToggle('betterPopups', t('enh.betterPopups')),
+        enhToggle('copyMagnet', t('enh.copyMagnet')),
+        enhToggle('quickSingleTorrent', t('enh.quickTorrent')),
+        enhToggle('japaneseTabTitle', t('enh.jpTitle')),
+        enhToggle('thumbHoverPreview', t('enh.hoverPreview')),
+        enhToggle('commentUrlLinks', t('enh.commentLinks')),
+        enhToggle('alternativeRating', t('enh.altRating')),
+        enhToggle('jumpButtons', t('enh.jumpButtons')),
+        enhToggle('openInNewTab', t('enh.openNewTab')),
+        enhToggle('improvedNavBar', t('enh.improvedNav')),
+        enhToggle('collectDawnReward', t('enh.dawnReward')),
+        enhToggle('keyboardNav', t('enh.keyNav')),
+        enhToggle('mpvEnhancer', t('enh.mpv')),
+        enhToggle('galleryTagSearch', t('enh.galleryTagSearch')),
+      ]),
+    ],
+  });
+
+  return el('div', { className: 'ehx-hub-stack' }, [tagCard, apCard, enhCard]);
 }
 
-export function openSettingsHub(
-  initialTab: 'appearance' | 'modules' = 'appearance',
-): void {
+export function openSettingsHub(initialTab: SettingsTabId = 'appearance'): void {
   addKitStyles('ehx-settings-hub', SETTINGS_CSS);
   notifySurfaceOpen('settings-hub');
 
@@ -619,7 +951,7 @@ export function openSettingsHub(
     activeDialog.close();
   }
 
-  let currentTab: 'appearance' | 'modules' = initialTab;
+  let currentTab: SettingsTabId = initialTab;
   let unsubRegistry: (() => void) | null = null;
   let unsubLang: (() => void) | null = null;
 
@@ -637,7 +969,14 @@ export function openSettingsHub(
     return tabs({
       value: currentTab,
       onChange: (val) => {
-        currentTab = val === 'modules' ? 'modules' : 'appearance';
+        if (
+          val === 'appearance' ||
+          val === 'modules' ||
+          val === 'filters' ||
+          val === 'tools'
+        ) {
+          currentTab = val;
+        }
       },
       items: [
         {
@@ -649,6 +988,16 @@ export function openSettingsHub(
           value: 'modules',
           label: t('settings.tab.modules'),
           content: () => buildModulesTab(refs),
+        },
+        {
+          value: 'filters',
+          label: t('settings.tab.filters'),
+          content: () => buildFiltersTab(),
+        },
+        {
+          value: 'tools',
+          label: t('settings.tab.tools'),
+          content: () => buildToolsTab(),
         },
       ],
     });

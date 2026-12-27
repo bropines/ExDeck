@@ -8,13 +8,14 @@ const pkg = JSON.parse(
 ) as { version: string };
 
 const REPO_URL = 'https://github.com/bropines/exhentai-auth-userscript';
-const LATEST_SCRIPT_URL = `${REPO_URL}/releases/latest/download/exhentai-auth.user.js`;
+const LATEST_SCRIPT_URL =
+  'https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/exhentai-auth.user.js';
 
 const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExHentai Auth Guard
 // @namespace    ${REPO_URL}
 // @version      ${pkg.version}
-// @description  Modular ExHentai / E-Hentai userscript: shadcn/ui theme overhaul, tag autocomplete & bookmarks, automated sign-in, and cookie guard.
+// @description  Modular ExHentai / E-Hentai suite: auth & cookie guard, shadcn/ui theme, tag autocomplete & chips, visited tracker & regex filters, infinite scroll & perks, page enhancer, and favorites export.
 // @author       bropines
 // @homepageURL  ${REPO_URL}
 // @supportURL   ${REPO_URL}/issues
