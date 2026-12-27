@@ -2,14 +2,30 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import {
   clearTagSuggestCache,
   fetchTagSuggestions,
+  getTagSuggestCacheSize,
   hasCachedTagSuggestions,
+  loadTagSuggestSettings,
   parseTagSuggestResponse,
+  saveTagSuggestSettings,
 } from '../src/modules/tagSuggest/api';
 import {
+  exportBookmarksJson,
+  importBookmarksJson,
+  listBookmarks,
+  moveBookmark,
+  toggleBookmark,
+} from '../src/modules/tagSuggest/bookmarks';
+import {
+  cycleTagOperator,
   expandNamespaceAlias,
+  expandQualifierAlias,
   extractActiveToken,
   formatTagForSearch,
+  parseSearchTokens,
   replaceTokenInSearch,
+  serializeSearchChip,
+  serializeSearchTokens,
+  shouldAutocompleteQualifier,
 } from '../src/modules/tagSuggest/parser';
 
 describe('namespace alias expansion', () => {
@@ -44,6 +60,43 @@ describe('namespace alias expansion', () => {
   });
 });
 
+describe('qualifier alias expansion & autocomplete gating', () => {
+  test('expands all qualifier aliases', () => {
+    const cases: Array<[string, string]> = [
+      ['tg', 'tag'],
+      ['wk', 'weak'],
+      ['tt', 'title'],
+      ['ti', 'title'],
+      ['up', 'uploader'],
+      ['upd', 'uploaduid'],
+      ['gd', 'gid'],
+      ['cm', 'comment'],
+      ['fv', 'favnote'],
+      ['fav', 'favnote'],
+    ];
+
+    for (const [alias, expected] of cases) {
+      expect(expandQualifierAlias(alias)).toBe(expected);
+      expect(expandQualifierAlias(alias.toUpperCase())).toBe(expected);
+    }
+    expect(expandQualifierAlias('weak')).toBe('weak');
+    expect(expandQualifierAlias('uploader')).toBe('uploader');
+    expect(expandQualifierAlias('unknown')).toBeNull();
+  });
+
+  test('shouldAutocompleteQualifier allows only empty, tag, and weak', () => {
+    expect(shouldAutocompleteQualifier('')).toBe(true);
+    expect(shouldAutocompleteQualifier('tag')).toBe(true);
+    expect(shouldAutocompleteQualifier('weak')).toBe(true);
+    expect(shouldAutocompleteQualifier('title')).toBe(false);
+    expect(shouldAutocompleteQualifier('uploader')).toBe(false);
+    expect(shouldAutocompleteQualifier('uploaduid')).toBe(false);
+    expect(shouldAutocompleteQualifier('gid')).toBe(false);
+    expect(shouldAutocompleteQualifier('comment')).toBe(false);
+    expect(shouldAutocompleteQualifier('favnote')).toBe(false);
+  });
+});
+
 describe('extractActiveToken', () => {
   test('expands namespace alias in simple token', () => {
     expect(extractActiveToken('f:mind', 6)).toEqual({
@@ -51,9 +104,11 @@ describe('extractActiveToken', () => {
       end: 6,
       raw: 'f:mind',
       operator: '',
+      qualifier: '',
       query: 'female:mind',
       namespace: 'female',
       term: 'mind',
+      shouldAutocomplete: true,
     });
   });
 
@@ -63,9 +118,11 @@ describe('extractActiveToken', () => {
       end: 6,
       raw: '-a:foo',
       operator: '-',
+      qualifier: '',
       query: 'artist:foo',
       namespace: 'artist',
       term: 'foo',
+      shouldAutocomplete: true,
     });
 
     expect(extractActiveToken('~p:bar', 6)).toEqual({
@@ -73,9 +130,61 @@ describe('extractActiveToken', () => {
       end: 6,
       raw: '~p:bar',
       operator: '~',
+      qualifier: '',
       query: 'parody:bar',
       namespace: 'parody',
       term: 'bar',
+      shouldAutocomplete: true,
+    });
+  });
+
+  test('recognizes qualifiers with and without namespaces', () => {
+    expect(extractActiveToken('-wk:f:mind', 10)).toEqual({
+      start: 0,
+      end: 10,
+      raw: '-wk:f:mind',
+      operator: '-',
+      qualifier: 'weak',
+      query: 'female:mind',
+      namespace: 'female',
+      term: 'mind',
+      shouldAutocomplete: true,
+    });
+
+    expect(extractActiveToken('wk:f:mind', 9)).toEqual({
+      start: 0,
+      end: 9,
+      raw: 'wk:f:mind',
+      operator: '',
+      qualifier: 'weak',
+      query: 'female:mind',
+      namespace: 'female',
+      term: 'mind',
+      shouldAutocomplete: true,
+    });
+
+    expect(extractActiveToken('up:bob', 6)).toEqual({
+      start: 0,
+      end: 6,
+      raw: 'up:bob',
+      operator: '',
+      qualifier: 'uploader',
+      query: 'bob',
+      namespace: '',
+      term: 'bob',
+      shouldAutocomplete: false,
+    });
+
+    expect(extractActiveToken('tt:hello', 8)).toEqual({
+      start: 0,
+      end: 8,
+      raw: 'tt:hello',
+      operator: '',
+      qualifier: 'title',
+      query: 'hello',
+      namespace: '',
+      term: 'hello',
+      shouldAutocomplete: false,
     });
   });
 
@@ -87,9 +196,11 @@ describe('extractActiveToken', () => {
       end: 33,
       raw: 'f:"big breasts"',
       operator: '',
+      qualifier: '',
       query: 'female:big breasts',
       namespace: 'female',
       term: 'big breasts',
+      shouldAutocomplete: true,
     });
   });
 
@@ -101,9 +212,11 @@ describe('extractActiveToken', () => {
       end: 20,
       raw: '-f:"mind br',
       operator: '-',
+      qualifier: '',
       query: 'female:mind br',
       namespace: 'female',
       term: 'mind br',
+      shouldAutocomplete: true,
     });
   });
 
@@ -113,9 +226,11 @@ describe('extractActiveToken', () => {
       end: 0,
       raw: '',
       operator: '',
+      qualifier: '',
       query: '',
       namespace: '',
       term: '',
+      shouldAutocomplete: true,
     });
 
     expect(extractActiveToken('female:sole$ ', 13)).toEqual({
@@ -123,18 +238,97 @@ describe('extractActiveToken', () => {
       end: 13,
       raw: '',
       operator: '',
+      qualifier: '',
       query: '',
       namespace: '',
       term: '',
+      shouldAutocomplete: true,
     });
   });
 });
 
+describe('parseSearchTokens, cycleTagOperator & serialization', () => {
+  test('parses complex search string into structured chips', () => {
+    const input =
+      'language:english$ -female:"mind control$" ~wk:f:glasses$ up:bob tt:"hello world"';
+    const chips = parseSearchTokens(input);
+
+    expect(chips).toEqual([
+      {
+        raw: 'language:english$',
+        operator: '',
+        qualifier: '',
+        namespace: 'language',
+        term: 'english',
+        exact: true,
+      },
+      {
+        raw: '-female:"mind control$"',
+        operator: '-',
+        qualifier: '',
+        namespace: 'female',
+        term: 'mind control',
+        exact: true,
+      },
+      {
+        raw: '~wk:f:glasses$',
+        operator: '~',
+        qualifier: 'weak',
+        namespace: 'female',
+        term: 'glasses',
+        exact: true,
+      },
+      {
+        raw: 'up:bob',
+        operator: '',
+        qualifier: 'uploader',
+        namespace: '',
+        term: 'bob',
+        exact: false,
+      },
+      {
+        raw: 'tt:"hello world"',
+        operator: '',
+        qualifier: 'title',
+        namespace: '',
+        term: 'hello world',
+        exact: false,
+      },
+    ]);
+
+    expect(serializeSearchTokens(chips)).toBe(
+      'language:english$ -female:"mind control$" ~weak:female:glasses$ uploader:bob title:"hello world"',
+    );
+  });
+
+  test('cycles operators in order "" -> "-" -> "~" -> ""', () => {
+    expect(cycleTagOperator('')).toBe('-');
+    expect(cycleTagOperator('-')).toBe('~');
+    expect(cycleTagOperator('~')).toBe('');
+  });
+
+  test('serializeSearchChip preserves quotes and exact suffix', () => {
+    expect(
+      serializeSearchChip({
+        raw: '',
+        operator: '-',
+        qualifier: 'weak',
+        namespace: 'female',
+        term: 'big breasts',
+        exact: true,
+      }),
+    ).toBe('-weak:female:"big breasts$"');
+  });
+});
+
 describe('formatTagForSearch', () => {
-  test('formats single-word tags with namespace and operator', () => {
+  test('formats single-word tags with namespace, operator, and optional qualifier', () => {
     expect(formatTagForSearch('female', 'glasses')).toBe('female:glasses$');
     expect(formatTagForSearch('artist', 'foo', '-')).toBe('-artist:foo$');
     expect(formatTagForSearch('parody', 'bar', '~')).toBe('~parody:bar$');
+    expect(formatTagForSearch('female', 'glasses', '-', 'weak')).toBe(
+      '-weak:female:glasses$',
+    );
     expect(formatTagForSearch('', 'english')).toBe('english$');
   });
 
@@ -144,6 +338,9 @@ describe('formatTagForSearch', () => {
     );
     expect(formatTagForSearch('female', 'mind break', '-')).toBe(
       '-female:"mind break$"',
+    );
+    expect(formatTagForSearch('female', 'mind break', '-', 'weak')).toBe(
+      '-weak:female:"mind break$"',
     );
     expect(formatTagForSearch('', 'full color')).toBe('"full color$"');
   });
@@ -224,16 +421,61 @@ describe('parseTagSuggestResponse', () => {
   });
 });
 
-describe('fetchTagSuggestions error handling & caching', () => {
+describe('fetchTagSuggestions error handling, caching & settings', () => {
   const originalXhr = (globalThis as Record<string, unknown>).GM_xmlhttpRequest;
+  const originalGet = (globalThis as Record<string, unknown>).GM_getValue;
+  const originalSet = (globalThis as Record<string, unknown>).GM_setValue;
+  const store = new Map<string, unknown>();
+
+  function setupStorage() {
+    store.clear();
+    (globalThis as Record<string, unknown>).GM_getValue = (
+      key: string,
+      def: unknown,
+    ) => (store.has(key) ? store.get(key) : def);
+    (globalThis as Record<string, unknown>).GM_setValue = (
+      key: string,
+      val: unknown,
+    ) => {
+      store.set(key, val);
+    };
+  }
 
   afterEach(() => {
     clearTagSuggestCache();
+    store.clear();
     if (originalXhr === undefined) {
       delete (globalThis as Record<string, unknown>).GM_xmlhttpRequest;
     } else {
       (globalThis as Record<string, unknown>).GM_xmlhttpRequest = originalXhr;
     }
+    if (originalGet === undefined) {
+      delete (globalThis as Record<string, unknown>).GM_getValue;
+    } else {
+      (globalThis as Record<string, unknown>).GM_getValue = originalGet;
+    }
+    if (originalSet === undefined) {
+      delete (globalThis as Record<string, unknown>).GM_setValue;
+    } else {
+      (globalThis as Record<string, unknown>).GM_setValue = originalSet;
+    }
+  });
+
+  test('loads and saves tag suggest settings with clamping', () => {
+    setupStorage();
+    expect(loadTagSuggestSettings()).toEqual({
+      showChips: true,
+      cacheTtlDays: 1,
+    });
+
+    expect(saveTagSuggestSettings({ showChips: false, cacheTtlDays: 7 })).toEqual({
+      showChips: false,
+      cacheTtlDays: 7,
+    });
+    expect(loadTagSuggestSettings()).toEqual({
+      showChips: false,
+      cacheTtlDays: 7,
+    });
   });
 
   test('throws on non-2xx HTTP status and does not cache the error', async () => {
@@ -247,6 +489,7 @@ describe('fetchTagSuggestions error handling & caching', () => {
       fetchTagSuggestions('female:glasses', { site: 'ehentai' }),
     ).rejects.toThrow(/503/);
     expect(hasCachedTagSuggestions('female:glasses')).toBe(false);
+    expect(getTagSuggestCacheSize()).toBe(0);
   });
 
   test('throws on network error and does not cache the error', async () => {
@@ -262,7 +505,7 @@ describe('fetchTagSuggestions error handling & caching', () => {
     expect(hasCachedTagSuggestions('female:mind')).toBe(false);
   });
 
-  test('caches successful responses and reports cached state', async () => {
+  test('caches successful responses and reports cached state and size', async () => {
     let calls = 0;
     (globalThis as Record<string, unknown>).GM_xmlhttpRequest = (details: {
       onload?: (res: { status: number; responseText: string }) => void;
@@ -277,12 +520,103 @@ describe('fetchTagSuggestions error handling & caching', () => {
     };
 
     expect(hasCachedTagSuggestions('female:gla')).toBe(false);
+    expect(getTagSuggestCacheSize()).toBe(0);
     const first = await fetchTagSuggestions('female:gla', { site: 'ehentai' });
     expect(first).toEqual([{ id: '1', ns: 'female', tn: 'glasses' }]);
     expect(hasCachedTagSuggestions('female:gla')).toBe(true);
+    expect(getTagSuggestCacheSize()).toBe(1);
 
     const second = await fetchTagSuggestions('female:gla', { site: 'ehentai' });
     expect(second).toEqual(first);
     expect(calls).toBe(1);
+  });
+});
+
+describe('bookmarks reordering & import/export', () => {
+  const originalGet = (globalThis as Record<string, unknown>).GM_getValue;
+  const originalSet = (globalThis as Record<string, unknown>).GM_setValue;
+  const store = new Map<string, unknown>();
+
+  function setupStorage() {
+    store.clear();
+    (globalThis as Record<string, unknown>).GM_getValue = (
+      key: string,
+      def: unknown,
+    ) => (store.has(key) ? store.get(key) : def);
+    (globalThis as Record<string, unknown>).GM_setValue = (
+      key: string,
+      val: unknown,
+    ) => {
+      store.set(key, val);
+    };
+  }
+
+  afterEach(() => {
+    store.clear();
+    if (originalGet === undefined) {
+      delete (globalThis as Record<string, unknown>).GM_getValue;
+    } else {
+      (globalThis as Record<string, unknown>).GM_getValue = originalGet;
+    }
+    if (originalSet === undefined) {
+      delete (globalThis as Record<string, unknown>).GM_setValue;
+    } else {
+      (globalThis as Record<string, unknown>).GM_setValue = originalSet;
+    }
+  });
+
+  test('moveBookmark swaps adjacent items and ignores out-of-bounds moves', () => {
+    setupStorage();
+    toggleBookmark('female', 'a');
+    toggleBookmark('female', 'b');
+    toggleBookmark('female', 'c');
+    // list order is newest-first: [c, b, a]
+    expect(listBookmarks().map((b) => b.tn)).toEqual(['c', 'b', 'a']);
+
+    const movedDown = moveBookmark(0, 1);
+    expect(movedDown.map((b) => b.tn)).toEqual(['b', 'c', 'a']);
+
+    const movedUp = moveBookmark(2, -1);
+    expect(movedUp.map((b) => b.tn)).toEqual(['b', 'a', 'c']);
+
+    // Out-of-bounds is a no-op
+    expect(moveBookmark(0, -1).map((b) => b.tn)).toEqual(['b', 'a', 'c']);
+    expect(moveBookmark(2, 1).map((b) => b.tn)).toEqual(['b', 'a', 'c']);
+  });
+
+  test('importBookmarksJson accepts objects and ns:tn strings with deduplication', () => {
+    setupStorage();
+    toggleBookmark('female', 'glasses');
+
+    const added = importBookmarksJson(
+      JSON.stringify([
+        { ns: 'female', tn: 'glasses' }, // duplicate of existing
+        { ns: 'artist', tn: 'foo' },
+        'language:english',
+        'language:english', // duplicate in payload
+        'full color',
+        { ns: 'female', tn: '' }, // invalid
+        123, // invalid
+      ]),
+    );
+
+    expect(added).toBe(3);
+    expect(listBookmarks().map(({ ns, tn }) => ({ ns, tn }))).toEqual([
+      { ns: 'female', tn: 'glasses' },
+      { ns: 'artist', tn: 'foo' },
+      { ns: 'language', tn: 'english' },
+      { ns: '', tn: 'full color' },
+    ]);
+
+    const exported = JSON.parse(exportBookmarksJson());
+    expect(exported).toEqual([
+      { ns: 'female', tn: 'glasses' },
+      { ns: 'artist', tn: 'foo' },
+      { ns: 'language', tn: 'english' },
+      { ns: '', tn: 'full color' },
+    ]);
+
+    expect(importBookmarksJson('not valid json')).toBe(0);
+    expect(importBookmarksJson('{}')).toBe(0);
   });
 });

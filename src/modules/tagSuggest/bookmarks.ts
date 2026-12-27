@@ -81,3 +81,92 @@ export function toggleBookmark(ns: string, tn: string): boolean {
   writeModuleSetting(TAG_SUGGEST_MODULE_ID, BOOKMARKS_SETTING_KEY, next);
   return true;
 }
+
+export function moveBookmark(index: number, delta: -1 | 1): TagBookmark[] {
+  const existing = listBookmarks();
+  const target = index + delta;
+  if (
+    index < 0 ||
+    index >= existing.length ||
+    target < 0 ||
+    target >= existing.length
+  ) {
+    return existing;
+  }
+
+  const next = [...existing];
+  const current = next[index];
+  const other = next[target];
+  if (!current || !other) return existing;
+
+  next[index] = other;
+  next[target] = current;
+  writeModuleSetting(TAG_SUGGEST_MODULE_ID, BOOKMARKS_SETTING_KEY, next);
+  return next;
+}
+
+export function exportBookmarksJson(): string {
+  const exported = listBookmarks().map(({ ns, tn }) => ({ ns, tn }));
+  return JSON.stringify(exported, null, 2);
+}
+
+export function importBookmarksJson(raw: string): number {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return 0;
+  }
+
+  if (!Array.isArray(parsed)) return 0;
+
+  const existing = listBookmarks();
+  const seen = new Set<string>(existing.map((b) => bookmarkKey(b.ns, b.tn)));
+  const merged: TagBookmark[] = [...existing];
+  const now = Date.now();
+  let added = 0;
+
+  for (const item of parsed) {
+    if (merged.length >= MAX_BOOKMARKS) break;
+
+    let ns = '';
+    let tn = '';
+
+    if (typeof item === 'string') {
+      const trimmed = item.trim();
+      if (!trimmed) continue;
+      const colonIdx = trimmed.indexOf(':');
+      if (colonIdx >= 0) {
+        ns = normalizeNs(trimmed.slice(0, colonIdx));
+        tn = normalizeTn(trimmed.slice(colonIdx + 1));
+      } else {
+        tn = normalizeTn(trimmed);
+      }
+    } else if (item && typeof item === 'object') {
+      const rec = item as { ns?: unknown; tn?: unknown };
+      if (typeof rec.tn !== 'string') continue;
+      ns = typeof rec.ns === 'string' ? normalizeNs(rec.ns) : '';
+      tn = normalizeTn(rec.tn);
+    } else {
+      continue;
+    }
+
+    if (!tn) continue;
+    const key = bookmarkKey(ns, tn);
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    merged.push({ ns, tn, addedAt: now });
+    added += 1;
+  }
+
+  if (added > 0) {
+    writeModuleSetting(
+      TAG_SUGGEST_MODULE_ID,
+      BOOKMARKS_SETTING_KEY,
+      merged.slice(0, MAX_BOOKMARKS),
+    );
+  }
+
+  return added;
+}

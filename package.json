@@ -1,7 +1,7 @@
 {
   "name": "exhentai-auth-userscript",
   "private": true,
-  "version": "0.6.2",
+  "version": "0.7.0",
   "type": "module",
   "description": "Modular Tampermonkey userscript for ExHentai / E-Hentai built on pinus-ui-kit.",
   "scripts": {

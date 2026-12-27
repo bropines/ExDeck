@@ -106,4 +106,10 @@ export const RU: Record<UiKey, string> = {
   'ts.error': 'Не удалось загрузить теги',
   'ts.pin': 'В закладки',
   'ts.unpin': 'Убрать из закладок',
+  'ts.chipsToggle': 'Панель чипов тегов',
+  'ts.cacheTtl': 'Кэш подсказок',
+  'ts.clearCache': 'Очистить кэш',
+  'ts.cacheCleared': 'Кэш тегов очищен',
+  'ts.copyBookmarks': 'Копировать закладки',
+  'ts.chipHint': 'Клик: - / ~ · Средняя кнопка: удалить',
 };

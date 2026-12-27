@@ -1,9 +1,10 @@
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
+const ROOT_DIR = realpathSync.native(__dirname);
 const pkg = JSON.parse(
-  readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'),
+  readFileSync(path.resolve(ROOT_DIR, 'package.json'), 'utf-8'),
 ) as { version: string };
 
 const REPO_URL = 'https://github.com/bropines/exhentai-auth-userscript';
@@ -66,7 +67,7 @@ function userscriptWrapperPlugin(): Plugin {
 export default defineConfig({
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(ROOT_DIR, 'src'),
     },
   },
   define: {
@@ -79,7 +80,7 @@ export default defineConfig({
     emptyOutDir: true,
     minify: 'esbuild',
     lib: {
-      entry: path.resolve(__dirname, 'src/index.ts'),
+      entry: path.resolve(ROOT_DIR, 'src/index.ts'),
       name: 'EhxUserscript',
       formats: ['iife'],
       fileName: () => 'exhentai-auth.user.js',

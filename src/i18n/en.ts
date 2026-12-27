@@ -104,6 +104,12 @@ export const EN = {
   'ts.error': 'Failed to load tags',
   'ts.pin': 'Bookmark tag',
   'ts.unpin': 'Remove bookmark',
+  'ts.chipsToggle': 'Interactive tag chips bar',
+  'ts.cacheTtl': 'Cache TTL',
+  'ts.clearCache': 'Clear cache',
+  'ts.cacheCleared': 'Tag cache cleared',
+  'ts.copyBookmarks': 'Copy bookmarks',
+  'ts.chipHint': 'Click: cycle - / ~ · Middle-click: remove',
 } as const;
 
 export type UiKey = keyof typeof EN;

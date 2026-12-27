@@ -5,8 +5,61 @@ import type { SiteId } from '@/core/types';
 
 export const TAG_SUGGEST_MODULE_ID = 'search.tagSuggest';
 const CACHE_SETTING_KEY = 'cache';
-const DEFAULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const SETTINGS_KEY = 'settings';
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 150;
+
+export interface TagSuggestSettings {
+  readonly showChips: boolean;
+  readonly cacheTtlDays: number;
+}
+
+const DEFAULT_SETTINGS: TagSuggestSettings = {
+  showChips: true,
+  cacheTtlDays: 1,
+};
+
+function clampTtlDays(days: unknown): number {
+  if (typeof days !== 'number' || !Number.isFinite(days)) {
+    return DEFAULT_SETTINGS.cacheTtlDays;
+  }
+  return Math.max(1, Math.min(365, Math.round(days)));
+}
+
+export function loadTagSuggestSettings(): TagSuggestSettings {
+  const raw = readModuleSetting<Partial<TagSuggestSettings>>(
+    TAG_SUGGEST_MODULE_ID,
+    SETTINGS_KEY,
+    {},
+  );
+  return {
+    showChips:
+      typeof raw?.showChips === 'boolean'
+        ? raw.showChips
+        : DEFAULT_SETTINGS.showChips,
+    cacheTtlDays: clampTtlDays(raw?.cacheTtlDays),
+  };
+}
+
+export function saveTagSuggestSettings(
+  patch: Partial<TagSuggestSettings>,
+): TagSuggestSettings {
+  const current = loadTagSuggestSettings();
+  const next: TagSuggestSettings = {
+    showChips:
+      typeof patch.showChips === 'boolean' ? patch.showChips : current.showChips,
+    cacheTtlDays:
+      patch.cacheTtlDays !== undefined
+        ? clampTtlDays(patch.cacheTtlDays)
+        : current.cacheTtlDays,
+  };
+  writeModuleSetting(TAG_SUGGEST_MODULE_ID, SETTINGS_KEY, next);
+  return next;
+}
+
+function getDefaultCacheTtlMs(): number {
+  return loadTagSuggestSettings().cacheTtlDays * MS_PER_DAY;
+}
 
 export interface RawTagSuggestItem {
   ns?: unknown;
@@ -139,9 +192,22 @@ export function clearTagSuggestCache(): void {
   writeModuleSetting<CacheMap>(TAG_SUGGEST_MODULE_ID, CACHE_SETTING_KEY, {});
 }
 
+export function getTagSuggestCacheSize(): number {
+  const now = Date.now();
+  const ttlMs = getDefaultCacheTtlMs();
+  const cache = loadCache(now, ttlMs);
+  let count = 0;
+  for (const entry of cache.values()) {
+    if (now - entry.ts < ttlMs) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export function hasCachedTagSuggestions(
   query: string,
-  ttlMs: number = DEFAULT_CACHE_TTL_MS,
+  ttlMs: number = getDefaultCacheTtlMs(),
 ): boolean {
   const normalized = query.trim().toLowerCase();
   if (normalized.length < 2) return false;
@@ -168,7 +234,7 @@ export async function fetchTagSuggestions(
   const normalized = query.trim().toLowerCase();
   if (normalized.length < 2) return [];
 
-  const ttlMs = options?.ttlMs ?? DEFAULT_CACHE_TTL_MS;
+  const ttlMs = options?.ttlMs ?? getDefaultCacheTtlMs();
   const now = Date.now();
   const cache = loadCache(now, ttlMs);
 

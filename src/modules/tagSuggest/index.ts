@@ -1,19 +1,34 @@
 import type { EhxModule, ModuleContext } from '@/core/types';
 import { onLanguageChange, t } from '@/i18n';
-import { addKitStyles, el, getKitRoot, svgEl } from '@/ui/kit';
+import {
+  addKitStyles,
+  chip,
+  el,
+  ensureKit,
+  getKitRoot,
+  kitScope,
+  svgEl,
+  toast,
+  type ChipVariant,
+} from '@/ui/kit';
 import { notifySurfaceOpen, registerSurface } from '@/ui/surfaces';
 import {
   fetchTagSuggestions,
   hasCachedTagSuggestions,
+  loadTagSuggestSettings,
   TAG_SUGGEST_MODULE_ID,
   type TagSuggestion,
 } from './api';
 import { isBookmarked, listBookmarks, toggleBookmark } from './bookmarks';
 import {
+  cycleTagOperator,
   extractActiveToken,
   formatTagForSearch,
+  parseSearchTokens,
   replaceTokenInSearch,
+  serializeSearchTokens,
   type ActiveTagToken,
+  type ParsedSearchChip,
 } from './parser';
 
 const DEBOUNCE_MS = 300;
@@ -244,6 +259,47 @@ const TAG_SUGGEST_CSS = `
 .__P__-ts-retry:hover {
   background: var(--__P__-accent);
 }
+
+.__P__-ts-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 6px auto 2px;
+  padding: 2px 4px;
+  max-width: 720px;
+}
+
+.__P__-ts-chips[hidden] {
+  display: none;
+}
+
+.__P__-ts-chip--female {
+  border-color: rgba(244, 114, 182, 0.35);
+}
+
+.__P__-ts-chip--male {
+  border-color: rgba(96, 165, 250, 0.35);
+}
+
+.__P__-ts-chip--artist,
+.__P__-ts-chip--group {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.__P__-ts-chip--parody,
+.__P__-ts-chip--character {
+  border-color: rgba(167, 139, 250, 0.35);
+}
+
+.__P__-ts-chip--language {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.__P__-ts-chip--mixed {
+  border-color: rgba(251, 146, 60, 0.35);
+}
 `;
 
 interface DisplayItem {
@@ -321,12 +377,18 @@ function restoreAttr(elNode: Element, name: string, prev: string | null): void {
 
 let activeCleanup: (() => void) | null = null;
 let activeClose: (() => void) | null = null;
+let activeRefresh: (() => void) | null = null;
 
 export function closeTagSuggest(): void {
   activeClose?.();
 }
 
+export function refreshTagSuggestUI(): void {
+  activeRefresh?.();
+}
+
 function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => void {
+  ensureKit({ mode: 'adopted' });
   addKitStyles(STYLE_ID, TAG_SUGGEST_CSS);
 
   const root = getKitRoot();
@@ -336,6 +398,20 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   });
   menu.setAttribute('role', 'listbox');
   root.appendChild(menu);
+
+  const chipsBar = kitScope([], {
+    theme: 'dark',
+    className: 'ehx-ts-chips',
+  });
+  chipsBar.hidden = true;
+
+  const chipsAnchor =
+    inputEl.parentElement &&
+    inputEl.parentElement.tagName === 'DIV' &&
+    inputEl.parentElement.parentElement
+      ? inputEl.parentElement
+      : inputEl;
+  chipsAnchor.insertAdjacentElement('afterend', chipsBar);
 
   const prevAutocomplete = inputEl.getAttribute('autocomplete');
   const prevRole = inputEl.getAttribute('role');
@@ -356,6 +432,7 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   let lastQuery = '';
   let debounceTimer: number | null = null;
   let loadingTimer: number | null = null;
+  let pasteTimer: number | null = null;
   let requestSeq = 0;
 
   function clearDebounce(): void {
@@ -371,6 +448,98 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
       loadingTimer = null;
     }
   }
+
+  function clearPasteTimer(): void {
+    if (pasteTimer !== null) {
+      window.clearTimeout(pasteTimer);
+      pasteTimer = null;
+    }
+  }
+
+  function updateSearchFromChips(nextTokens: readonly ParsedSearchChip[]): void {
+    const nextValue = serializeSearchTokens(nextTokens);
+    isApplyingSelection = true;
+    try {
+      inputEl.value = nextValue;
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    } finally {
+      isApplyingSelection = false;
+    }
+    renderChips();
+  }
+
+  function renderChips(): void {
+    if (!loadTagSuggestSettings().showChips) {
+      chipsBar.hidden = true;
+      chipsBar.textContent = '';
+      return;
+    }
+
+    const parsed = parseSearchTokens(inputEl.value);
+    if (parsed.length === 0) {
+      chipsBar.hidden = true;
+      chipsBar.textContent = '';
+      return;
+    }
+
+    chipsBar.textContent = '';
+    chipsBar.hidden = false;
+
+    parsed.forEach((token, idx) => {
+      const prefix = `${token.operator}${token.qualifier ? `${token.qualifier}:` : ''}${token.namespace ? `${token.namespace}:` : ''}`;
+      const label = token.term || token.raw;
+      const variant: ChipVariant =
+        token.operator === '-'
+          ? 'destructive'
+          : token.operator === '~'
+            ? 'warning'
+            : 'secondary';
+      const nsClass =
+        token.operator === '' && token.namespace
+          ? `ehx-ts-chip--${token.namespace}`
+          : undefined;
+
+      const removeChip = () => {
+        const nextTokens = parsed.filter((_, i) => i !== idx);
+        updateSearchFromChips(nextTokens);
+      };
+
+      const chipEl = chip({
+        prefix: token.term ? prefix : undefined,
+        label,
+        variant,
+        title: t('ts.chipHint'),
+        className: nsClass,
+        onClick: (e) => {
+          e.preventDefault();
+          const nextTokens = parsed.map((c, i) =>
+            i === idx ? { ...c, operator: cycleTagOperator(c.operator) } : c,
+          );
+          updateSearchFromChips(nextTokens);
+        },
+        onRemove: (e) => {
+          e.preventDefault();
+          removeChip();
+        },
+      });
+
+      chipEl.addEventListener('auxclick', (e: MouseEvent) => {
+        if (e.button === 1) {
+          e.preventDefault();
+          removeChip();
+        }
+      });
+      chipEl.addEventListener('mousedown', (e: MouseEvent) => {
+        if (e.button === 1) {
+          e.preventDefault();
+        }
+      });
+
+      chipsBar.appendChild(chipEl);
+    });
+  }
+
+  activeRefresh = renderChips;
 
   function positionMenu(): void {
     const rect = inputEl.getBoundingClientRect();
@@ -432,7 +601,12 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     const token = activeToken ?? extractActiveToken(inputEl.value, cursor);
     const targetNs = item.mtn ? (item.mns ?? item.ns) : item.ns;
     const targetTn = item.mtn ?? item.tn;
-    const formatted = formatTagForSearch(targetNs, targetTn, token.operator);
+    const formatted = formatTagForSearch(
+      targetNs,
+      targetTn,
+      token.operator,
+      token.qualifier,
+    );
     const next = replaceTokenInSearch(
       inputEl.value,
       token.start,
@@ -449,6 +623,7 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     } finally {
       isApplyingSelection = false;
     }
+    renderChips();
     closeMenu();
   }
 
@@ -670,6 +845,13 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     const token = extractActiveToken(inputEl.value, cursor);
     activeToken = token;
 
+    if (!token.shouldAutocomplete) {
+      requestSeq += 1;
+      items = [];
+      closeMenu();
+      return;
+    }
+
     if (token.query.trim().length === 0) {
       requestSeq += 1;
       showBookmarks();
@@ -693,6 +875,10 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   function onFocus(): void {
     const cursor = inputEl.selectionStart ?? inputEl.value.length;
     activeToken = extractActiveToken(inputEl.value, cursor);
+    if (!activeToken.shouldAutocomplete) {
+      closeMenu();
+      return;
+    }
     if (activeToken.query.trim().length === 0) {
       showBookmarks();
     } else if (activeToken.query.trim().length >= 2) {
@@ -701,8 +887,21 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   }
 
   function onInput(): void {
+    renderChips();
     if (isApplyingSelection) return;
     scheduleLookup();
+  }
+
+  function onChange(): void {
+    renderChips();
+  }
+
+  function onPaste(): void {
+    clearPasteTimer();
+    pasteTimer = window.setTimeout(() => {
+      pasteTimer = null;
+      renderChips();
+    }, 0);
   }
 
   function onBlur(): void {
@@ -723,6 +922,40 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     }
 
     if (items.length === 0) return;
+
+    if (
+      e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      (e.key.toLowerCase() === 'b' || e.code === 'KeyB') &&
+      activeIndex >= 0
+    ) {
+      const selected = items[activeIndex];
+      if (selected) {
+        e.preventDefault();
+        const nowSaved = toggleBookmark(selected.ns, selected.tn);
+        const tagLabel = selected.ns
+          ? `${selected.ns}:${selected.tn}`
+          : selected.tn;
+        if (mode === 'bookmarks') {
+          showBookmarks();
+        } else {
+          const rows = menu.querySelectorAll('.ehx-ts-row');
+          const starBtn =
+            rows[activeIndex]?.querySelector<HTMLButtonElement>('.ehx-ts-star');
+          if (starBtn) {
+            updateStarButton(starBtn, nowSaved);
+          }
+        }
+        toast({
+          title: nowSaved ? t('ts.pin') : t('ts.unpin'),
+          description: tagLabel,
+          variant: nowSaved ? 'success' : 'default',
+          duration: 2200,
+        });
+      }
+      return;
+    }
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -769,29 +1002,40 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
 
   const unsubLang = onLanguageChange(() => {
     if (isOpen) render();
+    renderChips();
   });
 
   menu.addEventListener('mousedown', onMenuMouseDown);
   inputEl.addEventListener('focus', onFocus);
   inputEl.addEventListener('input', onInput);
+  inputEl.addEventListener('change', onChange);
+  inputEl.addEventListener('paste', onPaste);
   inputEl.addEventListener('blur', onBlur);
   inputEl.addEventListener('keydown', onKeyDown);
   document.addEventListener('mousedown', onDocumentMouseDown, true);
   window.addEventListener('resize', onReposition, { passive: true });
   window.addEventListener('scroll', onReposition, { passive: true, capture: true });
 
+  renderChips();
+
   return () => {
     clearDebounce();
     clearLoadingTimer();
+    clearPasteTimer();
     requestSeq += 1;
     unsubLang();
     unregisterSurface();
     if (activeClose === closeMenu) {
       activeClose = null;
     }
+    if (activeRefresh === renderChips) {
+      activeRefresh = null;
+    }
     menu.removeEventListener('mousedown', onMenuMouseDown);
     inputEl.removeEventListener('focus', onFocus);
     inputEl.removeEventListener('input', onInput);
+    inputEl.removeEventListener('change', onChange);
+    inputEl.removeEventListener('paste', onPaste);
     inputEl.removeEventListener('blur', onBlur);
     inputEl.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('mousedown', onDocumentMouseDown, true);
@@ -802,6 +1046,7 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     restoreAttr(inputEl, 'aria-autocomplete', prevAriaAutocomplete);
     restoreAttr(inputEl, 'aria-expanded', prevAriaExpanded);
     menu.remove();
+    chipsBar.remove();
   };
 }
 

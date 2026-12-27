@@ -15,6 +15,7 @@ import {
   type DialogHandle,
 } from '@/ui/kit';
 import { notifySurfaceOpen, registerSurface } from '@/ui/surfaces';
+import { gmCopy } from '@/core/gm';
 import {
   isModuleEnabled,
   listModules,
@@ -50,6 +51,14 @@ import {
   SHADCN_ACCENT_COLOURS,
   SHADCN_THEMES,
 } from '@/modules/shadcnSite/palette';
+import {
+  clearTagSuggestCache,
+  exportBookmarksJson,
+  getTagSuggestCacheSize,
+  loadTagSuggestSettings,
+  refreshTagSuggestUI,
+  saveTagSuggestSettings,
+} from '@/modules/tagSuggest';
 
 const SETTINGS_CSS = `
 .__P__-hub-stack {
@@ -524,6 +533,62 @@ function buildModulesTab(refs: HubSyncRefs): HTMLElement {
     content: [el('div', { className: 'ehx-hub-stack' }, modRows)],
   });
 
+  const tsSettings = loadTagSuggestSettings();
+  const chipsSwitch = switchControl({
+    checked: tsSettings.showChips,
+    onChange: (checked) => {
+      saveTagSuggestSettings({ showChips: checked });
+      refreshTagSuggestUI();
+    },
+  });
+
+  const ttlControl = segmented({
+    value: String(tsSettings.cacheTtlDays),
+    options: [
+      { value: '1', label: '1d' },
+      { value: '7', label: '7d' },
+      { value: '30', label: '30d' },
+    ],
+    onChange: (next) => {
+      saveTagSuggestSettings({ cacheTtlDays: Number(next) || 1 });
+    },
+  });
+
+  const clearCacheBtn = button({
+    label: `${t('ts.clearCache')} (${getTagSuggestCacheSize()})`,
+    variant: 'outline',
+    size: 'sm',
+    onClick: () => {
+      clearTagSuggestCache();
+      clearCacheBtn.textContent = `${t('ts.clearCache')} (0)`;
+      toast({ title: t('ts.cacheCleared'), variant: 'success' });
+    },
+  });
+
+  const copyBookmarksBtn = button({
+    label: t('ts.copyBookmarks'),
+    variant: 'outline',
+    size: 'sm',
+    onClick: () => {
+      gmCopy(exportBookmarksJson());
+      toast({ title: t('common.copied'), variant: 'success' });
+    },
+  });
+
+  const tagSuggestCard = card({
+    title: t('mod.search.tagSuggest.name'),
+    content: [
+      el('div', { className: 'ehx-hub-stack' }, [
+        settingRow({ label: t('ts.chipsToggle'), control: chipsSwitch }),
+        settingRow({ label: t('ts.cacheTtl'), control: ttlControl }),
+        el('div', { className: 'ehx-hub-mod-right' }, [
+          clearCacheBtn,
+          copyBookmarksBtn,
+        ]),
+      ]),
+    ],
+  });
+
   const generalCard = card({
     title: t('settings.general'),
     content: [
@@ -537,7 +602,11 @@ function buildModulesTab(refs: HubSyncRefs): HTMLElement {
     ],
   });
 
-  return el('div', { className: 'ehx-hub-stack' }, [modsCard, generalCard]);
+  return el('div', { className: 'ehx-hub-stack' }, [
+    modsCard,
+    tagSuggestCard,
+    generalCard,
+  ]);
 }
 
 export function openSettingsHub(
