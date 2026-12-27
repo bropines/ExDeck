@@ -1,4 +1,4 @@
-// Clean, !important-free shadcn/ui site overhaul CSS for ExHentai & E-Hentai.
+// Clean shadcn/ui site overhaul CSS for ExHentai & E-Hentai (zero !important except #i3 img height override).
 // Scoped onto `html[data-ehx-ui~="shadcn"]` via `scopeCss` in `./index.ts`.
 
 const NOT_KIT =
@@ -62,6 +62,10 @@ textarea${NOT_KIT} {
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
+select${NOT_KIT} {
+  padding-right: 26px;
+}
+
 input${NOT_KIT}:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):focus,
 select${NOT_KIT}:focus,
 textarea${NOT_KIT}:focus {
@@ -76,8 +80,81 @@ textarea${NOT_KIT}::placeholder {
 
 input[type="checkbox"]${NOT_KIT},
 input[type="radio"]${NOT_KIT} {
-  accent-color: var(--ehx-primary);
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  vertical-align: middle;
+  background-color: var(--ehx-background);
+  border: 1px solid color-mix(in srgb, var(--ehx-primary) 55%, var(--ehx-input));
   cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+input[type="checkbox"]${NOT_KIT} {
+  border-radius: 4px;
+}
+
+input[type="radio"]${NOT_KIT} {
+  border-radius: 9999px;
+}
+
+input[type="checkbox"]${NOT_KIT}:checked {
+  background-color: var(--ehx-primary);
+  border-color: var(--ehx-primary);
+  background-image: var(--ehx-check);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+}
+
+input[type="radio"]${NOT_KIT}:checked {
+  border-color: var(--ehx-primary);
+  background-image: radial-gradient(circle, var(--ehx-primary) 0 4px, transparent 4.5px);
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+input[type="checkbox"]${NOT_KIT}:focus-visible,
+input[type="radio"]${NOT_KIT}:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ehx-ring) 35%, transparent);
+}
+
+input[type="checkbox"]${NOT_KIT}:disabled,
+input[type="radio"]${NOT_KIT}:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+label.lc {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  vertical-align: middle;
+  margin: 2px 10px 2px 0;
+}
+
+label.lc > span {
+  display: none;
+}
+
+label.lc > input[type="checkbox"],
+label.lc > input[type="radio"] {
+  display: inline-grid;
+  opacity: 1;
+  position: static;
+  width: 16px;
+  height: 16px;
+  margin: 0;
 }
 
 button${NOT_KIT},
@@ -162,8 +239,15 @@ input[type="button"]${NOT_KIT}:focus-visible {
   height: auto;
   margin: 0;
   padding: 0;
+  background: none;
 }
 
+#nb > div::before,
+#nb > div::after {
+  content: none;
+}
+
+#nb img,
 #nb > div > img {
   display: none;
 }
@@ -173,11 +257,12 @@ input[type="button"]${NOT_KIT}:focus-visible {
   align-items: center;
   padding: 6px 11px;
   border-radius: var(--ehx-radius);
+  border: 1px solid transparent;
   color: var(--ehx-muted-foreground);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
 #nb a:hover {
@@ -188,6 +273,14 @@ input[type="button"]${NOT_KIT}:focus-visible {
 
 #nb a.nbw {
   color: var(--ehx-foreground);
+  font-weight: 600;
+}
+
+#nb a[data-ehx-nav-active="1"] {
+  background-color: var(--ehx-secondary);
+  color: var(--ehx-foreground);
+  border: 1px solid var(--ehx-border);
+  box-shadow: inset 0 -2px 0 var(--ehx-primary);
   font-weight: 600;
 }
 
@@ -220,7 +313,7 @@ h1.ih {
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
-  max-width: 760px;
+  max-width: 960px;
   width: auto;
   margin: 0 auto 16px;
   padding: 14px 16px;
@@ -232,7 +325,7 @@ h1.ih {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 #searchbox table.itc {
@@ -266,10 +359,18 @@ h1.ih {
 
 #searchbox input[name="f_search"],
 #f_search {
-  min-width: 280px;
-  width: min(460px, 100%);
-  height: 34px;
+  flex: 1 1 320px;
+  width: auto;
+  min-width: 240px;
+  max-width: 620px;
+  height: 36px;
   padding: 6px 12px;
+}
+
+#searchbox input[type="submit"],
+#searchbox button[type="submit"],
+#searchbox input[type="button"] {
+  height: 36px;
 }
 
 #searchbox input[type="submit"],
@@ -277,7 +378,6 @@ h1.ih {
   background-color: var(--ehx-primary);
   color: var(--ehx-primary-foreground);
   border-color: var(--ehx-primary);
-  height: 34px;
   padding: 0 14px;
 }
 
@@ -289,9 +389,63 @@ h1.ih {
 }
 
 #searchbox p.nopm,
-.nopm {
-  margin: 8px 0 0;
+#searchbox .nopm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 0;
   color: var(--ehx-muted-foreground);
+}
+
+#searchbox p.nopm a,
+#searchbox .nopm a {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  background-color: var(--ehx-secondary);
+  color: var(--ehx-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+#searchbox p.nopm a:hover,
+#searchbox .nopm a:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+  text-decoration: none;
+}
+
+form[action*="torrents"] a,
+#torrentsearch a,
+.ido > div > p a[href*="torrents.php"] {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  margin: 2px 4px;
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  background-color: var(--ehx-secondary);
+  color: var(--ehx-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+form[action*="torrents"] a:hover,
+#torrentsearch a:hover,
+.ido > div > p a[href*="torrents.php"]:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+  text-decoration: none;
 }
 
 #advdiv {
@@ -319,6 +473,77 @@ h1.ih {
 .searchwarn {
   color: var(--ehx-muted-foreground);
   font-size: 12px;
+}
+
+/* ==========================================================================
+   Favorites Category Pills (.ido > .nosel)
+   ========================================================================== */
+
+.ido > .nosel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 960px;
+  margin: 0 auto 14px;
+  padding: 10px 12px;
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  box-sizing: border-box;
+}
+
+.ido > .nosel > br,
+.ido > .nosel > .c {
+  display: none;
+}
+
+.ido > .nosel > .fp,
+.ido > .nosel > .fps {
+  float: none;
+  width: auto;
+  min-width: 150px;
+  height: auto;
+  min-height: 30px;
+  margin: 0;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  background-color: var(--ehx-background);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+}
+
+.ido > .nosel > .fps {
+  background-color: var(--ehx-secondary);
+  border-color: var(--ehx-ring);
+  font-weight: 600;
+}
+
+.ido > .nosel > .fp > div,
+.ido > .nosel > .fps > div {
+  float: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  line-height: 1.3;
+}
+
+.ido > .nosel > .fp > div.i,
+.ido > .nosel > .fps > div.i {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.ido > .nosel > .fp:not(:has(.i)) {
+  min-width: auto;
+  padding: 5px 14px;
+  font-weight: 500;
+  background-color: var(--ehx-secondary);
 }
 
 /* ==========================================================================
@@ -393,29 +618,43 @@ table.ptb td.ptdd {
   justify-content: center;
   gap: 8px;
   margin: 12px auto;
-  padding: 0;
+  padding: 8px 12px;
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  box-sizing: border-box;
 }
 
 .searchnav > div {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 0;
   margin: 0;
+  width: auto;
   color: var(--ehx-muted-foreground);
   font-size: 13px;
 }
 
-.searchnav a {
+.searchnav a,
+.searchnav span {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
-  background-color: var(--ehx-card);
-  border: 1px solid var(--ehx-border);
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
   border-radius: var(--ehx-radius);
-  color: var(--ehx-foreground);
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 500;
+  box-sizing: border-box;
+}
+
+.searchnav a {
+  background-color: var(--ehx-background);
+  border: 1px solid var(--ehx-border);
+  color: var(--ehx-foreground);
   text-decoration: none;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
@@ -426,8 +665,20 @@ table.ptb td.ptdd {
   text-decoration: none;
 }
 
+.searchnav span {
+  background-color: var(--ehx-background);
+  border: 1px solid var(--ehx-border);
+  color: var(--ehx-muted-foreground);
+  opacity: 0.45;
+  cursor: default;
+}
+
 .searchnav select {
+  width: auto;
+  min-width: 120px;
+  max-width: 220px;
   height: 32px;
+  padding: 0 24px 0 10px;
 }
 
 /* ==========================================================================
@@ -690,19 +941,72 @@ table.itg > tbody > tr:last-child > td {
    Gallery Detail Page (.gm, #gd1–#gd5, #taglist, #gdt, #cdiv, .c1)
    ========================================================================== */
 
+#gd5 p.g2 img,
+#gd5 p.g3 img,
+#gdf img[src*="mr.gif"],
+#gd6 img[src*="mr.gif"] {
+  display: none;
+}
+
 div.gm {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  max-width: 1220px;
+  width: auto;
+  height: auto;
+  margin: 16px auto;
+  padding: 16px;
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
-  max-width: 1220px;
-  width: auto;
-  margin: 16px auto;
-  padding: 16px;
   box-sizing: border-box;
 }
 
+div.gm > .c,
+#gmid > .c {
+  display: none;
+}
+
 #gleft {
-  margin-right: 16px;
+  float: none;
+  margin: 0;
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+
+#gmid {
+  float: none;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ehx-gm-cols {
+  display: grid;
+  grid-template-columns: minmax(210px, 240px) minmax(0, 1fr) minmax(175px, 200px);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1020px) {
+  div.gm {
+    grid-template-columns: 1fr;
+  }
+
+  .ehx-gm-cols {
+    grid-template-columns: 1fr;
+  }
 }
 
 #gd1 {
@@ -720,7 +1024,7 @@ div.gm {
   background: transparent;
   border-bottom: 1px solid var(--ehx-border);
   padding: 0 0 10px;
-  margin: 0 0 12px;
+  margin: 0;
 }
 
 #gd2 h1#gn {
@@ -740,14 +1044,34 @@ div.gm {
 }
 
 #gd3 {
+  float: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0 12px 0 0;
+  background: transparent;
   border-right: 1px solid var(--ehx-border);
-  padding-right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#gdd,
+#gdr,
+#gdf,
+#gd6,
+#gd7 {
+  float: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  background: transparent;
 }
 
 #gdn {
   color: var(--ehx-muted-foreground);
   font-size: 12px;
-  margin: 6px 0;
+  margin: 0;
 }
 
 #gdd table {
@@ -768,19 +1092,29 @@ div.gm {
 }
 
 #gdr {
-  margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--ehx-border);
   color: var(--ehx-muted-foreground);
 }
 
 #gd4 {
+  float: none;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
   border: none;
-  padding: 0 12px;
+  overflow: visible;
   box-sizing: border-box;
 }
 
 #taglist {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
   color: var(--ehx-foreground);
 }
 
@@ -802,27 +1136,136 @@ div.gm {
   padding: 3px 0;
 }
 
-#gd5 {
+#tagmenu_act,
+#tagmenu_new {
+  position: static;
+  float: none;
+  width: auto;
+  height: auto;
   background-color: var(--ehx-secondary);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
-  padding: 10px 12px;
+  color: var(--ehx-foreground);
+  padding: 8px 10px;
+  margin-top: 10px;
+  box-sizing: border-box;
+}
+
+#profile_outer button${NOT_KIT},
+#profile_outer input[type="submit"]${NOT_KIT},
+#profile_outer input[type="button"]${NOT_KIT},
+#tagmenu_act button${NOT_KIT},
+#tagmenu_act input[type="submit"]${NOT_KIT},
+#tagmenu_act input[type="button"]${NOT_KIT},
+#tagmenu_new button${NOT_KIT},
+#tagmenu_new input[type="submit"]${NOT_KIT},
+#tagmenu_new input[type="button"]${NOT_KIT},
+#advdiv button${NOT_KIT},
+#advdiv input[type="submit"]${NOT_KIT},
+#advdiv input[type="button"]${NOT_KIT},
+#ddact button${NOT_KIT},
+#ddact input[type="submit"]${NOT_KIT},
+#ddact input[type="button"]${NOT_KIT} {
+  background-color: var(--ehx-background);
+  border-color: color-mix(in srgb, var(--ehx-foreground) 18%, var(--ehx-border));
+}
+
+#profile_outer button${NOT_KIT}:hover,
+#profile_outer input[type="submit"]${NOT_KIT}:hover,
+#profile_outer input[type="button"]${NOT_KIT}:hover,
+#tagmenu_act button${NOT_KIT}:hover,
+#tagmenu_act input[type="submit"]${NOT_KIT}:hover,
+#tagmenu_act input[type="button"]${NOT_KIT}:hover,
+#tagmenu_new button${NOT_KIT}:hover,
+#tagmenu_new input[type="submit"]${NOT_KIT}:hover,
+#tagmenu_new input[type="button"]${NOT_KIT}:hover,
+#advdiv button${NOT_KIT}:hover,
+#advdiv input[type="submit"]${NOT_KIT}:hover,
+#advdiv input[type="button"]${NOT_KIT}:hover,
+#ddact button${NOT_KIT}:hover,
+#ddact input[type="submit"]${NOT_KIT}:hover,
+#ddact input[type="button"]${NOT_KIT}:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+}
+
+#gd5 {
+  float: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 10px;
+  background-color: var(--ehx-background);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   box-sizing: border-box;
 }
 
 #gd5 p.g2,
 #gd5 p.g3 {
-  margin: 4px 0;
-  padding: 2px 0;
+  margin: 0;
+  padding: 0;
 }
 
-#gd5 a {
+#gd5 p.g2 a,
+#gd5 p.g3 a {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--ehx-border);
+  border-radius: calc(var(--ehx-radius) - 2px);
+  background-color: var(--ehx-secondary);
   color: var(--ehx-foreground);
   font-size: 12px;
   font-weight: 500;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-#gd5 a:hover {
+#gd5 p.g2 a:hover,
+#gd5 p.g3 a:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+  text-decoration: none;
+}
+
+#gdf,
+#gd6,
+#gd7 {
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+}
+
+#gdf a,
+#favoritelink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  background-color: var(--ehx-secondary);
+  color: var(--ehx-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+#gdf a:hover,
+#favoritelink:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+  text-decoration: none;
+}
+
+#gd6 a,
+#gd7 a {
   color: var(--ehx-link);
 }
 
@@ -852,6 +1295,87 @@ div.gm {
   box-shadow: 0 0 0 1px var(--ehx-ring);
 }
 
+div.gtb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 1220px;
+  width: auto;
+  margin: 12px auto;
+  color: var(--ehx-foreground);
+  box-sizing: border-box;
+}
+
+p.gpc {
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+  margin: 6px 0;
+}
+
+#gdo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  float: none;
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+}
+
+#gdo2,
+#gdo4 {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  height: auto;
+  float: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ths,
+.tha {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 26px;
+  padding: 0 9px;
+  margin: 0;
+  float: none;
+  white-space: nowrap;
+  border-radius: calc(var(--ehx-radius) - 2px);
+  border: 1px solid var(--ehx-border);
+  background-color: var(--ehx-secondary);
+  color: var(--ehx-foreground);
+  font-size: 12px;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ths {
+  background-color: var(--ehx-primary);
+  border-color: var(--ehx-primary);
+  color: var(--ehx-primary-foreground);
+  font-weight: 600;
+}
+
+.tha:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+}
+
+/* ==========================================================================
+   Comments (#cdiv, .c1–.c8)
+   ========================================================================== */
+
 #cdiv {
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
@@ -868,8 +1392,9 @@ div.gm {
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   margin: 0 0 10px;
-  padding: 10px 14px;
+  padding: 0;
   width: auto;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
@@ -879,30 +1404,71 @@ div.gm {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  background-color: var(--ehx-secondary);
+  border: none;
   border-bottom: 1px solid var(--ehx-border);
-  padding-bottom: 6px;
-  margin-bottom: 8px;
+  padding: 8px 14px;
+  margin: 0;
+  min-height: 0;
 }
 
 .c3,
 .c4,
 .c5 {
+  float: none;
+  width: auto;
+  height: auto;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--ehx-muted-foreground);
   font-size: 12px;
 }
 
+.c4 a {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--ehx-border);
+  border-radius: calc(var(--ehx-radius) - 2px);
+  background-color: var(--ehx-background);
+  color: var(--ehx-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.c4 a:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+  text-decoration: none;
+}
+
 .c6 {
+  padding: 12px 14px;
   color: var(--ehx-foreground);
   font-size: 13px;
   line-height: 1.55;
-  padding: 4px 0;
+  word-break: break-word;
 }
 
 .c7,
 .c8 {
+  padding: 0 14px 10px;
+  margin: 0;
   color: var(--ehx-muted-foreground);
   font-size: 11px;
-  margin-top: 6px;
+}
+
+#postnewcomment {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
 }
 
 #postnewcomment a {
@@ -1006,14 +1572,14 @@ div.gm {
 }
 
 /* ==========================================================================
-   Settings Page (uconfig.php: #outer, .optouter)
+   Settings Page (uconfig.php: #outer, .ehx-uconfig-group, .optouter)
    ========================================================================== */
 
 #outer {
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
-  max-width: 960px;
+  max-width: 1260px;
   width: auto;
   margin: 16px auto;
   padding: 20px;
@@ -1028,6 +1594,58 @@ div.gm {
   border-bottom: 1px solid var(--ehx-border);
   padding-bottom: 6px;
   margin: 0 0 12px;
+}
+
+#outer form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 920px) {
+  #outer form {
+    grid-template-columns: 1fr;
+  }
+}
+
+#profile_outer,
+#apply,
+.ehx-uconfig-group[data-ehx-wide="1"] {
+  grid-column: 1 / -1;
+}
+
+.ehx-uconfig-group {
+  background-color: var(--ehx-background);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.ehx-uconfig-group > h2 {
+  margin: 0;
+  padding: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--ehx-border);
+}
+
+.ehx-uconfig-group .optouter {
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.ehx-uconfig-group .optouter + .optouter {
+  padding-top: 10px;
+  border-top: 1px solid var(--ehx-border);
 }
 
 .optouter {
@@ -1049,8 +1667,45 @@ div.gm {
   margin-top: 6px;
 }
 
+#profile_outer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background-color: var(--ehx-secondary);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-foreground);
+  padding: 12px 14px;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+#profile_select,
+#profile_action {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  float: none;
+  width: auto;
+  margin: 0;
+  color: var(--ehx-foreground);
+}
+
+#catset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#catset .cs {
+  margin: 0;
+}
+
 #apply {
-  margin-top: 16px;
+  margin-top: 4px;
   padding-top: 14px;
   border-top: 1px solid var(--ehx-border);
   text-align: center;
@@ -1066,74 +1721,6 @@ div.gm {
 /* ==========================================================================
    Additional ExHentai Containers (Light/Dark Parity)
    ========================================================================== */
-
-div.gtb {
-  max-width: 1220px;
-  width: auto;
-  margin: 12px auto;
-  color: var(--ehx-foreground);
-  box-sizing: border-box;
-}
-
-p.gpc {
-  color: var(--ehx-muted-foreground);
-  font-size: 12px;
-  margin: 6px 0;
-}
-
-#gdo {
-  color: var(--ehx-muted-foreground);
-  font-size: 12px;
-}
-
-.ths,
-.tha {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: calc(var(--ehx-radius) - 2px);
-  border: 1px solid var(--ehx-border);
-  background-color: var(--ehx-secondary);
-  color: var(--ehx-foreground);
-  font-size: 12px;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-
-.ths {
-  background-color: var(--ehx-primary);
-  border-color: var(--ehx-primary);
-  color: var(--ehx-primary-foreground);
-  font-weight: 600;
-}
-
-.tha:hover {
-  background-color: var(--ehx-accent);
-  border-color: var(--ehx-ring);
-}
-
-#tagmenu_act,
-#tagmenu_new {
-  background-color: var(--ehx-secondary);
-  border: 1px solid var(--ehx-border);
-  border-radius: var(--ehx-radius);
-  color: var(--ehx-foreground);
-  padding: 8px 10px;
-  margin-top: 8px;
-  box-sizing: border-box;
-}
-
-#gdf,
-#gd6,
-#gd7 {
-  color: var(--ehx-muted-foreground);
-  font-size: 12px;
-}
-
-#gdf a,
-#gd6 a,
-#gd7 a {
-  color: var(--ehx-link);
-}
 
 #formdiv {
   background-color: var(--ehx-background);
@@ -1233,24 +1820,6 @@ div.dp a:hover {
   color: var(--ehx-foreground);
 }
 
-#profile_outer {
-  background-color: var(--ehx-secondary);
-  border: 1px solid var(--ehx-border);
-  border-radius: var(--ehx-radius);
-  color: var(--ehx-foreground);
-  padding: 12px 14px;
-  margin: 0 0 14px;
-  box-sizing: border-box;
-}
-
-#profile_select {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  color: var(--ehx-foreground);
-}
-
 .optrow {
   color: var(--ehx-foreground);
   border-bottom: 1px solid var(--ehx-border);
@@ -1278,6 +1847,22 @@ div.dp a:hover {
   padding: 12px 14px;
   margin: 12px auto;
   box-sizing: border-box;
+}
+
+#tagset_outer input[type="button"],
+#tagset_outer input[type="submit"],
+#usertags_outer input[type="button"],
+#usertags_outer input[type="submit"] {
+  width: auto;
+  min-width: 72px;
+  white-space: nowrap;
+}
+
+#tagset_outer select,
+#usertags_outer select {
+  width: auto;
+  min-width: 140px;
+  height: 32px;
 }
 
 .tagcomplete-items {

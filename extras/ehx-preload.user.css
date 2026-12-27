@@ -1,0 +1,84 @@
+/* ==UserStyle==
+@name         ExHentai Auth Guard: no flash on load
+@namespace    github.com/bropines/exhentai-auth-userscript
+@version      1.2.0
+@homepageURL  https://github.com/bropines/exhentai-auth-userscript
+@updateURL    https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/extras/ehx-preload.user.css
+@description  Prevents unstyled ExHentai / E-Hentai flash on load until the userscript marks the page ready (1.2 s failsafe).
+@author       bropines
+@license      MIT
+==/UserStyle== */
+
+@-moz-document domain("exhentai.org"), domain("e-hentai.org") {
+  html:not([data-ehx-ready]),
+  html:not([data-ehx-ready]) body {
+    background-color: #09090b !important;
+    color: #fafafa !important;
+  }
+
+  html:not([data-ehx-ready]) body > *:not(#ehx-root) {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    animation: ehx-preload-reveal 0s linear 1.2s forwards;
+  }
+
+  html:not([data-ehx-ready]) body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(250, 250, 250, 0.14) 30%,
+      rgba(250, 250, 250, 0.65) 50%,
+      rgba(250, 250, 250, 0.14) 70%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation:
+      ehx-preload-shimmer 1.1s linear infinite,
+      ehx-preload-hide 0s linear 1.2s forwards;
+  }
+
+  html[data-ehx-ready] body::before {
+    content: none;
+    animation: none;
+  }
+
+  @keyframes ehx-preload-reveal {
+    to {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+  }
+
+  @keyframes ehx-preload-hide {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  @keyframes ehx-preload-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-ehx-ready]) body::before {
+      background-image: none;
+      background-color: rgba(250, 250, 250, 0.35);
+      animation: ehx-preload-hide 0s linear 1.2s forwards;
+    }
+  }
+}

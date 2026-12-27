@@ -15,6 +15,14 @@ Modular Tampermonkey userscript for ExHentai / E-Hentai built on [pinus-ui-kit](
 2. Click **Install** above (`raw.githubusercontent.com` serves `exhentai-auth.user.js` directly without `Content-Disposition: attachment` so Tampermonkey intercepts it in one click).
 3. Optional: enable **Allow in Incognito** in Tampermonkey extension settings to sync saved credentials, visited history, filters, and tag bookmarks between normal and incognito windows.
 
+### Optional: No-flash preload UserStyle (Stylus / AdGuard)
+
+To eliminate the brief unstyled flash before Tampermonkey injects on slow connections, install the companion UserStyle:
+
+- **Direct install:** [`ehx-preload.user.css`](https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/extras/ehx-preload.user.css)
+
+It holds a dark `#09090b` backdrop with a subtle `2px` top loading bar until the userscript sets `data-ehx-ready` on `<html>`, with a `1.2s` CSS failsafe so pages always reveal even if the userscript is disabled.
+
 ## Modules
 
 Every feature is registered as an `EhxModule` in `src/modules/index.ts` and can be toggled live from the **Settings & Modules** dialog without reloading:

@@ -9,6 +9,7 @@ import {
   getKitHost,
   getKitRoot,
   input,
+  kitIcon,
   setSwitch,
   switchControl,
   textarea,
@@ -126,44 +127,58 @@ const AUTH_DOCK_CSS = `
 }
 
 .__P__-dot {
-  width: 28px;
-  height: 28px;
+  position: relative;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: none;
-  border-radius: 9999px;
-  background: transparent;
+  border-radius: var(--__P__-radius);
+  border: 1px solid var(--__P__-border);
+  background: color-mix(in srgb, var(--__P__-card) 92%, transparent);
+  color: var(--__P__-muted-foreground);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
-.__P__-dot::after {
-  content: '';
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
-  transition: transform 140ms ease, opacity 140ms ease;
+.__P__-dot svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
-.__P__-dot:hover::after {
-  transform: scale(1.22);
+.__P__-dot:hover {
+  color: var(--__P__-foreground);
+  border-color: var(--__P__-ring);
+  background: var(--__P__-accent);
 }
 
-.__P__-dot--ok::after {
-  background: #22c55e;
-  opacity: 0.78;
+.__P__-dot--ok {
+  opacity: 0.88;
 }
 
-.__P__-dot--ok:hover::after {
+.__P__-dot--ok:hover {
+  opacity: 1;
+}
+
+.__P__-dot--warn {
+  border-color: #f97316;
+  color: #f97316;
   opacity: 1;
 }
 
 .__P__-dot--warn::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
   background: #f97316;
-  opacity: 1;
+  border: 1px solid var(--__P__-background);
 }
 
 .__P__-auth-panel {
@@ -327,10 +342,14 @@ export function createAuthDock(): AuthPanelController {
 
   const root = getKitRoot();
   const dock = el('div', { className: 'ehx-dock' });
-  const dot = el('button', {
-    type: 'button',
-    className: 'ehx-dot ehx-dot--ok',
-  });
+  const dot = el(
+    'button',
+    {
+      type: 'button',
+      className: 'ehx-dot ehx-dot--ok',
+    },
+    [kitIcon('settings')],
+  );
 
   let isOpen = false;
   let showAdvanced = false;

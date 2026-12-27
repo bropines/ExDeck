@@ -1,0 +1,95 @@
+const CLOAK_ATTR = 'data-ehx-cloak';
+const READY_ATTR = 'data-ehx-ready';
+const CLOAK_STYLE_ID = 'ehx-cloak-style';
+const FAILSAFE_MS = 1500;
+
+const CLOAK_CSS = [
+  `html[${CLOAK_ATTR}],`,
+  `html[${CLOAK_ATTR}] body {`,
+  '  background-color: var(--ehx-background, #09090b) !important;',
+  '}',
+  `html[${CLOAK_ATTR}] body > *:not(#ehx-root) {`,
+  '  opacity: 0 !important;',
+  '  pointer-events: none !important;',
+  '}',
+  `html[${READY_ATTR}] body > *:not(#ehx-root) {`,
+  '  transition: opacity 120ms ease-out;',
+  '}',
+].join('\n');
+
+let failsafeTimer: ReturnType<typeof setTimeout> | null = null;
+let revealRafId: number | null = null;
+
+function clearTimers(): void {
+  if (failsafeTimer !== null) {
+    clearTimeout(failsafeTimer);
+    failsafeTimer = null;
+  }
+  if (revealRafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(revealRafId);
+    revealRafId = null;
+  }
+}
+
+function applyReveal(): void {
+  clearTimers();
+  const root = document.documentElement;
+  if (!root) return;
+  root.removeAttribute(CLOAK_ATTR);
+  root.setAttribute(READY_ATTR, '');
+}
+
+/**
+ * Hides native page content before first paint when injected early at document-start.
+ * No-ops if the document is already parsed or a body exists so late injections never blank a page.
+ */
+export function cloakPage(): void {
+  if (typeof document === 'undefined') return;
+  if (document.readyState !== 'loading' || document.body) return;
+
+  const root = document.documentElement;
+  if (!root) return;
+
+  root.setAttribute(CLOAK_ATTR, '');
+
+  if (!document.getElementById(CLOAK_STYLE_ID)) {
+    const style = document.createElement('style');
+    style.id = CLOAK_STYLE_ID;
+    style.textContent = CLOAK_CSS;
+    const target = document.head ?? root;
+    target.appendChild(style);
+  }
+
+  clearTimers();
+  failsafeTimer = setTimeout(() => {
+    failsafeTimer = null;
+    revealPage();
+  }, FAILSAFE_MS);
+}
+
+/**
+ * Reveals the page and marks `data-ehx-ready` on `<html>` (also releasing the optional
+ * Stylus preload UserStyle). Safe to call even if `cloakPage()` never ran.
+ */
+export function revealPage(): void {
+  if (typeof document === 'undefined') return;
+
+  if (document.hidden || typeof requestAnimationFrame !== 'function') {
+    applyReveal();
+    return;
+  }
+
+  if (revealRafId !== null) return;
+  // Keep failsafeTimer armed until applyReveal() runs so hiding the tab mid-frame cannot stall the cloak.
+  revealRafId = requestAnimationFrame(applyReveal);
+}
+
+/**
+ * Removes the cloak attribute and clears any pending timers/frames for clean unmount.
+ */
+export function resetCloakState(): void {
+  clearTimers();
+  if (typeof document !== 'undefined') {
+    document.documentElement?.removeAttribute(CLOAK_ATTR);
+  }
+}

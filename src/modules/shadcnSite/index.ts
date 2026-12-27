@@ -2,6 +2,8 @@ import { readModuleSlice, writeModuleSlice } from '@/core/storage';
 import type { EhxModule } from '@/core/types';
 import { t } from '@/i18n';
 import { buildShadcnSiteCss } from './css';
+import { cloakPage, revealPage } from './cloak';
+import { enhanceSiteDom } from './enhanceDom';
 import {
   SHADCN_ACCENT_IDS,
   SHADCN_PRESET_IDS,
@@ -179,15 +181,19 @@ export const shadcnSiteModule: EhxModule = {
   pages: 'any',
   defaultEnabled: true,
   early() {
+    cloakPage();
     activate();
   },
   mount(ctx) {
     activate();
+    const cleanupDom = enhanceSiteDom(ctx.page);
     ctx.onCleanup(() => {
+      cleanupDom();
       deactivate();
     });
   },
   unmount() {
+    revealPage();
     deactivate();
   },
 };

@@ -7,6 +7,7 @@ import {
 import { onLanguageChange } from '@/i18n';
 import { BUILTIN_MODULES } from '@/modules';
 import { getAuthPanel } from '@/modules/auth';
+import { revealPage } from '@/modules/shadcnSite/cloak';
 import { initKit } from '@/ui/kit';
 
 function boot(): void {
@@ -22,6 +23,7 @@ function boot(): void {
   const onReady = (): void => {
     syncMounts();
     refreshMenuCommands();
+    revealPage();
   };
 
   if (document.readyState === 'loading') {
