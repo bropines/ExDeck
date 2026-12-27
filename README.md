@@ -21,6 +21,10 @@ The dialog layout follows Material Design 3 dark surface hierarchy and Google Pe
 - User autonomy: never silently overwrites valid tokens, keeps automation toggles explicit, and allows dismissing or exporting at any time.
 - Inline validation and clear recovery actions instead of opaque error states.
 
+## Install
+
+Download `exhentai-auth.user.js` from the latest [GitHub Release](https://github.com/bropines/exhentai-auth-userscript/releases/latest) and open it with Tampermonkey, or build it locally from source.
+
 ## Development
 
 ```bash
@@ -29,6 +33,11 @@ bun run build
 ```
 
 The compiled userscript is emitted to `dist/exhentai-auth.user.js`. Load it in Tampermonkey to install.
+
+## CI / Releases
+
+- Every push and pull request runs typecheck and Vite build via `.github/workflows/build.yml` and uploads `exhentai-auth.user.js` as a build artifact.
+- Pushing a `v*` tag automatically publishes a GitHub Release with `exhentai-auth.user.js` attached.
 
 ## Roadmap for Full Extension
 
