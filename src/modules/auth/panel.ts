@@ -1,20 +1,32 @@
 import {
   addKitStyles,
   alert as kitAlert,
+  badge,
   button,
   copyButton,
   el,
   field,
+  getKitHost,
   getKitRoot,
   input,
+  setSwitch,
   switchControl,
   textarea,
   toast,
 } from '@/ui/kit';
 import { openSettingsHub } from '@/ui/settings';
+import { notifySurfaceOpen, registerSurface } from '@/ui/surfaces';
 import { gmCopy } from '@/core/gm';
+import {
+  isModuleEnabled,
+  onRegistryChange,
+  setModuleEnabled,
+} from '@/core/registry';
+import { detectSite } from '@/core/router';
+import { readStored, writeStored } from '@/core/storage';
 import { getCachedUpdateInfo, type UpdateInfo } from '@/core/updater';
-import { getLangPref, setLangPref, t, type LangPref } from '@/i18n';
+import { t } from '@/i18n';
+import { SHADCN_MODULE_ID } from '@/modules/shadcnSite';
 import {
   applyAuthCookies,
   buildCookieEditorJson,
@@ -31,6 +43,22 @@ import { loginViaForum, setPendingReturnUrl } from './login';
 const DARK_FALLBACK_ID = 'ehx-dark-fallback';
 const DISMISS_KEY = 'ehx_auth_dismissed';
 const RELOAD_KEY = 'ehx_auth_reloaded';
+const DOCK_POS_KEY = 'core.dockPosition';
+
+export type DockPosition = 'br' | 'bl' | 'tr' | 'tl';
+
+const VALID_DOCK_POSITIONS: readonly DockPosition[] = ['br', 'bl', 'tr', 'tl'];
+
+export function getDockPosition(): DockPosition {
+  const raw = readStored<string>(DOCK_POS_KEY, 'br');
+  return (VALID_DOCK_POSITIONS as readonly string[]).includes(raw)
+    ? (raw as DockPosition)
+    : 'br';
+}
+
+export function setDockPosition(pos: DockPosition): void {
+  writeStored(DOCK_POS_KEY, pos);
+}
 
 export function setDarkBackdrop(active: boolean): void {
   let styleEl = document.getElementById(DARK_FALLBACK_ID);
@@ -76,31 +104,64 @@ const AUTH_DOCK_CSS = `
   gap: 8px;
 }
 
+.__P__-dock[data-pos="bl"] {
+  left: 12px;
+  right: auto;
+  align-items: flex-start;
+}
+
+.__P__-dock[data-pos="tr"] {
+  top: 12px;
+  bottom: auto;
+  flex-direction: column-reverse;
+}
+
+.__P__-dock[data-pos="tl"] {
+  top: 12px;
+  bottom: auto;
+  left: 12px;
+  right: auto;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+}
+
 .__P__-dot {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.__P__-dot::after {
+  content: '';
   width: 12px;
   height: 12px;
-  padding: 0;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
   transition: transform 140ms ease, opacity 140ms ease;
 }
 
-.__P__-dot:hover {
-  transform: scale(1.25);
+.__P__-dot:hover::after {
+  transform: scale(1.22);
 }
 
-.__P__-dot--ok {
+.__P__-dot--ok::after {
   background: #22c55e;
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
-.__P__-dot--ok:hover {
+.__P__-dot--ok:hover::after {
   opacity: 1;
 }
 
-.__P__-dot--warn {
+.__P__-dot--warn::after {
   background: #f97316;
   opacity: 1;
 }
@@ -108,7 +169,7 @@ const AUTH_DOCK_CSS = `
 .__P__-auth-panel {
   width: 304px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 44px);
+  max-height: calc(100vh - 56px);
   overflow-y: auto;
   overflow-x: hidden;
   border-radius: var(--__P__-radius);
@@ -131,6 +192,12 @@ const AUTH_DOCK_CSS = `
   gap: 8px;
 }
 
+.__P__-auth-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .__P__-auth-title {
   font-size: 13px;
   font-weight: 600;
@@ -143,28 +210,14 @@ const AUTH_DOCK_CSS = `
   margin-top: 2px;
 }
 
-.__P__-auth-banner {
+.__P__-auth-quick {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
-  padding: 7px 9px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--__P__-warning) 45%, transparent);
-  background: color-mix(in srgb, var(--__P__-warning) 14%, transparent);
-  color: var(--__P__-foreground);
-  font-size: 11px;
-  line-height: 1.3;
-}
-
-.__P__-auth-banner--error {
-  border-color: color-mix(in srgb, var(--__P__-destructive) 50%, transparent);
-  background: color-mix(in srgb, var(--__P__-destructive) 16%, transparent);
-}
-
-.__P__-auth-banner--ok {
-  border-color: color-mix(in srgb, var(--__P__-success) 50%, transparent);
-  background: color-mix(in srgb, var(--__P__-success) 16%, transparent);
+  padding: 8px 10px;
+  border-radius: calc(var(--__P__-radius) - 2px);
+  border: 1px solid var(--__P__-border);
+  background: color-mix(in srgb, var(--__P__-background) 60%, transparent);
 }
 
 .__P__-auth-form {
@@ -173,12 +226,22 @@ const AUTH_DOCK_CSS = `
   gap: 8px;
 }
 
+.__P__-auth-relogin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--__P__-border);
+}
+
 .__P__-auth-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--__P__-border);
 }
 
 .__P__-auth-adv {
@@ -219,6 +282,12 @@ const AUTH_DOCK_CSS = `
   color: var(--__P__-muted-foreground);
 }
 
+.__P__-auth-row--strong {
+  color: var(--__P__-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .__P__-auth-actions {
   display: flex;
   flex-wrap: wrap;
@@ -235,30 +304,13 @@ const AUTH_DOCK_CSS = `
   margin-left: auto;
 }
 
-.__P__-lang-group {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 6px;
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-background);
+.__P__-auth-update-slot {
+  display: flex;
+  flex-direction: column;
 }
 
-.__P__-lang-btn {
-  height: 20px;
-  padding: 0 6px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--__P__-muted-foreground);
-  font-size: 10px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.__P__-lang-btn--active {
-  background: var(--__P__-secondary);
-  color: var(--__P__-foreground);
+.__P__-auth-update-slot[hidden] {
+  display: none;
 }
 `;
 
@@ -282,39 +334,134 @@ export function createAuthDock(): AuthPanelController {
 
   let isOpen = false;
   let showAdvanced = false;
+  let showRelogin = false;
   let currentReason: FailureReason | null = null;
   let latestUpdate: UpdateInfo | null = getCachedUpdateInfo();
   let panelEl: HTMLElement | null = null;
-  let keydownBound = false;
+  let updateSlot: HTMLElement | null = null;
+  let shadcnSwitchEl: HTMLButtonElement | null = null;
+  let listenersBound = false;
+
+  function isWarnState(): boolean {
+    return currentReason !== null && currentReason !== 'manual';
+  }
+
+  function dismissAndClose(): void {
+    if (isWarnState()) {
+      sessionStorage.setItem(DISMISS_KEY, '1');
+    }
+    close();
+  }
 
   function onKeyDown(e: KeyboardEvent): void {
     if (e.key === 'Escape' && isOpen) {
-      sessionStorage.setItem(DISMISS_KEY, '1');
-      close();
+      dismissAndClose();
     }
   }
 
+  function onPointerDown(e: PointerEvent): void {
+    if (!isOpen) return;
+    const path = e.composedPath();
+    if (path.includes(dock)) return;
+    const target = e.target;
+    if (
+      target instanceof Node &&
+      (dock.contains(target) || target === getKitHost())
+    ) {
+      return;
+    }
+    close();
+  }
+
   function updateDot(): void {
-    const warn = currentReason !== null && currentReason !== 'manual';
+    const warn = isWarnState();
+    dock.dataset.pos = getDockPosition();
     dot.className = warn ? 'ehx-dot ehx-dot--warn' : 'ehx-dot ehx-dot--ok';
     dot.title = warn ? t('auth.dotWarn') : t('auth.dotOk');
     dot.setAttribute('aria-label', dot.title);
     dot.setAttribute('aria-expanded', String(isOpen));
   }
 
-  function renderPanel(): void {
-    if (panelEl) {
-      panelEl.remove();
-      panelEl = null;
+  function renderUpdateSlot(): void {
+    if (!updateSlot) return;
+    if (latestUpdate?.hasUpdate) {
+      const url = latestUpdate.downloadUrl;
+      updateSlot.hidden = false;
+      updateSlot.replaceChildren(
+        kitAlert({
+          variant: 'warning',
+          description: `${t('common.updateAvailable')} v${latestUpdate.latestVersion}`,
+          action: button({
+            label: t('common.install'),
+            variant: 'secondary',
+            size: 'sm',
+            onClick: () => {
+              window.open(url, '_blank', 'noopener,noreferrer');
+            },
+          }),
+        }),
+      );
+    } else {
+      updateSlot.hidden = true;
+      updateSlot.replaceChildren();
     }
-    if (!isOpen) return;
+  }
 
-    const state = loadAuthState();
-    const warn = currentReason !== null && currentReason !== 'manual';
-    const lang = getLangPref();
-
+  function buildLoginForm(): HTMLFormElement {
     const userInput = input({ type: 'text', autocomplete: 'username' });
-    const passInput = input({ type: 'password', autocomplete: 'current-password' });
+    const passInput = input({
+      type: 'password',
+      autocomplete: 'current-password',
+    });
+
+    const submitBtn = button({
+      label: t('auth.signIn'),
+      variant: 'default',
+      size: 'sm',
+      type: 'submit',
+    });
+    submitBtn.style.width = '100%';
+
+    return el(
+      'form',
+      {
+        className: 'ehx-auth-form',
+        onSubmit: async (e: Event) => {
+          e.preventDefault();
+          submitBtn.disabled = true;
+          try {
+            const res = await loginViaForum(userInput.value, passInput.value);
+            if (res.ok) {
+              clearSessionFlags();
+              setDarkBackdrop(false);
+              toast({
+                title: res.igneousFound
+                  ? t('auth.msg.done')
+                  : t('auth.msg.doneNoToken'),
+                variant: res.igneousFound ? 'success' : 'warning',
+              });
+              window.setTimeout(() => location.reload(), 250);
+              return;
+            }
+            toast({
+              title: t(res.messageKey),
+              variant: res.needsBrowserLogin ? 'warning' : 'destructive',
+            });
+          } finally {
+            submitBtn.disabled = false;
+          }
+        },
+      },
+      [
+        field({ label: t('auth.login'), control: userInput }),
+        field({ label: t('auth.password'), control: passInput }),
+        submitBtn,
+      ],
+    );
+  }
+
+  function buildAdvancedSection(): HTMLElement {
+    const state = loadAuthState();
     const idInput = input({
       value: state.ipb_member_id,
       className: 'ehx-auth-mono',
@@ -354,7 +501,10 @@ export function createAuthDock(): AuthPanelController {
           }
         }
         if (count > 0) {
-          toast({ title: `${t('auth.msg.imported')}: ${count}`, variant: 'success' });
+          toast({
+            title: `${t('auth.msg.imported')}: ${count}`,
+            variant: 'success',
+          });
         }
       },
     });
@@ -364,248 +514,291 @@ export function createAuthDock(): AuthPanelController {
     const swSyncEH = switchControl({ checked: state.autoSyncEH });
     const swSyncEx = switchControl({ checked: state.syncFromExHentai });
 
-    const submitBtn = button({
-      label: t('auth.signIn'),
+    const saveBtn = button({
+      label: t('common.save'),
       variant: 'default',
       size: 'sm',
-      type: 'submit',
-    });
-    submitBtn.style.width = '100%';
+      onClick: async () => {
+        const cleanId = idInput.value.trim();
+        const cleanHash = hashInput.value.trim();
+        const cleanIgn = ignInput.value.trim();
 
-    const form = el(
-      'form',
-      {
-        className: 'ehx-auth-form',
-        onSubmit: async (e: Event) => {
-          e.preventDefault();
-          submitBtn.disabled = true;
-          try {
-            const res = await loginViaForum(userInput.value, passInput.value);
-            if (res.ok) {
-              clearSessionFlags();
-              setDarkBackdrop(false);
-              toast({
-                title: res.igneousFound
-                  ? t('auth.msg.done')
-                  : t('auth.msg.doneNoToken'),
-                variant: res.igneousFound ? 'success' : 'warning',
-              });
-              window.setTimeout(() => location.reload(), 250);
-              return;
-            }
-            toast({
-              title: t(res.messageKey),
-              variant: res.needsBrowserLogin ? 'warning' : 'destructive',
-            });
-          } finally {
-            submitBtn.disabled = false;
-          }
-        },
+        if (cleanId && !isValidMemberId(cleanId)) {
+          toast({ title: t('auth.msg.badId'), variant: 'destructive' });
+          return;
+        }
+        if (cleanHash && !isValidPassHash(cleanHash)) {
+          toast({ title: t('auth.msg.badHash'), variant: 'destructive' });
+          return;
+        }
+        if (cleanIgn && !isValidIgneous(cleanIgn)) {
+          toast({
+            title: `${t('auth.msg.badIgneous')}: ${cleanIgn}`,
+            variant: 'destructive',
+          });
+          return;
+        }
+
+        const next = saveAuthState({
+          ipb_member_id: cleanId,
+          ipb_pass_hash: cleanHash,
+          igneous: cleanIgn,
+          autoOpenOnFail: swAutoOpen.getAttribute('aria-checked') === 'true',
+          autoReload: swAutoReload.getAttribute('aria-checked') === 'true',
+          autoSyncEH: swSyncEH.getAttribute('aria-checked') === 'true',
+          syncFromExHentai: swSyncEx.getAttribute('aria-checked') === 'true',
+        });
+        await applyAuthCookies(next);
+        clearSessionFlags();
+        setDarkBackdrop(false);
+        toast({ title: t('auth.msg.saved'), variant: 'success' });
+        window.setTimeout(() => location.reload(), 200);
       },
-      [
-        field({ label: t('auth.login'), control: userInput }),
-        field({ label: t('auth.password'), control: passInput }),
-        submitBtn,
-      ],
-    );
+    });
 
+    const rightBtns = el('div', { className: 'ehx-auth-actions-right' }, [
+      state.ipb_member_id
+        ? button({
+            label: t('common.restore'),
+            variant: 'secondary',
+            size: 'sm',
+            onClick: async () => {
+              await applyAuthCookies(state);
+              clearSessionFlags();
+              toast({ title: t('auth.msg.restored'), variant: 'success' });
+              window.setTimeout(() => location.reload(), 200);
+            },
+          })
+        : null,
+      saveBtn,
+    ]);
+
+    return el('div', { className: 'ehx-auth-adv' }, [
+      field({ label: t('auth.importLabel'), control: bulkArea }),
+      el('div', { className: 'ehx-auth-grid2' }, [
+        field({ label: t('auth.memberId'), control: idInput }),
+        field({ label: t('auth.igneous'), control: ignInput }),
+      ]),
+      field({ label: t('auth.passHash'), control: hashInput }),
+      el('div', { className: 'ehx-auth-toggles' }, [
+        el('div', { className: 'ehx-auth-row' }, [
+          el('span', {}, [t('auth.autoOpen')]),
+          swAutoOpen,
+        ]),
+        el('div', { className: 'ehx-auth-row' }, [
+          el('span', {}, [t('auth.autoReload')]),
+          swAutoReload,
+        ]),
+        el('div', { className: 'ehx-auth-row' }, [
+          el('span', {}, [t('auth.syncEH')]),
+          swSyncEH,
+        ]),
+        el('div', { className: 'ehx-auth-row' }, [
+          el('span', {}, [t('auth.syncEx')]),
+          swSyncEx,
+        ]),
+      ]),
+      el('div', { className: 'ehx-auth-actions' }, [
+        copyButton({
+          text: () =>
+            buildCookieEditorJson({
+              ...loadAuthState(),
+              ipb_member_id: idInput.value.trim(),
+              ipb_pass_hash: hashInput.value.trim(),
+              igneous: ignInput.value.trim(),
+            }),
+          label: 'JSON',
+          write: (text) => {
+            gmCopy(text);
+          },
+        }),
+        rightBtns,
+      ]),
+    ]);
+  }
+
+  function renderPanel(): void {
+    if (panelEl) {
+      panelEl.remove();
+      panelEl = null;
+    }
+    updateSlot = null;
+    shadcnSwitchEl = null;
+
+    if (!isOpen) return;
+
+    const state = loadAuthState();
+    const warn = isWarnState();
     const statusKey = currentReason
       ? (`auth.status.${currentReason}` as const)
       : ('auth.status.manual' as const);
 
-    const children: Array<Node | null> = [
-      el('div', { className: 'ehx-auth-head' }, [
-        el('div', {}, [
+    updateSlot = el('div', { className: 'ehx-auth-update-slot' });
+    renderUpdateSlot();
+
+    const header = el('div', { className: 'ehx-auth-head' }, [
+      el('div', {}, [
+        el('div', { className: 'ehx-auth-title-row' }, [
           el('div', { className: 'ehx-auth-title' }, [t('auth.title')]),
-          el('div', { className: 'ehx-auth-sub' }, [t(statusKey)]),
+          !warn && state.ipb_member_id
+            ? badge({ text: `#${state.ipb_member_id}`, variant: 'secondary' })
+            : null,
         ]),
-        button({
-          label: '',
-          icon: 'x',
-          variant: 'ghost',
-          size: 'icon',
-          ariaLabel: t('common.close'),
-          onClick: () => {
-            sessionStorage.setItem(DISMISS_KEY, '1');
-            close();
-          },
-        }),
+        el('div', { className: 'ehx-auth-sub' }, [
+          warn ? t(statusKey) : t('auth.status.manual'),
+        ]),
       ]),
-    ];
+      button({
+        label: '',
+        icon: 'x',
+        variant: 'ghost',
+        size: 'icon',
+        ariaLabel: t('common.close'),
+        onClick: dismissAndClose,
+      }),
+    ]);
+
+    const children: Array<Node | null> = [header];
 
     if (!warn) {
-      children.push(
-        kitAlert({
-          variant: 'warning',
-          description: t('auth.alreadySignedIn'),
-        }),
-      );
-    }
+      // Signed IN: Calm Quick Hub
+      const isEx = detectSite() === 'exhentai';
+      shadcnSwitchEl = switchControl({
+        checked: isModuleEnabled(SHADCN_MODULE_ID),
+        onChange: (checked) => {
+          setModuleEnabled(SHADCN_MODULE_ID, checked);
+        },
+      });
 
-    children.push(form);
+      const switchSiteBtn = button({
+        label: isEx ? t('menu.toEH') : t('menu.toEx'),
+        variant: 'outline',
+        size: 'sm',
+        onClick: () => {
+          const target = isEx ? 'e-hentai.org' : 'exhentai.org';
+          location.href = `https://${target}${location.pathname}${location.search}${location.hash}`;
+        },
+      });
+      switchSiteBtn.style.width = '100%';
 
-    if (latestUpdate?.hasUpdate) {
-      const url = latestUpdate.downloadUrl;
+      const settingsCta = button({
+        label: t('settings.openHub'),
+        variant: 'default',
+        size: 'sm',
+        onClick: () => {
+          close();
+          openSettingsHub('appearance');
+        },
+      });
+      settingsCta.style.width = '100%';
+
       children.push(
-        kitAlert({
-          variant: 'warning',
-          description: `${t('common.updateAvailable')} v${latestUpdate.latestVersion}`,
-          action: button({
-            label: t('common.install'),
-            variant: 'secondary',
+        el('div', { className: 'ehx-auth-quick' }, [
+          el('div', { className: 'ehx-auth-row ehx-auth-row--strong' }, [
+            el('span', {}, [t('settings.shadcn.enable')]),
+            shadcnSwitchEl,
+          ]),
+          switchSiteBtn,
+        ]),
+        settingsCta,
+        updateSlot,
+        el('div', { className: 'ehx-auth-links' }, [
+          button({
+            label: t('auth.switchAccount'),
+            variant: 'ghost',
             size: 'sm',
             onClick: () => {
-              window.open(url, '_blank', 'noopener,noreferrer');
+              showRelogin = !showRelogin;
+              renderPanel();
             },
           }),
-        }),
+          button({
+            label: t('auth.advanced'),
+            variant: 'ghost',
+            size: 'sm',
+            onClick: () => {
+              showAdvanced = !showAdvanced;
+              renderPanel();
+            },
+          }),
+        ]),
       );
-    }
 
-    children.push(
-      el('div', { className: 'ehx-auth-links' }, [
-        button({
+      if (showRelogin) {
+        const forumBtn = button({
           label: t('auth.forum'),
-          variant: 'ghost',
+          variant: 'outline',
           size: 'sm',
           onClick: () => {
             setPendingReturnUrl(location.href);
             location.href = 'https://forums.e-hentai.org/index.php?act=Login';
           },
-        }),
-        button({
-          label: t('settings.btn'),
-          variant: 'ghost',
-          size: 'sm',
-          onClick: () => {
-            close();
-            openSettingsHub('appearance');
-          },
-        }),
-        button({
-          label: t('auth.advanced'),
-          variant: 'ghost',
-          size: 'sm',
-          onClick: () => {
-            showAdvanced = !showAdvanced;
-            renderPanel();
-          },
-        }),
-      ]),
-    );
+        });
+        forumBtn.style.width = '100%';
 
-    if (showAdvanced) {
-      const langGroup = el('div', { className: 'ehx-lang-group' }, [
-        ...(['auto', 'ru', 'en'] as const).map((code: LangPref) =>
-          el(
-            'button',
-            {
-              type: 'button',
-              className:                 lang === code
-                  ? 'ehx-lang-btn ehx-lang-btn--active'
-                  : 'ehx-lang-btn',
-              onClick: () => {
-                setLangPref(code);
-                renderPanel();
-              },
-            },
-            [t(`common.lang.${code}`)],
-          ),
-        ),
-      ]);
+        children.push(
+          el('div', { className: 'ehx-auth-relogin' }, [
+            buildLoginForm(),
+            forumBtn,
+          ]),
+        );
+      }
 
-      const saveBtn = button({
-        label: t('common.save'),
-        variant: 'default',
-        size: 'sm',
-        onClick: async () => {
-          const cleanId = idInput.value.trim();
-          const cleanHash = hashInput.value.trim();
-          const cleanIgn = ignInput.value.trim();
-
-          if (cleanId && !isValidMemberId(cleanId)) {
-            toast({ title: t('auth.msg.badId'), variant: 'destructive' });
-            return;
-          }
-          if (cleanHash && !isValidPassHash(cleanHash)) {
-            toast({ title: t('auth.msg.badHash'), variant: 'destructive' });
-            return;
-          }
-          if (cleanIgn && !isValidIgneous(cleanIgn)) {
-            toast({ title: `${t('auth.msg.badIgneous')}: ${cleanIgn}`, variant: 'destructive' });
-            return;
-          }
-
-          const next = saveAuthState({
-            ipb_member_id: cleanId,
-            ipb_pass_hash: cleanHash,
-            igneous: cleanIgn,
-            autoOpenOnFail: swAutoOpen.getAttribute('aria-checked') === 'true',
-            autoReload: swAutoReload.getAttribute('aria-checked') === 'true',
-            autoSyncEH: swSyncEH.getAttribute('aria-checked') === 'true',
-            syncFromExHentai: swSyncEx.getAttribute('aria-checked') === 'true',
-          });
-          await applyAuthCookies(next);
-          clearSessionFlags();
-          setDarkBackdrop(false);
-          toast({ title: t('auth.msg.saved'), variant: 'success' });
-          window.setTimeout(() => location.reload(), 200);
-        },
-      });
-
-      const rightBtns = el('div', { className: 'ehx-auth-actions-right' }, [
-        state.ipb_member_id
-          ? button({
-              label: t('common.restore'),
-              variant: 'secondary',
-              size: 'sm',
-              onClick: async () => {
-                await applyAuthCookies(state);
-                clearSessionFlags();
-                toast({ title: t('auth.msg.restored'), variant: 'success' });
-                window.setTimeout(() => location.reload(), 200);
-              },
-            })
-          : null,
-        saveBtn,
-      ]);
-
+      if (showAdvanced) {
+        children.push(buildAdvancedSection());
+      }
+    } else {
+      // Signed OUT: Immediate Login Flow
       children.push(
-        el('div', { className: 'ehx-auth-adv' }, [
-          field({ label: t('auth.importLabel'), control: bulkArea }),
-          el('div', { className: 'ehx-auth-grid2' }, [
-            field({ label: t('auth.memberId'), control: idInput }),
-            field({ label: t('auth.igneous'), control: ignInput }),
-          ]),
-          field({ label: t('auth.passHash'), control: hashInput }),
-          el('div', { className: 'ehx-auth-row' }, [
-            el('span', {}, [t('common.language')]),
-            langGroup,
-          ]),
-          el('div', { className: 'ehx-auth-toggles' }, [
-            el('div', { className: 'ehx-auth-row' }, [el('span', {}, [t('auth.autoOpen')]), swAutoOpen]),
-            el('div', { className: 'ehx-auth-row' }, [el('span', {}, [t('auth.autoReload')]), swAutoReload]),
-            el('div', { className: 'ehx-auth-row' }, [el('span', {}, [t('auth.syncEH')]), swSyncEH]),
-            el('div', { className: 'ehx-auth-row' }, [el('span', {}, [t('auth.syncEx')]), swSyncEx]),
-          ]),
-          el('div', { className: 'ehx-auth-actions' }, [
-            copyButton({
-              text: () =>
-                buildCookieEditorJson({
-                  ...loadAuthState(),
-                  ipb_member_id: idInput.value.trim(),
-                  ipb_pass_hash: hashInput.value.trim(),
-                  igneous: ignInput.value.trim(),
-                }),
-              label: 'JSON',
-              write: (text) => {
-                gmCopy(text);
-              },
-            }),
-            rightBtns,
-          ]),
+        buildLoginForm(),
+        updateSlot,
+        el('div', { className: 'ehx-auth-links' }, [
+          button({
+            label: t('auth.forum'),
+            variant: 'ghost',
+            size: 'sm',
+            onClick: () => {
+              setPendingReturnUrl(location.href);
+              location.href = 'https://forums.e-hentai.org/index.php?act=Login';
+            },
+          }),
+          state.ipb_member_id
+            ? button({
+                label: t('common.restore'),
+                variant: 'ghost',
+                size: 'sm',
+                onClick: async () => {
+                  await applyAuthCookies(state);
+                  clearSessionFlags();
+                  toast({ title: t('auth.msg.restored'), variant: 'success' });
+                  window.setTimeout(() => location.reload(), 200);
+                },
+              })
+            : null,
+          button({
+            label: t('settings.btn'),
+            variant: 'ghost',
+            size: 'sm',
+            onClick: () => {
+              close();
+              openSettingsHub('appearance');
+            },
+          }),
+          button({
+            label: t('auth.advanced'),
+            variant: 'ghost',
+            size: 'sm',
+            onClick: () => {
+              showAdvanced = !showAdvanced;
+              renderPanel();
+            },
+          }),
         ]),
       );
+
+      if (showAdvanced) {
+        children.push(buildAdvancedSection());
+      }
     }
 
     panelEl = el(
@@ -622,27 +815,41 @@ export function createAuthDock(): AuthPanelController {
 
   function open(reason?: FailureReason): void {
     if (reason) currentReason = reason;
+    notifySurfaceOpen('auth-dock');
     isOpen = true;
     updateDot();
     renderPanel();
-    if (!keydownBound) {
+    if (!listenersBound) {
       window.addEventListener('keydown', onKeyDown);
-      keydownBound = true;
+      document.addEventListener('pointerdown', onPointerDown);
+      listenersBound = true;
     }
   }
 
   function close(): void {
+    if (!isOpen) return;
     isOpen = false;
+    showAdvanced = false;
+    showRelogin = false;
     updateDot();
     renderPanel();
-    if (keydownBound) {
+    if (listenersBound) {
       window.removeEventListener('keydown', onKeyDown);
-      keydownBound = false;
+      document.removeEventListener('pointerdown', onPointerDown);
+      listenersBound = false;
     }
   }
 
+  registerSurface('auth-dock', close);
+
+  onRegistryChange(() => {
+    if (shadcnSwitchEl && shadcnSwitchEl.isConnected) {
+      setSwitch(shadcnSwitchEl, isModuleEnabled(SHADCN_MODULE_ID));
+    }
+  });
+
   dot.addEventListener('click', () => {
-    if (isOpen) close();
+    if (isOpen) dismissAndClose();
     else open(currentReason ?? 'manual');
   });
 
@@ -652,13 +859,14 @@ export function createAuthDock(): AuthPanelController {
 
   return {
     setWarning(reason) {
+      const changed = currentReason !== reason;
       currentReason = reason;
       updateDot();
-      if (isOpen) renderPanel();
+      if (isOpen && changed) renderPanel();
     },
     setUpdateInfo(info) {
       latestUpdate = info;
-      if (isOpen) renderPanel();
+      if (isOpen && updateSlot) renderUpdateSlot();
     },
     open,
     close,

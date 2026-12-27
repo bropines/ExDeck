@@ -131,6 +131,7 @@ export function getAuthPanel(): AuthPanelController | null {
 export const authModule: EhxModule = {
   id: 'auth',
   name: () => t('auth.moduleName'),
+  description: () => t('auth.moduleDesc'),
   pages: 'any',
   defaultEnabled: true,
   locked: true,

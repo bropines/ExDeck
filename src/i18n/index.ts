@@ -1,4 +1,5 @@
 import { readStored, writeStored } from '@/core/storage';
+import { localeChanged } from '@/ui/kit';
 import { EN, type UiKey } from './en';
 import { RU } from './ru';
 
@@ -28,6 +29,11 @@ export function setLangPref(pref: LangPref): void {
     } catch {
       // Keep notifying other subscribers
     }
+  }
+  try {
+    localeChanged();
+  } catch {
+    // Ignore if kit is not mounted yet
   }
 }
 

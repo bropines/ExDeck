@@ -103,6 +103,7 @@ export function registerModules(modules: readonly EhxModule[]): void {
 export function listModules(): ReadonlyArray<{
   id: string;
   name: string;
+  description: string;
   enabled: boolean;
   locked: boolean;
 }> {
@@ -112,6 +113,7 @@ export function listModules(): ReadonlyArray<{
     .map((r) => ({
       id: r.module.id,
       name: r.module.name(),
+      description: r.module.description ? r.module.description() : '',
       enabled: r.enabled,
       locked: Boolean(r.module.locked),
     }));

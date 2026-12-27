@@ -27,6 +27,7 @@ export interface MenuCommandSpec {
 export interface EhxModule {
   readonly id: string;
   readonly name: () => string;
+  readonly description?: () => string;
   readonly pages: readonly PageType[] | 'any';
   readonly sites?: readonly SiteId[];
   readonly defaultEnabled: boolean;

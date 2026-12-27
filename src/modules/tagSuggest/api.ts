@@ -139,6 +139,18 @@ export function clearTagSuggestCache(): void {
   writeModuleSetting<CacheMap>(TAG_SUGGEST_MODULE_ID, CACHE_SETTING_KEY, {});
 }
 
+export function hasCachedTagSuggestions(
+  query: string,
+  ttlMs: number = DEFAULT_CACHE_TTL_MS,
+): boolean {
+  const normalized = query.trim().toLowerCase();
+  if (normalized.length < 2) return false;
+  const now = Date.now();
+  const cache = loadCache(now, ttlMs);
+  const cached = cache.get(normalized);
+  return Boolean(cached && now - cached.ts < ttlMs);
+}
+
 export function getTagSuggestEndpoint(site: SiteId = detectSite()): string {
   return site === 'exhentai'
     ? 'https://exhentai.org/api.php'
@@ -187,7 +199,7 @@ export async function fetchTagSuggestions(
   });
 
   if (res.status < 200 || res.status >= 300) {
-    return [];
+    throw new Error(`Tag suggest request failed with HTTP ${res.status}`);
   }
 
   const items = parseTagSuggestResponse(res.responseText);

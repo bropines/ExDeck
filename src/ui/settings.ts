@@ -7,19 +7,34 @@ import {
   el,
   paletteSwatch,
   segmented,
+  setSwitch,
   settingRow,
   switchControl,
   tabs,
   toast,
   type DialogHandle,
 } from '@/ui/kit';
+import { notifySurfaceOpen, registerSurface } from '@/ui/surfaces';
 import {
   isModuleEnabled,
   listModules,
+  onRegistryChange,
   setModuleEnabled,
 } from '@/core/registry';
 import { checkForUpdates } from '@/core/updater';
-import { getLangPref, setLangPref, t, type LangPref } from '@/i18n';
+import {
+  getLangPref,
+  onLanguageChange,
+  setLangPref,
+  t,
+  type LangPref,
+} from '@/i18n';
+import { getAuthPanel } from '@/modules/auth';
+import {
+  getDockPosition,
+  setDockPosition,
+  type DockPosition,
+} from '@/modules/auth/panel';
 import {
   SHADCN_ACCENT_IDS,
   SHADCN_MODULE_ID,
@@ -33,7 +48,6 @@ import {
 } from '@/modules/shadcnSite';
 import {
   SHADCN_ACCENT_COLOURS,
-  SHADCN_RADII,
   SHADCN_THEMES,
 } from '@/modules/shadcnSite/palette';
 
@@ -42,6 +56,12 @@ const SETTINGS_CSS = `
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.__P__-hub-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 150ms ease;
 }
 
 .__P__-hub-block {
@@ -59,25 +79,63 @@ const SETTINGS_CSS = `
 
 .__P__-hub-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
 }
 
+@media (max-width: 520px) {
+  .__P__-hub-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .__P__-hub-tile {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  height: auto;
+  min-height: 50px;
+  padding: 7px 8px;
   border-radius: 6px;
   border: 1px solid var(--__P__-border);
   background: var(--__P__-background);
   color: var(--__P__-foreground);
   font-size: 11px;
   font-weight: 500;
+  line-height: 1.25;
   cursor: pointer;
   transition: border-color 140ms ease, background-color 140ms ease;
   text-align: left;
+  min-width: 0;
+  overflow: visible;
+}
+
+.__P__-hub-tile--accent {
+  flex-direction: row;
+  align-items: center;
+  min-height: 30px;
+  gap: 7px;
+  padding: 6px 8px;
+}
+
+.__P__-hub-tile > :first-child {
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.__P__-hub-tile--accent > :first-child {
+  height: 12px;
+}
+
+.__P__-hub-tile-label {
+  display: block;
+  width: 100%;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .__P__-hub-tile:hover {
@@ -97,21 +155,60 @@ const SETTINGS_CSS = `
   flex-shrink: 0;
 }
 
-.__P__-hub-mod-row {
+.__P__-hub-preview {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 10px 12px;
+  border-radius: var(--__P__-radius);
+  border: 1px solid var(--__P__-border);
+  background: var(--__P__-background);
+  color: var(--__P__-foreground);
+}
+
+.__P__-hub-preview-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.__P__-hub-preview-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--__P__-link, var(--__P__-primary));
+}
+
+.__P__-hub-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--__P__-radius);
+  background: var(--__P__-primary);
+  color: var(--__P__-primary-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.__P__-hub-mod-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
   border-radius: 6px;
   border: 1px solid var(--__P__-border);
   background: var(--__P__-background);
 }
 
-.__P__-hub-mod-left {
+.__P__-hub-mod-info {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -120,22 +217,80 @@ const SETTINGS_CSS = `
   font-weight: 500;
   color: var(--__P__-foreground);
 }
+
+.__P__-hub-mod-desc {
+  font-size: 11px;
+  color: var(--__P__-muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.__P__-hub-mod-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.__P__-hub-version {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--__P__-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
 `;
 
 let activeDialog: DialogHandle | null = null;
 
-function buildAppearanceTab(rerender: () => void): HTMLElement {
+registerSurface('settings-hub', () => {
+  activeDialog?.close();
+});
+
+interface HubSyncRefs {
+  masterSwitch: HTMLButtonElement | null;
+  themeControlsWrap: HTMLElement | null;
+  moduleRows: Map<
+    string,
+    { sw: HTMLButtonElement; badgeEl: HTMLSpanElement }
+  >;
+}
+
+function updateModuleBadge(badgeEl: HTMLSpanElement, enabled: boolean): void {
+  badgeEl.textContent = enabled
+    ? t('settings.modules.active')
+    : t('settings.modules.off');
+  badgeEl.className = `ehx-ui-badge ehx-ui-badge--${enabled ? 'success' : 'outline'}`;
+}
+
+function buildAppearanceTab(refs: HubSyncRefs): HTMLElement {
   const settings = loadShadcnSettings();
   const uiEnabled = isModuleEnabled(SHADCN_MODULE_ID);
+
+  let themeControlsWrap: HTMLElement | null = null;
+  let themeAccentDot: HTMLElement | null = null;
 
   const masterSwitch = switchControl({
     checked: uiEnabled,
     onChange: (checked) => {
       setModuleEnabled(SHADCN_MODULE_ID, checked);
-      rerender();
+      themeControlsWrap?.classList.toggle('ehx-hub-disabled', !checked);
     },
   });
 
+  const previewStrip = el('div', { className: 'ehx-hub-preview' }, [
+    el('div', { className: 'ehx-hub-preview-left' }, [
+      el('span', { className: 'ehx-hub-preview-link' }, [
+        t('settings.preview.title'),
+      ]),
+      badge({ text: t('settings.preview.tag'), variant: 'secondary' }),
+    ]),
+    el('span', { className: 'ehx-hub-preview-btn' }, [
+      t('settings.preview.btn'),
+    ]),
+  ]);
+
+  const presetTileMap = new Map<ShadcnPresetId, HTMLButtonElement>();
   const presetTiles = el(
     'div',
     { className: 'ehx-hub-grid', role: 'radiogroup' },
@@ -153,17 +308,24 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
           className: 'ehx-hub-tile',
           onClick: () => {
             saveShadcnSettings({ preset: id });
-            rerender();
+            for (const [tileId, node] of presetTileMap) {
+              node.setAttribute('aria-checked', String(tileId === id));
+            }
+            if (themeAccentDot) {
+              themeAccentDot.style.backgroundColor = SHADCN_THEMES[id].accent;
+            }
           },
         },
-        [swatch, el('span', {}, [id])],
+        [swatch, el('span', { className: 'ehx-hub-tile-label' }, [theme.label])],
       );
       tile.setAttribute('role', 'radio');
       tile.setAttribute('aria-checked', String(settings.preset === id));
+      presetTileMap.set(id, tile);
       return tile;
     }),
   );
 
+  const accentTileMap = new Map<ShadcnAccentId, HTMLButtonElement>();
   const accentTiles = el(
     'div',
     { className: 'ehx-hub-grid', role: 'radiogroup' },
@@ -176,20 +338,30 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
             ? '#e4e4e7'
             : SHADCN_ACCENT_COLOURS[id];
       dot.style.backgroundColor = colour;
+      if (id === 'theme') themeAccentDot = dot;
+
       const tile = el(
         'button',
         {
           type: 'button',
-          className: 'ehx-hub-tile',
+          className: 'ehx-hub-tile ehx-hub-tile--accent',
           onClick: () => {
             saveShadcnSettings({ accent: id });
-            rerender();
+            for (const [tileId, node] of accentTileMap) {
+              node.setAttribute('aria-checked', String(tileId === id));
+            }
           },
         },
-        [dot, el('span', {}, [id])],
+        [
+          dot,
+          el('span', { className: 'ehx-hub-tile-label' }, [
+            t(`settings.accent.${id}`),
+          ]),
+        ],
       );
       tile.setAttribute('role', 'radio');
       tile.setAttribute('aria-checked', String(settings.accent === id));
+      accentTileMap.set(id, tile);
       return tile;
     }),
   );
@@ -198,34 +370,66 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
     value: settings.radius,
     options: SHADCN_RADIUS_IDS.map((id) => ({
       value: id,
-      label: `${id} (${SHADCN_RADII[id]})`,
+      label: t(`settings.radius.${id}`),
     })),
     onChange: (next) => {
       saveShadcnSettings({ radius: next as ShadcnRadiusId });
-      rerender();
     },
   });
 
+  const dockPosControl = segmented({
+    value: getDockPosition(),
+    size: 'sm',
+    fullWidth: true,
+    options: (['br', 'bl', 'tr', 'tl'] as const).map((pos) => ({
+      value: pos,
+      label: t(`settings.dockPos.${pos}`),
+    })),
+    onChange: (next) => {
+      setDockPosition(next as DockPosition);
+      getAuthPanel()?.rerender();
+    },
+  });
+
+  themeControlsWrap = el(
+    'div',
+    {
+      className: uiEnabled
+        ? 'ehx-hub-stack'
+        : 'ehx-hub-stack ehx-hub-disabled',
+    },
+    [
+      previewStrip,
+      el('div', { className: 'ehx-hub-block' }, [
+        el('div', { className: 'ehx-hub-label' }, [t('settings.shadcn.preset')]),
+        presetTiles,
+      ]),
+      el('div', { className: 'ehx-hub-block' }, [
+        el('div', { className: 'ehx-hub-label' }, [t('settings.shadcn.accent')]),
+        accentTiles,
+      ]),
+      settingRow({
+        label: t('settings.shadcn.radius'),
+        control: radiusControl,
+      }),
+    ],
+  );
+
+  refs.masterSwitch = masterSwitch;
+  refs.themeControlsWrap = themeControlsWrap;
+
   const mainCard = card({
-    title: t('settings.tab.appearance'),
     content: [
       el('div', { className: 'ehx-hub-stack' }, [
         settingRow({
           label: t('settings.shadcn.enable'),
           control: masterSwitch,
         }),
+        themeControlsWrap,
         el('div', { className: 'ehx-hub-block' }, [
-          el('div', { className: 'ehx-hub-label' }, [t('settings.shadcn.preset')]),
-          presetTiles,
+          el('div', { className: 'ehx-hub-label' }, [t('settings.dockPos')]),
+          dockPosControl,
         ]),
-        el('div', { className: 'ehx-hub-block' }, [
-          el('div', { className: 'ehx-hub-label' }, [t('settings.shadcn.accent')]),
-          accentTiles,
-        ]),
-        settingRow({
-          label: t('settings.shadcn.radius'),
-          control: radiusControl,
-        }),
       ]),
     ],
   });
@@ -233,8 +437,50 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
   return el('div', { className: 'ehx-hub-stack' }, [mainCard]);
 }
 
-function buildModulesTab(rerender: () => void): HTMLElement {
+function buildModulesTab(refs: HubSyncRefs): HTMLElement {
+  refs.moduleRows.clear();
   const mods = listModules();
+
+  const modRows = mods.map((m) => {
+    const info = el('div', { className: 'ehx-hub-mod-info' }, [
+      el('span', { className: 'ehx-hub-mod-name' }, [m.name]),
+      m.description
+        ? el('span', { className: 'ehx-hub-mod-desc' }, [m.description])
+        : null,
+    ]);
+
+    if (m.locked) {
+      const coreBadge = badge({
+        text: t('settings.modules.locked'),
+        variant: 'secondary',
+      });
+      return el('div', { className: 'ehx-hub-mod-row' }, [
+        info,
+        el('div', { className: 'ehx-hub-mod-right' }, [coreBadge]),
+      ]);
+    }
+
+    const statusBadge = badge({
+      text: m.enabled ? t('settings.modules.active') : t('settings.modules.off'),
+      variant: m.enabled ? 'success' : 'outline',
+    });
+
+    const sw = switchControl({
+      checked: m.enabled,
+      onChange: (checked) => {
+        setModuleEnabled(m.id, checked);
+        updateModuleBadge(statusBadge, checked);
+      },
+    });
+
+    refs.moduleRows.set(m.id, { sw, badgeEl: statusBadge });
+
+    return el('div', { className: 'ehx-hub-mod-row' }, [
+      info,
+      el('div', { className: 'ehx-hub-mod-right' }, [statusBadge, sw]),
+    ]);
+  });
+
   const langControl = segmented({
     value: getLangPref(),
     options: [
@@ -244,40 +490,11 @@ function buildModulesTab(rerender: () => void): HTMLElement {
     ],
     onChange: (next) => {
       setLangPref(next as LangPref);
-      rerender();
     },
   });
 
-  const modRows = mods.map((m) => {
-    const statusBadge = badge({
-      text: m.locked
-        ? t('settings.modules.locked')
-        : m.enabled
-          ? t('settings.modules.active')
-          : t('settings.modules.off'),
-      variant: m.locked ? 'secondary' : m.enabled ? 'success' : 'outline',
-    });
-
-    const sw = switchControl({
-      checked: m.enabled,
-      disabled: m.locked,
-      onChange: (checked) => {
-        setModuleEnabled(m.id, checked);
-        rerender();
-      },
-    });
-
-    return el('div', { className: 'ehx-hub-mod-row' }, [
-      el('div', { className: 'ehx-hub-mod-left' }, [
-        el('span', { className: 'ehx-hub-mod-name' }, [m.name]),
-        statusBadge,
-      ]),
-      sw,
-    ]);
-  });
-
   const updateBtn = button({
-    label: `${t('settings.updates.check')} (v${__EHX_VERSION__})`,
+    label: t('settings.updates.check'),
     variant: 'outline',
     size: 'sm',
     onClick: async () => {
@@ -304,65 +521,120 @@ function buildModulesTab(rerender: () => void): HTMLElement {
   });
 
   const modsCard = card({
-    title: t('settings.tab.modules'),
+    content: [el('div', { className: 'ehx-hub-stack' }, modRows)],
+  });
+
+  const generalCard = card({
+    title: t('settings.general'),
     content: [
       el('div', { className: 'ehx-hub-stack' }, [
-        ...modRows,
         settingRow({ label: t('common.language'), control: langControl }),
-        el('div', {}, [updateBtn]),
+        settingRow({
+          label: t('settings.updates.check'),
+          control: updateBtn,
+        }),
       ]),
     ],
   });
 
-  return el('div', { className: 'ehx-hub-stack' }, [modsCard]);
+  return el('div', { className: 'ehx-hub-stack' }, [modsCard, generalCard]);
 }
 
-export function openSettingsHub(initialTab: 'appearance' | 'modules' = 'appearance'): void {
+export function openSettingsHub(
+  initialTab: 'appearance' | 'modules' = 'appearance',
+): void {
   addKitStyles('ehx-settings-hub', SETTINGS_CSS);
+  notifySurfaceOpen('settings-hub');
 
   if (activeDialog?.isOpen()) {
     activeDialog.close();
   }
 
   let currentTab: 'appearance' | 'modules' = initialTab;
+  let unsubRegistry: (() => void) | null = null;
+  let unsubLang: (() => void) | null = null;
 
-  const rerender = (): void => {
-    if (!activeDialog?.isOpen()) return;
-    openSettingsHub(currentTab);
+  const refs: HubSyncRefs = {
+    masterSwitch: null,
+    themeControlsWrap: null,
+    moduleRows: new Map(),
   };
+
+  function buildTabs(): HTMLElement {
+    refs.masterSwitch = null;
+    refs.themeControlsWrap = null;
+    refs.moduleRows.clear();
+
+    return tabs({
+      value: currentTab,
+      onChange: (val) => {
+        currentTab = val === 'modules' ? 'modules' : 'appearance';
+      },
+      items: [
+        {
+          value: 'appearance',
+          label: t('settings.tab.appearance'),
+          content: () => buildAppearanceTab(refs),
+        },
+        {
+          value: 'modules',
+          label: t('settings.tab.modules'),
+          content: () => buildModulesTab(refs),
+        },
+      ],
+    });
+  }
+
+  const versionEl = el('span', { className: 'ehx-hub-version' }, [
+    `v${__EHX_VERSION__}`,
+  ]);
+  const closeBtn = button({
+    label: t('common.close'),
+    variant: 'secondary',
+    size: 'sm',
+    onClick: () => activeDialog?.close(),
+  });
 
   activeDialog = dialog({
     title: t('settings.title'),
     size: 'lg',
-    content: () => [
-      tabs({
-        value: currentTab,
-        onChange: (val) => {
-          currentTab = val === 'modules' ? 'modules' : 'appearance';
-        },
-        items: [
-          {
-            value: 'appearance',
-            label: t('settings.tab.appearance'),
-            content: () => buildAppearanceTab(rerender),
-          },
-          {
-            value: 'modules',
-            label: t('settings.tab.modules'),
-            content: () => buildModulesTab(rerender),
-          },
-        ],
-      }),
-    ],
-    footer: [
-      button({
-        label: t('common.close'),
-        variant: 'secondary',
-        size: 'sm',
-        onClick: () => activeDialog?.close(),
-      }),
-    ],
+    content: () => [buildTabs()],
+    footer: [versionEl, closeBtn],
+    onClose: () => {
+      unsubRegistry?.();
+      unsubRegistry = null;
+      unsubLang?.();
+      unsubLang = null;
+      activeDialog = null;
+    },
   });
 
   activeDialog.open();
+
+  unsubRegistry = onRegistryChange(() => {
+    if (!activeDialog?.isOpen()) return;
+    const uiEnabled = isModuleEnabled(SHADCN_MODULE_ID);
+    if (refs.masterSwitch && refs.masterSwitch.isConnected) {
+      setSwitch(refs.masterSwitch, uiEnabled);
+    }
+    if (refs.themeControlsWrap && refs.themeControlsWrap.isConnected) {
+      refs.themeControlsWrap.classList.toggle('ehx-hub-disabled', !uiEnabled);
+    }
+    for (const [id, row] of refs.moduleRows) {
+      if (!row.sw.isConnected) continue;
+      const enabled = isModuleEnabled(id);
+      setSwitch(row.sw, enabled);
+      updateModuleBadge(row.badgeEl, enabled);
+    }
+  });
+
+  unsubLang = onLanguageChange(() => {
+    if (!activeDialog?.isOpen()) return;
+    const titleEl = activeDialog.element.querySelector('.ehx-ui-dialog__title');
+    if (titleEl) titleEl.textContent = t('settings.title');
+    const xBtn = activeDialog.element.querySelector('.ehx-ui-dialog__close');
+    if (xBtn) xBtn.setAttribute('aria-label', t('common.close'));
+    closeBtn.textContent = t('common.close');
+    activeDialog.body.replaceChildren(buildTabs());
+  });
 }

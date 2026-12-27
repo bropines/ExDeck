@@ -12,6 +12,7 @@ import {
 
 export const SHADCN_PRESET_IDS = [
   'zinc',
+  'slate',
   'dark',
   'midnight',
   'dim',
@@ -78,6 +79,15 @@ const ZINC_THEME: ShadcnTheme = {
   muted: '#a1a1aa',
 };
 
+const SLATE_THEME: ShadcnTheme = {
+  id: 'slate',
+  label: 'Slate',
+  bg: '#0f172a',
+  surface: '#1e293b',
+  text: '#f1f5f9',
+  accent: '#38bdf8',
+};
+
 const presetMap = new Map<string, (typeof PRESETS)[number]>(
   PRESETS.map((p) => [p.id, p]),
 );
@@ -85,9 +95,10 @@ const presetMap = new Map<string, (typeof PRESETS)[number]>(
 function buildThemes(): Readonly<Record<ShadcnPresetId, ShadcnTheme>> {
   const map: Record<string, ShadcnTheme> = {
     zinc: ZINC_THEME,
+    slate: SLATE_THEME,
   };
   for (const id of SHADCN_PRESET_IDS) {
-    if (id === 'zinc') continue;
+    if (id === 'zinc' || id === 'slate') continue;
     const p = presetMap.get(id);
     if (p) {
       map[id] = {
@@ -150,7 +161,7 @@ export function paletteTokens(
   const theme = resolveTheme(options.preset);
   const dark = isDarkPalette(theme);
   const secondary =
-    theme.secondary ?? mixHex(theme.surface, theme.text, dark ? 0.1 : 0.07);
+    theme.secondary ?? mixHex(theme.surface, theme.text, dark ? 0.1 : 0.11);
   const border =
     theme.border ?? mixHex(theme.surface, theme.text, dark ? 0.16 : 0.13);
   const muted = theme.muted ?? mixHex(theme.text, theme.bg, 0.38);
@@ -182,7 +193,7 @@ export function paletteTokens(
     '--ehx-input': border,
     '--ehx-ring': accent ? primary : mix(muted, theme.text, 60),
     '--ehx-link': accent
-      ? mix(primary, theme.text, 75)
+      ? mix(primary, theme.text, dark ? 75 : 55)
       : dark
         ? '#7cb4ff'
         : '#0a66c2',

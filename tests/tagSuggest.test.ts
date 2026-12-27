@@ -1,5 +1,10 @@
-import { describe, expect, test } from 'bun:test';
-import { parseTagSuggestResponse } from '../src/modules/tagSuggest/api';
+import { afterEach, describe, expect, test } from 'bun:test';
+import {
+  clearTagSuggestCache,
+  fetchTagSuggestions,
+  hasCachedTagSuggestions,
+  parseTagSuggestResponse,
+} from '../src/modules/tagSuggest/api';
 import {
   expandNamespaceAlias,
   extractActiveToken,
@@ -216,5 +221,68 @@ describe('parseTagSuggestResponse', () => {
     expect(parseTagSuggestResponse({})).toEqual([]);
     expect(parseTagSuggestResponse('not json')).toEqual([]);
     expect(parseTagSuggestResponse(null)).toEqual([]);
+  });
+});
+
+describe('fetchTagSuggestions error handling & caching', () => {
+  const originalXhr = (globalThis as Record<string, unknown>).GM_xmlhttpRequest;
+
+  afterEach(() => {
+    clearTagSuggestCache();
+    if (originalXhr === undefined) {
+      delete (globalThis as Record<string, unknown>).GM_xmlhttpRequest;
+    } else {
+      (globalThis as Record<string, unknown>).GM_xmlhttpRequest = originalXhr;
+    }
+  });
+
+  test('throws on non-2xx HTTP status and does not cache the error', async () => {
+    (globalThis as Record<string, unknown>).GM_xmlhttpRequest = (details: {
+      onload?: (res: { status: number; responseText: string }) => void;
+    }) => {
+      details.onload?.({ status: 503, responseText: 'Service Unavailable' });
+    };
+
+    await expect(
+      fetchTagSuggestions('female:glasses', { site: 'ehentai' }),
+    ).rejects.toThrow(/503/);
+    expect(hasCachedTagSuggestions('female:glasses')).toBe(false);
+  });
+
+  test('throws on network error and does not cache the error', async () => {
+    (globalThis as Record<string, unknown>).GM_xmlhttpRequest = (details: {
+      onerror?: () => void;
+    }) => {
+      details.onerror?.();
+    };
+
+    await expect(
+      fetchTagSuggestions('female:mind', { site: 'ehentai' }),
+    ).rejects.toThrow(/Network request failed/);
+    expect(hasCachedTagSuggestions('female:mind')).toBe(false);
+  });
+
+  test('caches successful responses and reports cached state', async () => {
+    let calls = 0;
+    (globalThis as Record<string, unknown>).GM_xmlhttpRequest = (details: {
+      onload?: (res: { status: number; responseText: string }) => void;
+    }) => {
+      calls += 1;
+      details.onload?.({
+        status: 200,
+        responseText: JSON.stringify({
+          tags: { '1': { ns: 'female', tn: 'glasses' } },
+        }),
+      });
+    };
+
+    expect(hasCachedTagSuggestions('female:gla')).toBe(false);
+    const first = await fetchTagSuggestions('female:gla', { site: 'ehentai' });
+    expect(first).toEqual([{ id: '1', ns: 'female', tn: 'glasses' }]);
+    expect(hasCachedTagSuggestions('female:gla')).toBe(true);
+
+    const second = await fetchTagSuggestions('female:gla', { site: 'ehentai' });
+    expect(second).toEqual(first);
+    expect(calls).toBe(1);
   });
 });

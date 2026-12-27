@@ -1,5 +1,6 @@
 import { readModuleSlice, writeModuleSlice } from '@/core/storage';
 import type { EhxModule } from '@/core/types';
+import { t } from '@/i18n';
 import { buildShadcnSiteCss } from './css';
 import {
   SHADCN_ACCENT_IDS,
@@ -172,7 +173,8 @@ function deactivate(): void {
 
 export const shadcnSiteModule: EhxModule = {
   id: SHADCN_MODULE_ID,
-  name: () => 'shadcn UI',
+  name: () => t('mod.ui.shadcn.name'),
+  description: () => t('mod.ui.shadcn.desc'),
   sites: ['exhentai', 'ehentai'],
   pages: 'any',
   defaultEnabled: true,

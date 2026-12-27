@@ -1,7 +1,8 @@
 // Clean, !important-free shadcn/ui site overhaul CSS for ExHentai & E-Hentai.
 // Scoped onto `html[data-ehx-ui~="shadcn"]` via `scopeCss` in `./index.ts`.
 
-const NOT_KIT = ':where(:not(.ehx-scope, .ehx-scope *, .ehx-tokens, .ehx-tokens *))';
+const NOT_KIT =
+  ':where(:not(#ehx-root, #ehx-root *, .ehx-scope, .ehx-scope *, .ehx-tokens, .ehx-tokens *))';
 
 export function buildShadcnSiteCss(): string {
   return `
@@ -112,21 +113,25 @@ input[type="button"]${NOT_KIT}:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ehx-ring) 35%, transparent);
 }
 
+:root::-webkit-scrollbar,
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
+:root::-webkit-scrollbar-track,
 ::-webkit-scrollbar-track {
   background: var(--ehx-background);
 }
 
+:root::-webkit-scrollbar-thumb,
 ::-webkit-scrollbar-thumb {
   background: var(--ehx-border);
   border-radius: 9999px;
   border: 2px solid var(--ehx-background);
 }
 
+:root::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ehx-muted-foreground);
 }
@@ -215,11 +220,19 @@ h1.ih {
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
-  max-width: 960px;
+  max-width: 760px;
   width: auto;
   margin: 0 auto 16px;
   padding: 14px 16px;
   box-sizing: border-box;
+}
+
+#searchbox form > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 #searchbox table.itc {
@@ -243,7 +256,7 @@ h1.ih {
   line-height: 1.4;
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
   box-shadow: none;
-  text-shadow: none;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
   transition: transform 120ms ease, filter 150ms ease, box-shadow 150ms ease;
 }
 
@@ -429,12 +442,10 @@ table.itg {
   border-collapse: separate;
   border-spacing: 0;
   margin: 12px auto;
-  overflow: hidden;
 }
 
-table.itg.gltc th,
-table.itg.glte th,
-table.itg.gltm th {
+table.itg > tbody > tr > th,
+table.itg > thead > tr > th {
   background-color: var(--ehx-secondary);
   color: var(--ehx-muted-foreground);
   font-size: 11px;
@@ -446,46 +457,58 @@ table.itg.gltm th {
   text-align: left;
 }
 
-table.itg.gltc tr,
-table.itg.glte tr,
-table.itg.gltm tr {
+table.itg > tbody > tr:first-child > th:first-child,
+table.itg > tbody > tr:first-child > td:first-child,
+table.itg > thead > tr:first-child > th:first-child {
+  border-top-left-radius: calc(var(--ehx-radius) - 1px);
+}
+
+table.itg > tbody > tr:first-child > th:last-child,
+table.itg > tbody > tr:first-child > td:last-child,
+table.itg > thead > tr:first-child > th:last-child {
+  border-top-right-radius: calc(var(--ehx-radius) - 1px);
+}
+
+table.itg > tbody > tr:last-child > td:first-child {
+  border-bottom-left-radius: calc(var(--ehx-radius) - 1px);
+}
+
+table.itg > tbody > tr:last-child > td:last-child {
+  border-bottom-right-radius: calc(var(--ehx-radius) - 1px);
+}
+
+table.itg > tbody > tr {
   background-color: transparent;
   transition: background-color 120ms ease;
 }
 
-table.itg.gltc tr:nth-child(even),
-table.itg.glte tr:nth-child(even),
-table.itg.gltm tr:nth-child(even) {
+table.itg > tbody > tr:nth-child(even) {
   background-color: color-mix(in srgb, var(--ehx-secondary) 35%, transparent);
 }
 
-table.itg.gltc tr:hover,
-table.itg.glte tr:hover,
-table.itg.gltm tr:hover {
+table.itg > tbody > tr:hover {
   background-color: var(--ehx-accent);
 }
 
-table.itg.gltc td,
-table.itg.glte td,
-table.itg.gltm td {
+table.itg > tbody > tr > td {
   border-bottom: 1px solid var(--ehx-border);
   padding: 8px 10px;
   color: var(--ehx-foreground);
   vertical-align: middle;
 }
 
-table.itg.gltc tr:last-child td,
-table.itg.glte tr:last-child td,
-table.itg.gltm tr:last-child td {
+table.itg > tbody > tr:last-child > td {
   border-bottom: none;
 }
 
 .gl1e img,
-.gl2c .glthumb img {
+.gl2c .glthumb img,
+.gl2m .glthumb img {
   border-radius: calc(var(--ehx-radius) - 2px);
 }
 
-.gl2c .glthumb {
+.gl2c .glthumb,
+.gl2m .glthumb {
   background-color: var(--ehx-popover);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
@@ -496,7 +519,7 @@ table.itg.gltm tr:last-child td {
 /* Thumbnail Grid (.itg.gld / .gl1t) */
 .itg.gld {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 14px;
   width: 100%;
   max-width: none;
@@ -555,6 +578,14 @@ table.itg.gltm tr:last-child td {
   overflow-wrap: anywhere;
 }
 
+.gl1t .gl4t {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.76em;
+}
+
 .gl4t a,
 .glname a {
   color: var(--ehx-foreground);
@@ -602,7 +633,7 @@ table.itg.gltm tr:last-child td {
   height: auto;
   width: auto;
   box-shadow: none;
-  text-shadow: none;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
 }
 
 /* Tag Pills (.gt, .gtl, .gtw) */
@@ -627,11 +658,25 @@ table.itg.gltm tr:last-child td {
   border-style: dashed;
 }
 
-.gt a,
-.gtl a,
-.gtw a {
+.gt a:not(.tup):not(.tdn),
+.gtl a:not(.tup):not(.tdn),
+.gtw a:not(.tup):not(.tdn) {
   color: var(--ehx-secondary-foreground);
   text-decoration: none;
+}
+
+.gt a.tup,
+.gtl a.tup,
+.gtw a.tup {
+  color: var(--ehx-success);
+  text-decoration: none;
+}
+
+.gt a.tdn,
+.gtl a.tdn,
+.gtw a.tdn {
+  color: var(--ehx-danger);
+  text-decoration: line-through;
 }
 
 .gt:hover,
@@ -793,14 +838,16 @@ div.gm {
 }
 
 #gdt .gdtm > div,
-#gdt .gdtl img {
+#gdt .gdtl img,
+#gdt > a > div {
   border-radius: calc(var(--ehx-radius) - 2px);
   border: 1px solid var(--ehx-border);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 #gdt .gdtm > div:hover,
-#gdt .gdtl:hover img {
+#gdt .gdtl:hover img,
+#gdt > a:hover > div {
   border-color: var(--ehx-ring);
   box-shadow: 0 0 0 1px var(--ehx-ring);
 }
@@ -915,7 +962,7 @@ div.gm {
 #i3 img {
   border-radius: calc(var(--ehx-radius) - 2px);
   max-width: 100%;
-  height: auto;
+  height: auto !important;
   box-shadow: var(--ehx-shadow);
 }
 
@@ -1014,6 +1061,204 @@ div.gm {
   color: var(--ehx-primary-foreground);
   border-color: var(--ehx-primary);
   padding: 8px 20px;
+}
+
+/* ==========================================================================
+   Additional ExHentai Containers (Light/Dark Parity)
+   ========================================================================== */
+
+div.gtb {
+  max-width: 1220px;
+  width: auto;
+  margin: 12px auto;
+  color: var(--ehx-foreground);
+  box-sizing: border-box;
+}
+
+p.gpc {
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+  margin: 6px 0;
+}
+
+#gdo {
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+}
+
+.ths,
+.tha {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: calc(var(--ehx-radius) - 2px);
+  border: 1px solid var(--ehx-border);
+  background-color: var(--ehx-secondary);
+  color: var(--ehx-foreground);
+  font-size: 12px;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ths {
+  background-color: var(--ehx-primary);
+  border-color: var(--ehx-primary);
+  color: var(--ehx-primary-foreground);
+  font-weight: 600;
+}
+
+.tha:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+}
+
+#tagmenu_act,
+#tagmenu_new {
+  background-color: var(--ehx-secondary);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-foreground);
+  padding: 8px 10px;
+  margin-top: 8px;
+  box-sizing: border-box;
+}
+
+#gdf,
+#gd6,
+#gd7 {
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+}
+
+#gdf a,
+#gd6 a,
+#gd7 a {
+  color: var(--ehx-link);
+}
+
+#formdiv {
+  background-color: var(--ehx-background);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-foreground);
+  padding: 12px 14px;
+  margin-top: 12px;
+  box-sizing: border-box;
+}
+
+#commenttext {
+  background-color: var(--ehx-background);
+  color: var(--ehx-foreground);
+  border: 1px solid var(--ehx-input);
+  border-radius: var(--ehx-radius);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.fp,
+.fps {
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-foreground);
+  padding: 6px 10px;
+  box-sizing: border-box;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.fp:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+}
+
+.fps {
+  background-color: var(--ehx-secondary);
+  border-color: var(--ehx-ring);
+  font-weight: 600;
+}
+
+.favnote {
+  background-color: var(--ehx-secondary);
+  border: 1px solid var(--ehx-border);
+  border-radius: calc(var(--ehx-radius) - 2px);
+  color: var(--ehx-foreground);
+  padding: 4px 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+#favform,
+.stuffbox,
+#db,
+#torrentinfo {
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-foreground);
+  padding: 14px 16px;
+  margin: 12px auto;
+  box-sizing: border-box;
+}
+
+#ddact {
+  background-color: var(--ehx-secondary);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-foreground);
+  padding: 8px 12px;
+  margin: 10px auto;
+  box-sizing: border-box;
+}
+
+div.dp {
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+  margin: 16px auto 8px;
+  text-align: center;
+}
+
+div.dp a {
+  color: var(--ehx-muted-foreground);
+}
+
+div.dp a:hover {
+  color: var(--ehx-link);
+}
+
+.sn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ehx-foreground);
+}
+
+#profile_outer {
+  background-color: var(--ehx-secondary);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-foreground);
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  box-sizing: border-box;
+}
+
+#profile_select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ehx-foreground);
+}
+
+.optrow {
+  color: var(--ehx-foreground);
+  border-bottom: 1px solid var(--ehx-border);
+  padding: 6px 0;
+}
+
+.optrow:last-child {
+  border-bottom: none;
 }
 `;
 }
