@@ -21,6 +21,11 @@ import {
   type AuthState,
   type DiagnosticSnapshot,
 } from './lib/cookies';
+import {
+  checkForUpdates,
+  getCachedUpdateInfo,
+  type UpdateInfo,
+} from './lib/updater';
 
 const HOST_ID = 'exhentai-auth-guard-root';
 const DARK_FALLBACK_ID = 'eh-auth-dark-fallback';
@@ -44,6 +49,7 @@ let reactRoot: Root | null = null;
 let currentState: AuthState = loadState();
 let dialogOpen = false;
 let hasWarning = false;
+let updateInfo: UpdateInfo | null = getCachedUpdateInfo();
 let currentDiagnostic: DiagnosticSnapshot = {
   reason: 'manual',
   summary: 'Вход',
@@ -87,6 +93,7 @@ function render() {
         initialState={currentState}
         diagnostic={currentDiagnostic}
         hasWarning={hasWarning}
+        updateInfo={updateInfo}
         onToggle={() => {
           if (dialogOpen) {
             dialogOpen = false;
@@ -145,6 +152,18 @@ function registerMenuCommands() {
   GM_registerMenuCommand(isEx ? 'Открыть E-Hentai' : 'Открыть ExHentai', () => {
     const target = isEx ? 'e-hentai.org' : 'exhentai.org';
     location.href = `https://${target}${location.pathname}${location.search}${location.hash}`;
+  });
+
+  GM_registerMenuCommand('Проверить обновления', async () => {
+    const info = await checkForUpdates(true);
+    updateInfo = info;
+    if (info?.hasUpdate) {
+      await openDialog();
+    } else if (info) {
+      alert(`Установлена актуальная версия: v${info.currentVersion}`);
+    } else {
+      alert('Не удалось проверить обновления');
+    }
   });
 }
 
@@ -211,6 +230,13 @@ function boot() {
 
     // Always mount the compact corner button on top of the page
     render();
+
+    // Background update check (cached for 24h)
+    void checkForUpdates(false).then((info) => {
+      if (!info) return;
+      updateInfo = info;
+      if (info.hasUpdate) render();
+    });
   };
 
   if (document.readyState === 'loading') {

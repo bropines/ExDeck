@@ -1,7 +1,7 @@
 {
   "name": "exhentai-auth-userscript",
   "private": true,
-  "version": "0.4.2",
+  "version": "0.4.3",
   "type": "module",
   "description": "Tampermonkey userscript for ExHentai/E-Hentai cookie persistence, igneous=mystery guard, and shadcn/ui recovery dialog.",
   "scripts": {

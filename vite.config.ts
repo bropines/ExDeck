@@ -1,13 +1,25 @@
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const pkg = JSON.parse(
+  readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'),
+) as { version: string };
+
+const REPO_URL = 'https://github.com/bropines/exhentai-auth-userscript';
+const LATEST_SCRIPT_URL = `${REPO_URL}/releases/latest/download/exhentai-auth.user.js`;
+
 const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExHentai Auth Guard
-// @namespace    https://github.com/bropines/exhentai-auth-userscript
-// @version      0.4.2
+// @namespace    ${REPO_URL}
+// @version      ${pkg.version}
 // @description  Automates ExHentai/E-Hentai sign-in, guards igneous against mystery overwrites, and keeps technical cookie details tucked away until needed.
 // @author       bropines
+// @homepageURL  ${REPO_URL}
+// @supportURL   ${REPO_URL}/issues
+// @updateURL    ${LATEST_SCRIPT_URL}
+// @downloadURL  ${LATEST_SCRIPT_URL}
 // @match        https://exhentai.org/*
 // @match        https://e-hentai.org/*
 // @match        https://forums.e-hentai.org/*
@@ -21,6 +33,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @connect      forums.e-hentai.org
 // @connect      exhentai.org
 // @connect      e-hentai.org
+// @connect      api.github.com
 // ==/UserScript==
 `;
 
@@ -45,6 +58,7 @@ export default defineConfig({
   },
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
+    __APP_VERSION__: JSON.stringify(pkg.version),
   },
   plugins: [react(), userscriptHeaderPlugin()],
   build: {

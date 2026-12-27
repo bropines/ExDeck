@@ -425,6 +425,11 @@
   .eh-spin {
     animation: eh-spin 0.9s linear infinite;
   }
+
+  .eh-update-row {
+    align-items: center;
+    justify-content: space-between;
+  }
 }
 
 @keyframes eh-spin {

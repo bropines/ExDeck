@@ -26,12 +26,14 @@ import {
   saveState,
   setPendingReturnUrl,
 } from '@/lib/cookies';
+import type { UpdateInfo } from '@/lib/updater';
 
 interface AuthDialogProps {
   open: boolean;
   initialState: AuthState;
   diagnostic: DiagnosticSnapshot;
   hasWarning: boolean;
+  updateInfo: UpdateInfo | null;
   onToggle: () => void;
   onClose: () => void;
   onStateChange: (next: AuthState) => void;
@@ -83,6 +85,7 @@ export function AuthDialog({
   initialState,
   diagnostic,
   hasWarning,
+  updateInfo,
   onToggle,
   onClose,
   onStateChange,
@@ -351,6 +354,19 @@ export function AuthDialog({
                   <AlertTriangle className="eh-icon-xs" />
                 )}
                 <span>{feedback.message}</span>
+              </div>
+            )}
+
+            {updateInfo?.hasUpdate && (
+              <div className="eh-alert-warning eh-update-row">
+                <span>Доступна v{updateInfo.latestVersion}</span>
+                <button
+                  type="button"
+                  className="eh-btn-secondary eh-btn-compact"
+                  onClick={() => window.open(updateInfo.downloadUrl, '_blank')}
+                >
+                  Обновить
+                </button>
               </div>
             )}
 
