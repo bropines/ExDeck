@@ -51,7 +51,8 @@ declare global {
     name: string,
     onClick: () => void,
     accessKey?: string,
-  ): number;
+  ): number | string;
+  function GM_unregisterMenuCommand(id: number | string): void;
   function GM_setClipboard(data: string, info?: string): void;
   function GM_xmlhttpRequest(details: GMXhrDetails): void;
 

@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
-import react from '@vitejs/plugin-react';
 
 const pkg = JSON.parse(
   readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'),
@@ -14,7 +13,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExHentai Auth Guard
 // @namespace    ${REPO_URL}
 // @version      ${pkg.version}
-// @description  Automates ExHentai/E-Hentai sign-in, guards igneous against mystery overwrites, and keeps technical cookie details tucked away until needed.
+// @description  Modular ExHentai / E-Hentai userscript: automated sign-in, cookie guard, incognito sync, and update checks.
 // @author       bropines
 // @homepageURL  ${REPO_URL}
 // @supportURL   ${REPO_URL}/issues
@@ -27,6 +26,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @grant        GM_setClipboard
 // @grant        GM_xmlhttpRequest
 // @grant        GM_cookie
@@ -37,13 +37,25 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // ==/UserScript==
 `;
 
-function userscriptHeaderPlugin(): Plugin {
+function userscriptWrapperPlugin(): Plugin {
   return {
-    name: 'userscript-header',
+    name: 'userscript-wrapper',
     generateBundle(_options, bundle) {
       for (const file of Object.values(bundle)) {
         if (file.type === 'chunk' && file.isEntry) {
-          file.code = `${USERSCRIPT_HEADER}\n${file.code}`;
+          file.code = [
+            USERSCRIPT_HEADER,
+            ';(function () {',
+            '  if (window.__ehxUserscriptLoaded) return;',
+            '  window.__ehxUserscriptLoaded = true;',
+            '  try {',
+            file.code,
+            '  } catch (error) {',
+            '    console.error("[EHX] failed to start", error);',
+            '  }',
+            '})();',
+            '',
+          ].join('\n');
         }
       }
     },
@@ -57,19 +69,17 @@ export default defineConfig({
     },
   },
   define: {
-    'process.env.NODE_ENV': JSON.stringify('production'),
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    __EHX_VERSION__: JSON.stringify(pkg.version),
   },
-  plugins: [react(), userscriptHeaderPlugin()],
+  plugins: [userscriptWrapperPlugin()],
   build: {
     target: 'es2022',
     outDir: 'dist',
     emptyOutDir: true,
     minify: 'esbuild',
-    cssCodeSplit: false,
     lib: {
-      entry: path.resolve(__dirname, 'src/main.tsx'),
-      name: 'ExHentaiAuthGuard',
+      entry: path.resolve(__dirname, 'src/index.ts'),
+      name: 'EhxUserscript',
       formats: ['iife'],
       fileName: () => 'exhentai-auth.user.js',
     },

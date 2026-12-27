@@ -1,31 +1,19 @@
 {
   "name": "exhentai-auth-userscript",
   "private": true,
-  "version": "0.4.5",
+  "version": "0.5.0",
   "type": "module",
-  "description": "Tampermonkey userscript for ExHentai/E-Hentai cookie persistence, igneous=mystery guard, and shadcn/ui recovery dialog.",
+  "description": "Modular Tampermonkey userscript for ExHentai / E-Hentai built on pinus-ui-kit.",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite build --watch",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "lucide-react": "^0.469.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "tailwind-merge": "^2.6.0"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
   },
   "devDependencies": {
-    "@types/react": "^18.3.18",
-    "@types/react-dom": "^18.3.5",
-    "@vitejs/plugin-react": "^4.3.4",
-    "autoprefixer": "^10.4.20",
-    "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.17",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.7",
-    "vite-plugin-monkey": "latest"
+    "@types/bun": "^1.3.0",
+    "pinus-ui-kit": "github:bropines/pinus-ui-kit#v0.9.0",
+    "typescript": "^5.9.0",
+    "vite": "^6.4.6"
   }
 }
