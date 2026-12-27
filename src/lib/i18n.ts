@@ -28,6 +28,7 @@ export interface Messages {
   updateBtn: string;
   dotOk: string;
   dotWarn: string;
+  alreadySignedInWarn: string;
   statusManual: string;
   statusExpired: string;
   statusNeedLogin: string;
@@ -84,6 +85,7 @@ const RU: Messages = {
   updateBtn: 'Обновить',
   dotOk: 'ExHentai: вход выполнен',
   dotWarn: 'ExHentai: нужен вход',
+  alreadySignedInWarn: 'Вход уже выполнен. На свой страх и риск.',
   statusManual: 'Вход',
   statusExpired: 'Сессия истекла',
   statusNeedLogin: 'Нужен вход',
@@ -140,6 +142,7 @@ const EN: Messages = {
   updateBtn: 'Install',
   dotOk: 'ExHentai: signed in',
   dotWarn: 'ExHentai: sign in required',
+  alreadySignedInWarn: 'Already signed in. Use at your own risk.',
   statusManual: 'Sign in',
   statusExpired: 'Session expired',
   statusNeedLogin: 'Sign in required',

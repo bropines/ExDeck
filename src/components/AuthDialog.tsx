@@ -332,6 +332,13 @@ export function AuthDialog({
           </header>
 
           <div className="eh-body">
+            {!hasWarning && (
+              <div role="alert" className="eh-alert-warning">
+                <AlertTriangle className="eh-icon-xs" />
+                <span>{t.alreadySignedInWarn}</span>
+              </div>
+            )}
+
             <form onSubmit={handleLoginSubmit} className="eh-form">
               <div className="eh-field">
                 <label htmlFor="eh-username" className="eh-label">
