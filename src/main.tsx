@@ -29,8 +29,8 @@ let currentState: AuthState = loadState();
 let dialogOpen = false;
 let currentDiagnostic: DiagnosticSnapshot = {
   reason: 'manual',
-  summary: 'Sign in with your account',
-  detail: 'Your session is stored locally by Tampermonkey.',
+  summary: 'Вход',
+  detail: '',
   host: location.hostname,
   gmCookieAvailable: hasGMCookie(),
   currentCookies: {},
@@ -90,8 +90,8 @@ async function openDialog(override?: DiagnosticSnapshot) {
   const cookies = await readCurrentCookies();
   currentDiagnostic = override || {
     reason: 'manual',
-    summary: 'Sign in with your account',
-    detail: 'Your session is stored locally by Tampermonkey.',
+    summary: 'Вход',
+    detail: '',
     host: location.hostname,
     gmCookieAvailable: hasGMCookie(),
     currentCookies: cookies,
@@ -103,23 +103,23 @@ async function openDialog(override?: DiagnosticSnapshot) {
 }
 
 function registerMenuCommands() {
-  GM_registerMenuCommand('Sign in / Settings', () => {
+  GM_registerMenuCommand('Вход и настройки', () => {
     void openDialog();
   });
 
-  GM_registerMenuCommand('Restore Session', async () => {
+  GM_registerMenuCommand('Восстановить сессию', async () => {
     await applySavedCookies();
     sessionStorage.removeItem(RELOAD_FLAG_KEY);
     sessionStorage.removeItem(DISMISS_FLAG_KEY);
     location.reload();
   });
 
-  GM_registerMenuCommand('Copy Session JSON', () => {
+  GM_registerMenuCommand('Копировать JSON', () => {
     GM_setClipboard(buildCookieEditorJson(loadState()));
   });
 
   const isEx = location.hostname === 'exhentai.org';
-  GM_registerMenuCommand(isEx ? 'Switch to E-Hentai' : 'Switch to ExHentai', () => {
+  GM_registerMenuCommand(isEx ? 'Открыть E-Hentai' : 'Открыть ExHentai', () => {
     const target = isEx ? 'e-hentai.org' : 'exhentai.org';
     location.href = `https://${target}${location.pathname}${location.search}${location.hash}`;
   });

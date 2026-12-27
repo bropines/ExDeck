@@ -306,7 +306,7 @@ export async function loginViaForum(
     return {
       ok: false,
       needsBrowserLogin: false,
-      message: 'Enter both username and password.',
+      message: 'Введите логин и пароль',
     };
   }
 
@@ -341,7 +341,7 @@ export async function loginViaForum(
       return {
         ok: false,
         needsBrowserLogin: true,
-        message: 'Verification required by the forum. Continue in the browser login page.',
+        message: 'Нужна проверка на форуме',
       };
     }
 
@@ -357,8 +357,8 @@ export async function loginViaForum(
         ok: false,
         needsBrowserLogin: !hasError,
         message: hasError
-          ? 'Incorrect username or password.'
-          : 'Could not complete sign-in automatically. Continue in the browser login page.',
+          ? 'Неверный логин или пароль'
+          : 'Войдите через форум',
       };
     }
 
@@ -383,7 +383,7 @@ export async function loginViaForum(
     return {
       ok: false,
       needsBrowserLogin: true,
-      message: 'Could not reach the login endpoint. Continue in the browser login page.',
+      message: 'Ошибка сети',
     };
   }
 }
@@ -488,8 +488,8 @@ export function detectFailureReason(
     if (looksLikeSadPanda()) {
       return {
         reason: 'sad_panda',
-        summary: 'Session expired or unavailable',
-        detail: 'Sign in again to restore access.',
+        summary: 'Сессия истекла',
+        detail: '',
         host,
         gmCookieAvailable,
         currentCookies,
@@ -501,8 +501,8 @@ export function detectFailureReason(
     if (!hasCreds) {
       return {
         reason: 'missing_credentials',
-        summary: 'Sign in required',
-        detail: 'Sign in with your account to access ExHentai.',
+        summary: 'Нужен вход',
+        detail: '',
         host,
         gmCookieAvailable,
         currentCookies,
@@ -515,9 +515,8 @@ export function detectFailureReason(
       if (!isValidIgneous(state.igneous)) {
         return {
           reason: 'igneous_mystery',
-          summary: 'Access token rejected',
-          detail:
-            'Your current connection did not receive a valid access token. Sign in again or provide one in Advanced.',
+          summary: 'Токен отклонён',
+          detail: '',
           host,
           gmCookieAvailable,
           currentCookies,
@@ -528,8 +527,8 @@ export function detectFailureReason(
     } else if (!curIgn && !isValidIgneous(state.igneous)) {
       return {
         reason: 'missing_igneous',
-        summary: 'Session incomplete',
-        detail: 'Sign in again to refresh your access token.',
+        summary: 'Нет токена',
+        detail: '',
         host,
         gmCookieAvailable,
         currentCookies,
@@ -542,8 +541,8 @@ export function detectFailureReason(
   if (looksUnauthenticatedPage()) {
     return {
       reason: 'unauthenticated_page',
-      summary: 'Not signed in',
-      detail: 'Sign in to continue.',
+      summary: 'Нужен вход',
+      detail: '',
       host,
       gmCookieAvailable,
       currentCookies,

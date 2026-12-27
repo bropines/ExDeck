@@ -119,9 +119,7 @@ export function AuthDialog({
         sessionStorage.removeItem(DISMISS_FLAG_KEY);
         setFeedback({
           tone: result.igneousFound ? 'success' : 'warning',
-          message: result.igneousFound
-            ? 'Signed in. Reloading...'
-            : 'Signed in, but no access token was returned yet. Reloading...',
+          message: result.igneousFound ? 'Готово' : 'Вошёл, но токена нет',
         });
         window.setTimeout(() => location.reload(), 300);
         return;
@@ -162,7 +160,7 @@ export function AuthDialog({
       } else {
         setFeedback({
           tone: 'warning',
-          message: `Ignored invalid token "${parsed.igneous}".`,
+          message: `Отклонён "${parsed.igneous}"`,
         });
         return;
       }
@@ -171,7 +169,7 @@ export function AuthDialog({
     if (filled > 0) {
       setFeedback({
         tone: 'success',
-        message: `Loaded ${filled} field${filled === 1 ? '' : 's'}.`,
+        message: `Импортировано: ${filled}`,
       });
     }
   }
@@ -184,21 +182,21 @@ export function AuthDialog({
     if (cleanId && !isValidMemberId(cleanId)) {
       setFeedback({
         tone: 'destructive',
-        message: 'Member ID must contain only digits.',
+        message: 'Некорректный ID',
       });
       return;
     }
     if (cleanHash && !isValidPassHash(cleanHash)) {
       setFeedback({
         tone: 'destructive',
-        message: 'Password hash must be a hexadecimal string.',
+        message: 'Некорректный hash',
       });
       return;
     }
     if (cleanIgneous && !isValidIgneous(cleanIgneous)) {
       setFeedback({
         tone: 'destructive',
-        message: `Refused to save "${cleanIgneous}".`,
+        message: `Недопустимый igneous: "${cleanIgneous}"`,
       });
       return;
     }
@@ -219,7 +217,7 @@ export function AuthDialog({
       sessionStorage.removeItem(DISMISS_FLAG_KEY);
       setFeedback({
         tone: 'success',
-        message: 'Saved. Reloading...',
+        message: 'Сохранено',
       });
       window.setTimeout(() => location.reload(), 250);
     } finally {
@@ -237,7 +235,7 @@ export function AuthDialog({
     GM_setClipboard(json);
     setFeedback({
       tone: 'success',
-      message: 'Copied session JSON to clipboard.',
+      message: 'Скопировано',
     });
   }
 
@@ -249,7 +247,7 @@ export function AuthDialog({
       sessionStorage.removeItem(DISMISS_FLAG_KEY);
       setFeedback({
         tone: 'success',
-        message: 'Restored saved session. Reloading...',
+        message: 'Восстановлено',
       });
       window.setTimeout(() => location.reload(), 250);
     } finally {
@@ -271,7 +269,7 @@ export function AuthDialog({
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <CardTitle id="eh-auth-title">Sign in to ExHentai</CardTitle>
+              <CardTitle id="eh-auth-title">ExHentai</CardTitle>
               <CardDescription className="mt-1">
                 {diagnostic.summary}
               </CardDescription>
@@ -279,7 +277,7 @@ export function AuthDialog({
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Close dialog"
+              aria-label="Закрыть"
               onClick={handleDismiss}
             >
               <X className="h-4 w-4" />
@@ -291,25 +289,23 @@ export function AuthDialog({
           {/* Primary simple login flow */}
           <form onSubmit={handleLoginSubmit} className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="eh-username">Username</Label>
+              <Label htmlFor="eh-username">Логин</Label>
               <Input
                 id="eh-username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Your username"
                 autoComplete="username"
                 autoFocus
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="eh-password">Password</Label>
+              <Label htmlFor="eh-password">Пароль</Label>
               <Input
                 id="eh-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Your password"
                 autoComplete="current-password"
               />
             </div>
@@ -320,7 +316,7 @@ export function AuthDialog({
               ) : (
                 <LogIn className="h-4 w-4" />
               )}
-              Sign in
+              Войти
             </Button>
           </form>
 
@@ -344,7 +340,7 @@ export function AuthDialog({
               onClick={handleContinueInBrowser}
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              Use browser sign-in
+              Через форум
             </Button>
 
             <Button
@@ -366,12 +362,11 @@ export function AuthDialog({
           {showAdvanced && (
             <div className="space-y-3 border-t border-border pt-3.5">
               <div className="space-y-1.5">
-                <Label htmlFor="eh-bulk">Import session (string or JSON)</Label>
+                <Label htmlFor="eh-bulk">Импорт (cookie / JSON)</Label>
                 <Textarea
                   id="eh-bulk"
                   value={bulkInput}
                   onChange={(e) => handleBulkChange(e.target.value)}
-                  placeholder="Paste cookie string or Cookie-Editor JSON"
                   className="min-h-[60px] font-mono text-xs"
                 />
               </div>
@@ -388,7 +383,7 @@ export function AuthDialog({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="eh-igneous">Access token</Label>
+                  <Label htmlFor="eh-igneous">Igneous</Label>
                   <Input
                     id="eh-igneous"
                     value={igneous}
@@ -400,7 +395,7 @@ export function AuthDialog({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="eh-pass-hash">Password hash</Label>
+                <Label htmlFor="eh-pass-hash">Pass hash</Label>
                 <Input
                   id="eh-pass-hash"
                   value={passHash}
@@ -416,7 +411,7 @@ export function AuthDialog({
                     htmlFor="eh-auto-open"
                     className="cursor-pointer font-normal text-muted-foreground"
                   >
-                    Prompt automatically when signed out
+                    Автооткрытие окна
                   </Label>
                   <Switch
                     id="eh-auto-open"
@@ -429,7 +424,7 @@ export function AuthDialog({
                     htmlFor="eh-auto-reload"
                     className="cursor-pointer font-normal text-muted-foreground"
                   >
-                    Reload once after auto-restore
+                    Автообновление страницы
                   </Label>
                   <Switch
                     id="eh-auto-reload"
@@ -442,7 +437,7 @@ export function AuthDialog({
                     htmlFor="eh-auto-sync"
                     className="cursor-pointer font-normal text-muted-foreground"
                   >
-                    Sync session from E-Hentai
+                    Синк с E-Hentai
                   </Label>
                   <Switch
                     id="eh-auto-sync"
@@ -455,7 +450,7 @@ export function AuthDialog({
               <div className="flex items-center justify-between gap-2">
                 <Button variant="outline" size="sm" onClick={handleCopyJson}>
                   <ClipboardCopy className="h-3.5 w-3.5" />
-                  Copy JSON
+                  JSON
                 </Button>
                 <div className="flex items-center gap-1.5">
                   {initialState.ipb_member_id && (
@@ -466,7 +461,7 @@ export function AuthDialog({
                       onClick={handleRestoreOnly}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      Restore
+                      Восстановить
                     </Button>
                   )}
                   <Button
@@ -474,7 +469,7 @@ export function AuthDialog({
                     disabled={submitting}
                     onClick={handleSaveAdvanced}
                   >
-                    Save
+                    Сохранить
                   </Button>
                 </div>
               </div>
