@@ -11,19 +11,6 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import {
   DISMISS_FLAG_KEY,
   RELOAD_FLAG_KEY,
@@ -44,6 +31,8 @@ interface AuthDialogProps {
   open: boolean;
   initialState: AuthState;
   diagnostic: DiagnosticSnapshot;
+  hasWarning: boolean;
+  onToggle: () => void;
   onClose: () => void;
   onStateChange: (next: AuthState) => void;
 }
@@ -53,10 +42,48 @@ type FeedbackState = {
   message: string;
 } | null;
 
+function ToggleRow({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className="eh-toggle-row">
+      <label htmlFor={id} className="eh-label-muted">
+        {label}
+      </label>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={checked ? 'eh-switch eh-switch--on' : 'eh-switch'}
+      >
+        <span
+          className={
+            checked
+              ? 'eh-switch-thumb eh-switch-thumb--on'
+              : 'eh-switch-thumb'
+          }
+        />
+      </button>
+    </div>
+  );
+}
+
 export function AuthDialog({
   open,
   initialState,
   diagnostic,
+  hasWarning,
+  onToggle,
   onClose,
   onStateChange,
 }: AuthDialogProps) {
@@ -97,8 +124,6 @@ export function AuthDialog({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
-
-  if (!open) return null;
 
   function handleDismiss() {
     sessionStorage.setItem(DISMISS_FLAG_KEY, '1');
@@ -180,17 +205,11 @@ export function AuthDialog({
     const cleanIgneous = igneous.trim();
 
     if (cleanId && !isValidMemberId(cleanId)) {
-      setFeedback({
-        tone: 'destructive',
-        message: 'Некорректный ID',
-      });
+      setFeedback({ tone: 'destructive', message: 'Некорректный ID' });
       return;
     }
     if (cleanHash && !isValidPassHash(cleanHash)) {
-      setFeedback({
-        tone: 'destructive',
-        message: 'Некорректный hash',
-      });
+      setFeedback({ tone: 'destructive', message: 'Некорректный hash' });
       return;
     }
     if (cleanIgneous && !isValidIgneous(cleanIgneous)) {
@@ -215,10 +234,7 @@ export function AuthDialog({
       await applySavedCookies(next);
       sessionStorage.removeItem(RELOAD_FLAG_KEY);
       sessionStorage.removeItem(DISMISS_FLAG_KEY);
-      setFeedback({
-        tone: 'success',
-        message: 'Сохранено',
-      });
+      setFeedback({ tone: 'success', message: 'Сохранено' });
       window.setTimeout(() => location.reload(), 250);
     } finally {
       setSubmitting(false);
@@ -233,10 +249,7 @@ export function AuthDialog({
       igneous: igneous.trim(),
     });
     GM_setClipboard(json);
-    setFeedback({
-      tone: 'success',
-      message: 'Скопировано',
-    });
+    setFeedback({ tone: 'success', message: 'Скопировано' });
   }
 
   async function handleRestoreOnly() {
@@ -245,252 +258,257 @@ export function AuthDialog({
       await applySavedCookies(initialState);
       sessionStorage.removeItem(RELOAD_FLAG_KEY);
       sessionStorage.removeItem(DISMISS_FLAG_KEY);
-      setFeedback({
-        tone: 'success',
-        message: 'Восстановлено',
-      });
+      setFeedback({ tone: 'success', message: 'Восстановлено' });
       window.setTimeout(() => location.reload(), 250);
     } finally {
       setSubmitting(false);
     }
   }
 
+  const alertClass = feedback ? `eh-alert-${feedback.tone}` : '';
+
   return (
-    <div
-      className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="eh-auth-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleDismiss();
-      }}
-    >
-      <Card className="w-full max-w-[290px] bg-card">
-        <CardHeader className="p-3.5 pb-2">
-          <div className="flex items-start justify-between gap-2">
+    <div className="eh-dock">
+      {open && (
+        <section
+          className="eh-popover"
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby="eh-auth-title"
+        >
+          <header className="eh-header">
             <div>
-              <CardTitle id="eh-auth-title" className="text-sm">
+              <h2 id="eh-auth-title" className="eh-title">
                 ExHentai
-              </CardTitle>
-              <CardDescription className="mt-0.5 text-[11px]">
-                {diagnostic.summary}
-              </CardDescription>
+              </h2>
+              <p className="eh-subtitle">{diagnostic.summary}</p>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-6 w-6"
+            <button
+              type="button"
+              className="eh-btn-icon"
               aria-label="Закрыть"
               onClick={handleDismiss}
             >
-              <X className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </CardHeader>
+              <X className="eh-icon-sm" />
+            </button>
+          </header>
 
-        <CardContent className="space-y-2.5 px-3.5 pb-3.5">
-          {/* Primary simple login flow */}
-          <form onSubmit={handleLoginSubmit} className="space-y-2">
-            <div className="space-y-1">
-              <Label htmlFor="eh-username" className="text-[11px]">
-                Логин
-              </Label>
-              <Input
-                id="eh-username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-                className="h-8 px-2.5 text-xs"
-                autoFocus
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="eh-password" className="text-[11px]">
-                Пароль
-              </Label>
-              <Input
-                id="eh-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                className="h-8 px-2.5 text-xs"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              size="sm"
-              className="h-8 w-full text-xs"
-              disabled={submitting}
-            >
-              {submitting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <LogIn className="h-3.5 w-3.5" />
-              )}
-              Войти
-            </Button>
-          </form>
-
-          {feedback && (
-            <Alert variant={feedback.tone} className="px-2.5 py-2 text-[11px]">
-              {feedback.tone === 'success' ? (
-                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
-              ) : (
-                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-              )}
-              <span>{feedback.message}</span>
-            </Alert>
-          )}
-
-          {/* Browser fallback when captcha/Cloudflare blocks direct POST */}
-          <div className="flex items-center justify-between gap-1 pt-0.5">
-            <Button
-              variant={suggestBrowserLogin ? 'secondary' : 'ghost'}
-              size="sm"
-              className="h-7 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              onClick={handleContinueInBrowser}
-            >
-              <ExternalLink className="h-3 w-3" />
-              Форум
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              onClick={() => setShowAdvanced((v) => !v)}
-            >
-              Расширенные настройки
-              {showAdvanced ? (
-                <ChevronUp className="h-3 w-3" />
-              ) : (
-                <ChevronDown className="h-3 w-3" />
-              )}
-            </Button>
-          </div>
-
-          {/* Progressive disclosure: technical details stay hidden by default */}
-          {showAdvanced && (
-            <div className="space-y-3 border-t border-border pt-3.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="eh-bulk">Импорт (cookie / JSON)</Label>
-                <Textarea
-                  id="eh-bulk"
-                  value={bulkInput}
-                  onChange={(e) => handleBulkChange(e.target.value)}
-                  className="min-h-[60px] font-mono text-xs"
+          <div className="eh-body">
+            <form onSubmit={handleLoginSubmit} className="eh-form">
+              <div className="eh-field">
+                <label htmlFor="eh-username" className="eh-label">
+                  Логин
+                </label>
+                <input
+                  id="eh-username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  autoComplete="username"
+                  className="eh-input"
+                  autoFocus
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label htmlFor="eh-member-id">Member ID</Label>
-                  <Input
-                    id="eh-member-id"
-                    value={memberId}
-                    onChange={(e) => setMemberId(e.target.value)}
-                    className="h-8 font-mono text-xs"
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="eh-igneous">Igneous</Label>
-                  <Input
-                    id="eh-igneous"
-                    value={igneous}
-                    onChange={(e) => setIgneous(e.target.value)}
-                    className="h-8 font-mono text-xs"
-                    autoComplete="off"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="eh-pass-hash">Pass hash</Label>
-                <Input
-                  id="eh-pass-hash"
-                  value={passHash}
-                  onChange={(e) => setPassHash(e.target.value)}
-                  className="h-8 font-mono text-xs"
-                  autoComplete="off"
+              <div className="eh-field">
+                <label htmlFor="eh-password" className="eh-label">
+                  Пароль
+                </label>
+                <input
+                  id="eh-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  className="eh-input"
                 />
               </div>
 
-              <div className="space-y-2 rounded-lg border border-border bg-background/40 p-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <Label
-                    htmlFor="eh-auto-open"
-                    className="cursor-pointer font-normal text-muted-foreground"
-                  >
-                    Автооткрытие окна
-                  </Label>
-                  <Switch
+              <button
+                type="submit"
+                className="eh-btn-primary eh-btn-full"
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <Loader2 className="eh-icon-sm eh-spin" />
+                ) : (
+                  <LogIn className="eh-icon-sm" />
+                )}
+                Войти
+              </button>
+            </form>
+
+            {feedback && (
+              <div role="alert" className={alertClass}>
+                {feedback.tone === 'success' ? (
+                  <CheckCircle2 className="eh-icon-xs" />
+                ) : (
+                  <AlertTriangle className="eh-icon-xs" />
+                )}
+                <span>{feedback.message}</span>
+              </div>
+            )}
+
+            <div className="eh-links">
+              <button
+                type="button"
+                className={
+                  suggestBrowserLogin
+                    ? 'eh-btn-secondary eh-btn-compact'
+                    : 'eh-btn-ghost eh-btn-compact'
+                }
+                onClick={handleContinueInBrowser}
+              >
+                <ExternalLink className="eh-icon-xs" />
+                Форум
+              </button>
+
+              <button
+                type="button"
+                className="eh-btn-ghost eh-btn-compact"
+                onClick={() => setShowAdvanced((v) => !v)}
+              >
+                Расширенные настройки
+                {showAdvanced ? (
+                  <ChevronUp className="eh-icon-xs" />
+                ) : (
+                  <ChevronDown className="eh-icon-xs" />
+                )}
+              </button>
+            </div>
+
+            {showAdvanced && (
+              <div className="eh-advanced">
+                <div className="eh-field">
+                  <label htmlFor="eh-bulk" className="eh-label">
+                    Импорт (cookie / JSON)
+                  </label>
+                  <textarea
+                    id="eh-bulk"
+                    value={bulkInput}
+                    onChange={(e) => handleBulkChange(e.target.value)}
+                    className="eh-textarea"
+                  />
+                </div>
+
+                <div className="eh-grid-2">
+                  <div className="eh-field">
+                    <label htmlFor="eh-member-id" className="eh-label">
+                      Member ID
+                    </label>
+                    <input
+                      id="eh-member-id"
+                      type="text"
+                      value={memberId}
+                      onChange={(e) => setMemberId(e.target.value)}
+                      className="eh-input-mono"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="eh-field">
+                    <label htmlFor="eh-igneous" className="eh-label">
+                      Igneous
+                    </label>
+                    <input
+                      id="eh-igneous"
+                      type="text"
+                      value={igneous}
+                      onChange={(e) => setIgneous(e.target.value)}
+                      className="eh-input-mono"
+                      autoComplete="off"
+                    />
+                  </div>
+                </div>
+
+                <div className="eh-field">
+                  <label htmlFor="eh-pass-hash" className="eh-label">
+                    Pass hash
+                  </label>
+                  <input
+                    id="eh-pass-hash"
+                    type="text"
+                    value={passHash}
+                    onChange={(e) => setPassHash(e.target.value)}
+                    className="eh-input-mono"
+                    autoComplete="off"
+                  />
+                </div>
+
+                <div className="eh-toggles">
+                  <ToggleRow
                     id="eh-auto-open"
+                    label="Автооткрытие окна"
                     checked={autoOpenOnFail}
-                    onCheckedChange={setAutoOpenOnFail}
+                    onChange={setAutoOpenOnFail}
                   />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <Label
-                    htmlFor="eh-auto-reload"
-                    className="cursor-pointer font-normal text-muted-foreground"
-                  >
-                    Автообновление страницы
-                  </Label>
-                  <Switch
+                  <ToggleRow
                     id="eh-auto-reload"
+                    label="Автообновление страницы"
                     checked={autoReload}
-                    onCheckedChange={setAutoReload}
+                    onChange={setAutoReload}
                   />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <Label
-                    htmlFor="eh-auto-sync"
-                    className="cursor-pointer font-normal text-muted-foreground"
-                  >
-                    Синк с E-Hentai
-                  </Label>
-                  <Switch
+                  <ToggleRow
                     id="eh-auto-sync"
+                    label="Синк с E-Hentai"
                     checked={autoSyncEH}
-                    onCheckedChange={setAutoSyncEH}
+                    onChange={setAutoSyncEH}
                   />
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <Button variant="outline" size="sm" onClick={handleCopyJson}>
-                  <ClipboardCopy className="h-3.5 w-3.5" />
-                  JSON
-                </Button>
-                <div className="flex items-center gap-1.5">
-                  {initialState.ipb_member_id && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={submitting}
-                      onClick={handleRestoreOnly}
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      Восстановить
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    disabled={submitting}
-                    onClick={handleSaveAdvanced}
+                <div className="eh-actions">
+                  <button
+                    type="button"
+                    className="eh-btn-outline"
+                    onClick={handleCopyJson}
                   >
-                    Сохранить
-                  </Button>
+                    <ClipboardCopy className="eh-icon-xs" />
+                    JSON
+                  </button>
+                  <div className="eh-actions-right">
+                    {initialState.ipb_member_id && (
+                      <button
+                        type="button"
+                        className="eh-btn-secondary"
+                        disabled={submitting}
+                        onClick={handleRestoreOnly}
+                      >
+                        <RefreshCw className="eh-icon-xs" />
+                        Восстановить
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="eh-btn-primary"
+                      disabled={submitting}
+                      onClick={handleSaveAdvanced}
+                    >
+                      Сохранить
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            )}
+          </div>
+        </section>
+      )}
+
+      <button
+        type="button"
+        className="eh-fab"
+        aria-expanded={open}
+        aria-label="Вход ExHentai"
+        onClick={onToggle}
+      >
+        <span
+          className={
+            hasWarning
+              ? 'eh-fab-dot eh-fab-dot--warn'
+              : 'eh-fab-dot eh-fab-dot--ok'
+          }
+        />
+        <LogIn className="eh-icon-sm" />
+        <span>Вход</span>
+      </button>
     </div>
   );
 }

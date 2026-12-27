@@ -27,6 +27,7 @@ const HOST_ID = 'exhentai-auth-guard-root';
 let reactRoot: Root | null = null;
 let currentState: AuthState = loadState();
 let dialogOpen = false;
+let hasWarning = false;
 let currentDiagnostic: DiagnosticSnapshot = {
   reason: 'manual',
   summary: 'Вход',
@@ -45,8 +46,6 @@ function ensureShadowRoot(): Root {
   if (!host) {
     host = document.createElement('div');
     host.id = HOST_ID;
-    host.style.position = 'fixed';
-    host.style.zIndex = '2147483647';
     (document.body || document.documentElement).appendChild(host);
   }
 
@@ -64,7 +63,6 @@ function ensureShadowRoot(): Root {
 }
 
 function render() {
-  if (!dialogOpen && !reactRoot) return;
   const root = ensureShadowRoot();
   root.render(
     <React.StrictMode>
@@ -72,6 +70,15 @@ function render() {
         open={dialogOpen}
         initialState={currentState}
         diagnostic={currentDiagnostic}
+        hasWarning={hasWarning}
+        onToggle={() => {
+          if (dialogOpen) {
+            dialogOpen = false;
+            render();
+          } else {
+            void openDialog();
+          }
+        }}
         onClose={() => {
           dialogOpen = false;
           render();
@@ -90,7 +97,7 @@ async function openDialog(override?: DiagnosticSnapshot) {
   const cookies = await readCurrentCookies();
   currentDiagnostic = override || {
     reason: 'manual',
-    summary: 'Вход',
+    summary: hasWarning ? 'Нужен вход' : 'Вход',
     detail: '',
     host: location.hostname,
     gmCookieAvailable: hasGMCookie(),
@@ -133,8 +140,7 @@ function boot() {
     const result = await guardPromise;
     currentState = result.state;
 
-    // If the user came here via "Use browser sign-in" and is now logged in,
-    // silently fetch igneous and return straight back to ExHentai.
+    // Auto-complete sign-in and bounce back when returning from browser forum login
     const returnUrl = getPendingReturnUrl();
     if (
       returnUrl &&
@@ -157,7 +163,6 @@ function boot() {
       return;
     }
 
-    // Single-shot auto reload if we restored cookies on a Sad Panda page
     if (
       result.restoredKeys.length > 0 &&
       result.state.autoReload &&
@@ -174,6 +179,8 @@ function boot() {
     }
 
     const failure = detectFailureReason(result.state, result.currentCookies);
+    hasWarning = Boolean(failure);
+
     if (
       failure &&
       result.state.autoOpenOnFail &&
@@ -182,7 +189,11 @@ function boot() {
       failure.restoredKeys = result.restoredKeys;
       failure.syncedKeys = result.syncedKeys;
       await openDialog(failure);
+      return;
     }
+
+    // Always mount the compact corner button on top of the page
+    render();
   };
 
   if (document.readyState === 'loading') {
