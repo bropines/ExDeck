@@ -69,7 +69,7 @@ const AUTH_DOCK_CSS = `
   position: fixed;
   right: 12px;
   bottom: 12px;
-  z-index: 2147483640;
+  z-index: 95;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -106,7 +106,7 @@ const AUTH_DOCK_CSS = `
 }
 
 .__P__-auth-panel {
-  width: 284px;
+  width: 304px;
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 44px);
   overflow-y: auto;
@@ -175,9 +175,10 @@ const AUTH_DOCK_CSS = `
 
 .__P__-auth-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
 }
 
 .__P__-auth-adv {
@@ -273,10 +274,10 @@ export function createAuthDock(): AuthPanelController {
   addKitStyles('ehx-auth-dock', AUTH_DOCK_CSS);
 
   const root = getKitRoot();
-  const dock = el('div', { class: 'ehx-dock' });
+  const dock = el('div', { className: 'ehx-dock' });
   const dot = el('button', {
     type: 'button',
-    class: 'ehx-dot ehx-dot--ok',
+    className: 'ehx-dot ehx-dot--ok',
   });
 
   let isOpen = false;
@@ -374,7 +375,7 @@ export function createAuthDock(): AuthPanelController {
     const form = el(
       'form',
       {
-        class: 'ehx-auth-form',
+        className: 'ehx-auth-form',
         onSubmit: async (e: Event) => {
           e.preventDefault();
           submitBtn.disabled = true;
@@ -413,10 +414,10 @@ export function createAuthDock(): AuthPanelController {
       : ('auth.status.manual' as const);
 
     const children: Array<Node | null> = [
-      el('div', { class: 'ehx-auth-head' }, [
+      el('div', { className: 'ehx-auth-head' }, [
         el('div', {}, [
-          el('div', { class: 'ehx-auth-title' }, [t('auth.title')]),
-          el('div', { class: 'ehx-auth-sub' }, [t(statusKey)]),
+          el('div', { className: 'ehx-auth-title' }, [t('auth.title')]),
+          el('div', { className: 'ehx-auth-sub' }, [t(statusKey)]),
         ]),
         button({
           label: '',
@@ -462,7 +463,7 @@ export function createAuthDock(): AuthPanelController {
     }
 
     children.push(
-      el('div', { class: 'ehx-auth-links' }, [
+      el('div', { className: 'ehx-auth-links' }, [
         button({
           label: t('auth.forum'),
           variant: 'ghost',
@@ -494,14 +495,13 @@ export function createAuthDock(): AuthPanelController {
     );
 
     if (showAdvanced) {
-      const langGroup = el('div', { class: 'ehx-lang-group' }, [
+      const langGroup = el('div', { className: 'ehx-lang-group' }, [
         ...(['auto', 'ru', 'en'] as const).map((code: LangPref) =>
           el(
             'button',
             {
               type: 'button',
-              class:
-                lang === code
+              className:                 lang === code
                   ? 'ehx-lang-btn ehx-lang-btn--active'
                   : 'ehx-lang-btn',
               onClick: () => {
@@ -553,7 +553,7 @@ export function createAuthDock(): AuthPanelController {
         },
       });
 
-      const rightBtns = el('div', { class: 'ehx-auth-actions-right' }, [
+      const rightBtns = el('div', { className: 'ehx-auth-actions-right' }, [
         state.ipb_member_id
           ? button({
               label: t('common.restore'),
@@ -571,24 +571,24 @@ export function createAuthDock(): AuthPanelController {
       ]);
 
       children.push(
-        el('div', { class: 'ehx-auth-adv' }, [
+        el('div', { className: 'ehx-auth-adv' }, [
           field({ label: t('auth.importLabel'), control: bulkArea }),
-          el('div', { class: 'ehx-auth-grid2' }, [
+          el('div', { className: 'ehx-auth-grid2' }, [
             field({ label: t('auth.memberId'), control: idInput }),
             field({ label: t('auth.igneous'), control: ignInput }),
           ]),
           field({ label: t('auth.passHash'), control: hashInput }),
-          el('div', { class: 'ehx-auth-row' }, [
+          el('div', { className: 'ehx-auth-row' }, [
             el('span', {}, [t('common.language')]),
             langGroup,
           ]),
-          el('div', { class: 'ehx-auth-toggles' }, [
-            el('div', { class: 'ehx-auth-row' }, [el('span', {}, [t('auth.autoOpen')]), swAutoOpen]),
-            el('div', { class: 'ehx-auth-row' }, [el('span', {}, [t('auth.autoReload')]), swAutoReload]),
-            el('div', { class: 'ehx-auth-row' }, [el('span', {}, [t('auth.syncEH')]), swSyncEH]),
-            el('div', { class: 'ehx-auth-row' }, [el('span', {}, [t('auth.syncEx')]), swSyncEx]),
+          el('div', { className: 'ehx-auth-toggles' }, [
+            el('div', { className: 'ehx-auth-row' }, [el('span', {}, [t('auth.autoOpen')]), swAutoOpen]),
+            el('div', { className: 'ehx-auth-row' }, [el('span', {}, [t('auth.autoReload')]), swAutoReload]),
+            el('div', { className: 'ehx-auth-row' }, [el('span', {}, [t('auth.syncEH')]), swSyncEH]),
+            el('div', { className: 'ehx-auth-row' }, [el('span', {}, [t('auth.syncEx')]), swSyncEx]),
           ]),
-          el('div', { class: 'ehx-auth-actions' }, [
+          el('div', { className: 'ehx-auth-actions' }, [
             copyButton({
               text: () =>
                 buildCookieEditorJson({
@@ -611,7 +611,7 @@ export function createAuthDock(): AuthPanelController {
     panelEl = el(
       'section',
       {
-        class: 'ehx-auth-panel',
+        className: 'ehx-auth-panel',
         role: 'dialog',
         'aria-modal': 'false',
       },

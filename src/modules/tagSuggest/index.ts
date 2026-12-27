@@ -20,7 +20,7 @@ const STYLE_ID = 'ehx-tagsuggest';
 const TAG_SUGGEST_CSS = `
 .__P__-ts-menu {
   position: fixed;
-  z-index: 2147483642;
+  z-index: 90;
   min-width: 280px;
   max-width: 520px;
   max-height: 320px;
@@ -231,7 +231,7 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
 
   const root = getKitRoot();
   const menu = el('div', {
-    class: 'ehx-ts-menu',
+    className: 'ehx-ts-menu',
     role: 'listbox',
     hidden: 'true',
   });
@@ -297,7 +297,7 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
 
     if (mode === 'loading') {
       menu.appendChild(
-        el('div', { class: 'ehx-ts-empty' }, [label('loading')]),
+        el('div', { className: 'ehx-ts-empty' }, [label('loading')]),
       );
       openMenu();
       return;
@@ -311,13 +311,13 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     const headerTitle =
       mode === 'bookmarks' ? label('bookmarks') : label('suggestions');
     menu.appendChild(
-      el('div', { class: 'ehx-ts-header' }, [
+      el('div', { className: 'ehx-ts-header' }, [
         el('span', {}, [headerTitle]),
         el('span', {}, [String(items.length)]),
       ]),
     );
 
-    const list = el('div', { class: 'ehx-ts-list' });
+    const list = el('div', { className: 'ehx-ts-list' });
 
     items.forEach((item, index) => {
       const saved = isBookmarked(item.ns, item.tn);
@@ -329,7 +329,7 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
         'button',
         {
           type: 'button',
-          class: saved ? 'ehx-ts-star ehx-ts-star--saved' : 'ehx-ts-star',
+          className: saved ? 'ehx-ts-star ehx-ts-star--saved' : 'ehx-ts-star',
           title: saved ? label('unpin') : label('pin'),
           'aria-label': saved ? label('unpin') : label('pin'),
           onMousedown: (e: MouseEvent) => {
@@ -358,8 +358,7 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
       const row = el(
         'div',
         {
-          class:
-            index === activeIndex
+          className:             index === activeIndex
               ? 'ehx-ts-row ehx-ts-row--active'
               : 'ehx-ts-row',
           role: 'option',
@@ -376,11 +375,11 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
           },
         },
         [
-          item.ns ? el('span', { class: nsClass }, [item.ns]) : null,
-          el('div', { class: 'ehx-ts-main' }, [
-            el('span', { class: 'ehx-ts-name' }, [item.tn]),
+          item.ns ? el('span', { className: nsClass }, [item.ns]) : null,
+          el('div', { className: 'ehx-ts-main' }, [
+            el('span', { className: 'ehx-ts-name' }, [item.tn]),
             aliasText
-              ? el('span', { class: 'ehx-ts-alias' }, [aliasText])
+              ? el('span', { className: 'ehx-ts-alias' }, [aliasText])
               : null,
           ]),
           starBtn,

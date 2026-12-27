@@ -44,10 +44,24 @@ const SETTINGS_CSS = `
   gap: 12px;
 }
 
+.__P__-hub-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.__P__-hub-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--__P__-foreground);
+}
+
 .__P__-hub-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 6px;
+  width: 100%;
 }
 
 .__P__-hub-tile {
@@ -124,7 +138,7 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
 
   const presetTiles = el(
     'div',
-    { class: 'ehx-hub-grid', role: 'radiogroup' },
+    { className: 'ehx-hub-grid', role: 'radiogroup' },
     SHADCN_PRESET_IDS.map((id: ShadcnPresetId) => {
       const theme = SHADCN_THEMES[id];
       const swatch = paletteSwatch({
@@ -132,13 +146,11 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
         surface: theme.surface,
         accent: theme.accent,
       });
-      return el(
+      const tile = el(
         'button',
         {
           type: 'button',
-          class: 'ehx-hub-tile',
-          role: 'radio',
-          'aria-checked': String(settings.preset === id),
+          className: 'ehx-hub-tile',
           onClick: () => {
             saveShadcnSettings({ preset: id });
             rerender();
@@ -146,14 +158,17 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
         },
         [swatch, el('span', {}, [id])],
       );
+      tile.setAttribute('role', 'radio');
+      tile.setAttribute('aria-checked', String(settings.preset === id));
+      return tile;
     }),
   );
 
   const accentTiles = el(
     'div',
-    { class: 'ehx-hub-grid', role: 'radiogroup' },
+    { className: 'ehx-hub-grid', role: 'radiogroup' },
     SHADCN_ACCENT_IDS.map((id: ShadcnAccentId) => {
-      const dot = el('span', { class: 'ehx-hub-dot' });
+      const dot = el('span', { className: 'ehx-hub-dot' });
       const colour =
         id === 'theme'
           ? SHADCN_THEMES[settings.preset].accent
@@ -161,13 +176,11 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
             ? '#e4e4e7'
             : SHADCN_ACCENT_COLOURS[id];
       dot.style.backgroundColor = colour;
-      return el(
+      const tile = el(
         'button',
         {
           type: 'button',
-          class: 'ehx-hub-tile',
-          role: 'radio',
-          'aria-checked': String(settings.accent === id),
+          className: 'ehx-hub-tile',
           onClick: () => {
             saveShadcnSettings({ accent: id });
             rerender();
@@ -175,6 +188,9 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
         },
         [dot, el('span', {}, [id])],
       );
+      tile.setAttribute('role', 'radio');
+      tile.setAttribute('aria-checked', String(settings.accent === id));
+      return tile;
     }),
   );
 
@@ -182,7 +198,7 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
     value: settings.radius,
     options: SHADCN_RADIUS_IDS.map((id) => ({
       value: id,
-      label: `${id} (${SHADCN_RADII[id]}px)`,
+      label: `${id} (${SHADCN_RADII[id]})`,
     })),
     onChange: (next) => {
       saveShadcnSettings({ radius: next as ShadcnRadiusId });
@@ -193,19 +209,19 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
   const mainCard = card({
     title: t('settings.tab.appearance'),
     content: [
-      el('div', { class: 'ehx-hub-stack' }, [
+      el('div', { className: 'ehx-hub-stack' }, [
         settingRow({
           label: t('settings.shadcn.enable'),
           control: masterSwitch,
         }),
-        settingRow({
-          label: t('settings.shadcn.preset'),
-          control: presetTiles,
-        }),
-        settingRow({
-          label: t('settings.shadcn.accent'),
-          control: accentTiles,
-        }),
+        el('div', { className: 'ehx-hub-block' }, [
+          el('div', { className: 'ehx-hub-label' }, [t('settings.shadcn.preset')]),
+          presetTiles,
+        ]),
+        el('div', { className: 'ehx-hub-block' }, [
+          el('div', { className: 'ehx-hub-label' }, [t('settings.shadcn.accent')]),
+          accentTiles,
+        ]),
         settingRow({
           label: t('settings.shadcn.radius'),
           control: radiusControl,
@@ -214,7 +230,7 @@ function buildAppearanceTab(rerender: () => void): HTMLElement {
     ],
   });
 
-  return el('div', { class: 'ehx-hub-stack' }, [mainCard]);
+  return el('div', { className: 'ehx-hub-stack' }, [mainCard]);
 }
 
 function buildModulesTab(rerender: () => void): HTMLElement {
@@ -251,9 +267,9 @@ function buildModulesTab(rerender: () => void): HTMLElement {
       },
     });
 
-    return el('div', { class: 'ehx-hub-mod-row' }, [
-      el('div', { class: 'ehx-hub-mod-left' }, [
-        el('span', { class: 'ehx-hub-mod-name' }, [m.name]),
+    return el('div', { className: 'ehx-hub-mod-row' }, [
+      el('div', { className: 'ehx-hub-mod-left' }, [
+        el('span', { className: 'ehx-hub-mod-name' }, [m.name]),
         statusBadge,
       ]),
       sw,
@@ -290,7 +306,7 @@ function buildModulesTab(rerender: () => void): HTMLElement {
   const modsCard = card({
     title: t('settings.tab.modules'),
     content: [
-      el('div', { class: 'ehx-hub-stack' }, [
+      el('div', { className: 'ehx-hub-stack' }, [
         ...modRows,
         settingRow({ label: t('common.language'), control: langControl }),
         el('div', {}, [updateBtn]),
@@ -298,7 +314,7 @@ function buildModulesTab(rerender: () => void): HTMLElement {
     ],
   });
 
-  return el('div', { class: 'ehx-hub-stack' }, [modsCard]);
+  return el('div', { className: 'ehx-hub-stack' }, [modsCard]);
 }
 
 export function openSettingsHub(initialTab: 'appearance' | 'modules' = 'appearance'): void {
