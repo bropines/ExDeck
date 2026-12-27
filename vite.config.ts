@@ -5,8 +5,8 @@ import react from '@vitejs/plugin-react';
 const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExHentai Auth Guard
 // @namespace    https://github.com/bropines/exhentai-auth-userscript
-// @version      0.2.0
-// @description  Stores ExHentai/E-Hentai auth cookies, rejects igneous=mystery overwrites, syncs credentials across domains, and opens a shadcn/ui recovery dialog when cookies fail.
+// @version      0.3.0
+// @description  Automates ExHentai/E-Hentai sign-in, guards igneous against mystery overwrites, and keeps technical cookie details tucked away until needed.
 // @author       bropines
 // @match        https://exhentai.org/*
 // @match        https://e-hentai.org/*
@@ -16,7 +16,11 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @grant        GM_setClipboard
+// @grant        GM_xmlhttpRequest
 // @grant        GM_cookie
+// @connect      forums.e-hentai.org
+// @connect      exhentai.org
+// @connect      e-hentai.org
 // ==/UserScript==
 `;
 

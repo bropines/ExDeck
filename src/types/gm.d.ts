@@ -23,6 +23,27 @@ export interface GMCookieSetDetails {
   expirationDate?: number;
 }
 
+export interface GMXhrResponse {
+  status: number;
+  statusText: string;
+  responseText: string;
+  responseHeaders: string;
+  finalUrl: string;
+}
+
+export interface GMXhrDetails {
+  method: 'GET' | 'POST';
+  url: string;
+  headers?: Record<string, string>;
+  data?: string;
+  anonymous?: boolean;
+  withCredentials?: boolean;
+  timeout?: number;
+  onload?: (response: GMXhrResponse) => void;
+  onerror?: (error: unknown) => void;
+  ontimeout?: () => void;
+}
+
 declare global {
   function GM_getValue<T>(key: string, defaultValue: T): T;
   function GM_setValue<T>(key: string, value: T): void;
@@ -32,6 +53,7 @@ declare global {
     accessKey?: string,
   ): number;
   function GM_setClipboard(data: string, info?: string): void;
+  function GM_xmlhttpRequest(details: GMXhrDetails): void;
 
   const GM_cookie:
     | {

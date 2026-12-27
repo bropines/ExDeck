@@ -1,4 +1,5 @@
 export const STORAGE_KEY = 'eh_auth_guard_state_v1';
+export const RETURN_URL_KEY = 'eh_auth_guard_return_url';
 export const RELOAD_FLAG_KEY = 'eh_auth_guard_reloaded_once';
 export const DISMISS_FLAG_KEY = 'eh_auth_guard_dismissed';
 
@@ -43,6 +44,10 @@ export interface DiagnosticSnapshot {
   syncedKeys: string[];
 }
 
+export type LoginResult =
+  | { ok: true; state: AuthState; igneousFound: boolean }
+  | { ok: false; needsBrowserLogin: boolean; message: string };
+
 const DEFAULT_STATE: AuthState = {
   ipb_member_id: '',
   ipb_pass_hash: '',
@@ -83,6 +88,18 @@ export function saveState(patch: Partial<AuthState>): AuthState {
   };
   GM_setValue(STORAGE_KEY, next);
   return next;
+}
+
+export function setPendingReturnUrl(url: string | null): void {
+  GM_setValue(RETURN_URL_KEY, url || '');
+}
+
+export function getPendingReturnUrl(): string {
+  try {
+    return GM_getValue<string>(RETURN_URL_KEY, '') || '';
+  } catch {
+    return '';
+  }
 }
 
 export function isValidIgneous(value: string | undefined | null): boolean {
@@ -214,6 +231,163 @@ export async function applySavedCookies(
   return applied;
 }
 
+function parseSetCookieHeaders(rawHeaders: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!rawHeaders) return out;
+  for (const line of rawHeaders.split(/\r?\n/)) {
+    const match = line.match(/^set-cookie:\s*([^=;\s]+)=([^;]*)/i);
+    if (match) {
+      out[match[1].trim()] = match[2].trim();
+    }
+  }
+  return out;
+}
+
+function gmRequest(details: {
+  method: 'GET' | 'POST';
+  url: string;
+  headers?: Record<string, string>;
+  data?: string;
+}): Promise<{ status: number; responseText: string; responseHeaders: string }> {
+  return new Promise((resolve, reject) => {
+    if (typeof GM_xmlhttpRequest !== 'function') {
+      reject(new Error('GM_xmlhttpRequest unavailable'));
+      return;
+    }
+    GM_xmlhttpRequest({
+      ...details,
+      withCredentials: true,
+      timeout: 15000,
+      onload: (res) =>
+        resolve({
+          status: res.status,
+          responseText: res.responseText || '',
+          responseHeaders: res.responseHeaders || '',
+        }),
+      onerror: () => reject(new Error('Network request failed')),
+      ontimeout: () => reject(new Error('Request timed out')),
+    });
+  });
+}
+
+/**
+ * Fetches a fresh igneous token from exhentai.org/uconfig.php using saved credentials.
+ */
+export async function fetchIgneous(
+  memberId: string,
+  passHash: string,
+): Promise<string | null> {
+  try {
+    const res = await gmRequest({
+      method: 'GET',
+      url: 'https://exhentai.org/uconfig.php',
+      headers: {
+        Cookie: `ipb_member_id=${memberId}; ipb_pass_hash=${passHash}; nw=1`,
+      },
+    });
+    const setCookies = parseSetCookieHeaders(res.responseHeaders);
+    const candidate = setCookies.igneous;
+    return isValidIgneous(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Automates login against forums.e-hentai.org via GM_xmlhttpRequest.
+ * Falls back cleanly if Cloudflare or a captcha challenge blocks the POST.
+ */
+export async function loginViaForum(
+  username: string,
+  password: string,
+): Promise<LoginResult> {
+  const user = username.trim();
+  if (!user || !password) {
+    return {
+      ok: false,
+      needsBrowserLogin: false,
+      message: 'Enter both username and password.',
+    };
+  }
+
+  try {
+    const form = new URLSearchParams({
+      CookieDate: '1',
+      b: 'd',
+      bt: '1-1',
+      UserName: user,
+      PassWord: password,
+      ipb_login_submit: 'Login!',
+    });
+
+    const res = await gmRequest({
+      method: 'POST',
+      url: 'https://forums.e-hentai.org/index.php?act=Login&CODE=01',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: 'https://forums.e-hentai.org',
+        Referer: 'https://forums.e-hentai.org/index.php?act=Login',
+      },
+      data: form.toString(),
+    });
+
+    // Cloudflare challenge or 403 block
+    if (
+      res.status === 403 ||
+      res.status === 503 ||
+      res.responseText.includes('cf-turnstile') ||
+      res.responseText.includes('Just a moment...')
+    ) {
+      return {
+        ok: false,
+        needsBrowserLogin: true,
+        message: 'Verification required by the forum. Continue in the browser login page.',
+      };
+    }
+
+    const cookies = parseSetCookieHeaders(res.responseHeaders);
+    const memberId = cookies.ipb_member_id || '';
+    const passHash = cookies.ipb_pass_hash || '';
+
+    if (!memberId || !passHash) {
+      const hasError =
+        res.responseText.includes('errorwrap') ||
+        res.responseText.includes('Sorry, we could not find');
+      return {
+        ok: false,
+        needsBrowserLogin: !hasError,
+        message: hasError
+          ? 'Incorrect username or password.'
+          : 'Could not complete sign-in automatically. Continue in the browser login page.',
+      };
+    }
+
+    const igneous = await fetchIgneous(memberId, passHash);
+    const patch: Partial<AuthState> = {
+      ipb_member_id: memberId,
+      ipb_pass_hash: passHash,
+      nw: '1',
+      datatags: '1',
+    };
+    if (igneous) patch.igneous = igneous;
+
+    const next = saveState(patch);
+    await applySavedCookies(next);
+
+    return {
+      ok: true,
+      state: next,
+      igneousFound: Boolean(igneous || isValidIgneous(next.igneous)),
+    };
+  } catch {
+    return {
+      ok: false,
+      needsBrowserLogin: true,
+      message: 'Could not reach the login endpoint. Continue in the browser login page.',
+    };
+  }
+}
+
 export async function guardAndSync(): Promise<{
   state: AuthState;
   currentCookies: Record<string, string>;
@@ -226,7 +400,6 @@ export async function guardAndSync(): Promise<{
   const restoredKeys: string[] = [];
   const syncedKeys: string[] = [];
 
-  // Pull valid credentials from e-hentai.org / forums.e-hentai.org
   if (
     state.autoSyncEH &&
     (host === 'e-hentai.org' || host === 'forums.e-hentai.org')
@@ -251,7 +424,6 @@ export async function guardAndSync(): Promise<{
     }
   }
 
-  // On exhentai.org: protect valid igneous from being overwritten with mystery/deleted
   if (host === 'exhentai.org') {
     const curIgn = currentCookies.igneous;
     if (isValidIgneous(curIgn)) {
@@ -316,9 +488,8 @@ export function detectFailureReason(
     if (looksLikeSadPanda()) {
       return {
         reason: 'sad_panda',
-        summary: 'ExHentai returned an empty or blocked page',
-        detail:
-          'The server did not accept the current session cookies (Sad Panda / kokomade response). Provide valid credentials or update igneous.',
+        summary: 'Session expired or unavailable',
+        detail: 'Sign in again to restore access.',
         host,
         gmCookieAvailable,
         currentCookies,
@@ -330,9 +501,8 @@ export function detectFailureReason(
     if (!hasCreds) {
       return {
         reason: 'missing_credentials',
-        summary: 'Missing session credentials',
-        detail:
-          'Neither ipb_member_id nor ipb_pass_hash is present in browser cookies or local userscript storage.',
+        summary: 'Sign in required',
+        detail: 'Sign in with your account to access ExHentai.',
         host,
         gmCookieAvailable,
         currentCookies,
@@ -345,9 +515,9 @@ export function detectFailureReason(
       if (!isValidIgneous(state.igneous)) {
         return {
           reason: 'igneous_mystery',
-          summary: `Server returned igneous=${curIgn}`,
+          summary: 'Access token rejected',
           detail:
-            'No valid fallback igneous is saved locally. Paste a working igneous cookie or obtain one from a permitted IP region.',
+            'Your current connection did not receive a valid access token. Sign in again or provide one in Advanced.',
           host,
           gmCookieAvailable,
           currentCookies,
@@ -358,9 +528,8 @@ export function detectFailureReason(
     } else if (!curIgn && !isValidIgneous(state.igneous)) {
       return {
         reason: 'missing_igneous',
-        summary: 'Missing igneous cookie',
-        detail:
-          'ExHentai requires a valid igneous cookie in addition to ipb_member_id and ipb_pass_hash.',
+        summary: 'Session incomplete',
+        detail: 'Sign in again to refresh your access token.',
         host,
         gmCookieAvailable,
         currentCookies,
@@ -373,9 +542,8 @@ export function detectFailureReason(
   if (looksUnauthenticatedPage()) {
     return {
       reason: 'unauthenticated_page',
-      summary: 'Session is not authenticated',
-      detail:
-        'The page indicates a guest or bounced login state. Sign in on forums.e-hentai.org or paste saved cookies below.',
+      summary: 'Not signed in',
+      detail: 'Sign in to continue.',
       host,
       gmCookieAvailable,
       currentCookies,
@@ -387,11 +555,12 @@ export function detectFailureReason(
   return null;
 }
 
-export function parseBulkCookieInput(raw: string): Partial<Record<ManagedCookieName, string>> {
+export function parseBulkCookieInput(
+  raw: string,
+): Partial<Record<ManagedCookieName, string>> {
   const trimmed = raw.trim();
   if (!trimmed) return {};
 
-  // Cookie-Editor JSON array or plain object
   if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed) as unknown;

@@ -8,11 +8,16 @@ import {
   applySavedCookies,
   buildCookieEditorJson,
   detectFailureReason,
+  fetchIgneous,
+  getPendingReturnUrl,
   guardAndSync,
   hasGMCookie,
+  isValidIgneous,
   loadState,
   looksLikeSadPanda,
   readCurrentCookies,
+  saveState,
+  setPendingReturnUrl,
   type AuthState,
   type DiagnosticSnapshot,
 } from './lib/cookies';
@@ -24,9 +29,8 @@ let currentState: AuthState = loadState();
 let dialogOpen = false;
 let currentDiagnostic: DiagnosticSnapshot = {
   reason: 'manual',
-  summary: 'Manage ExHentai and E-Hentai session cookies',
-  detail:
-    'Values stored here persist independently of browser cookie clears and reject igneous=mystery overwrites.',
+  summary: 'Sign in with your account',
+  detail: 'Your session is stored locally by Tampermonkey.',
   host: location.hostname,
   gmCookieAvailable: hasGMCookie(),
   currentCookies: {},
@@ -47,8 +51,6 @@ function ensureShadowRoot(): Root {
   }
 
   const shadow = host.shadowRoot || host.attachShadow({ mode: 'open' });
-
-  // Inject compiled Tailwind + shadcn/ui styles inside the Shadow DOM
   const styleEl = document.createElement('style');
   styleEl.textContent = styles;
   shadow.appendChild(styleEl);
@@ -88,9 +90,8 @@ async function openDialog(override?: DiagnosticSnapshot) {
   const cookies = await readCurrentCookies();
   currentDiagnostic = override || {
     reason: 'manual',
-    summary: 'Manage ExHentai and E-Hentai session cookies',
-    detail:
-      'Values stored here persist independently of browser cookie clears and reject igneous=mystery overwrites.',
+    summary: 'Sign in with your account',
+    detail: 'Your session is stored locally by Tampermonkey.',
     host: location.hostname,
     gmCookieAvailable: hasGMCookie(),
     currentCookies: cookies,
@@ -102,18 +103,18 @@ async function openDialog(override?: DiagnosticSnapshot) {
 }
 
 function registerMenuCommands() {
-  GM_registerMenuCommand('Open Auth Dialog', () => {
+  GM_registerMenuCommand('Sign in / Settings', () => {
     void openDialog();
   });
 
-  GM_registerMenuCommand('Restore Saved Cookies', async () => {
+  GM_registerMenuCommand('Restore Session', async () => {
     await applySavedCookies();
     sessionStorage.removeItem(RELOAD_FLAG_KEY);
     sessionStorage.removeItem(DISMISS_FLAG_KEY);
     location.reload();
   });
 
-  GM_registerMenuCommand('Copy Cookie-Editor JSON', () => {
+  GM_registerMenuCommand('Copy Session JSON', () => {
     GM_setClipboard(buildCookieEditorJson(loadState()));
   });
 
@@ -132,6 +133,30 @@ function boot() {
     const result = await guardPromise;
     currentState = result.state;
 
+    // If the user came here via "Use browser sign-in" and is now logged in,
+    // silently fetch igneous and return straight back to ExHentai.
+    const returnUrl = getPendingReturnUrl();
+    if (
+      returnUrl &&
+      (location.hostname === 'forums.e-hentai.org' ||
+        location.hostname === 'e-hentai.org') &&
+      result.currentCookies.ipb_member_id &&
+      result.currentCookies.ipb_pass_hash
+    ) {
+      const memberId = result.currentCookies.ipb_member_id;
+      const passHash = result.currentCookies.ipb_pass_hash;
+      const igneous = await fetchIgneous(memberId, passHash);
+      const patch: Partial<AuthState> = {
+        ipb_member_id: memberId,
+        ipb_pass_hash: passHash,
+      };
+      if (igneous && isValidIgneous(igneous)) patch.igneous = igneous;
+      saveState(patch);
+      setPendingReturnUrl(null);
+      location.href = returnUrl;
+      return;
+    }
+
     // Single-shot auto reload if we restored cookies on a Sad Panda page
     if (
       result.restoredKeys.length > 0 &&
@@ -148,7 +173,6 @@ function boot() {
       sessionStorage.removeItem(RELOAD_FLAG_KEY);
     }
 
-    // Automatically open the shadcn/ui recovery dialog when cookie failure is detected
     const failure = detectFailureReason(result.state, result.currentCookies);
     if (
       failure &&

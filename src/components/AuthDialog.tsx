@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardCopy,
   ExternalLink,
+  Loader2,
+  LogIn,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -25,6 +25,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  DISMISS_FLAG_KEY,
+  RELOAD_FLAG_KEY,
   type AuthState,
   type DiagnosticSnapshot,
   applySavedCookies,
@@ -32,10 +34,10 @@ import {
   isValidIgneous,
   isValidMemberId,
   isValidPassHash,
+  loginViaForum,
   parseBulkCookieInput,
   saveState,
-  RELOAD_FLAG_KEY,
-  DISMISS_FLAG_KEY,
+  setPendingReturnUrl,
 } from '@/lib/cookies';
 
 interface AuthDialogProps {
@@ -51,23 +53,6 @@ type FeedbackState = {
   message: string;
 } | null;
 
-function StatusChip({
-  label,
-  ok,
-  note,
-}: {
-  label: string;
-  ok: boolean;
-  note: string;
-}) {
-  return (
-    <div className="flex items-center justify-between rounded-md border border-border bg-background/60 px-2.5 py-1.5">
-      <span className="font-mono text-[11px] text-foreground/90">{label}</span>
-      <Badge variant={ok ? 'success' : 'warning'}>{note}</Badge>
-    </div>
-  );
-}
-
 export function AuthDialog({
   open,
   initialState,
@@ -75,6 +60,10 @@ export function AuthDialog({
   onClose,
   onStateChange,
 }: AuthDialogProps) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   const [memberId, setMemberId] = useState(initialState.ipb_member_id);
   const [passHash, setPassHash] = useState(initialState.ipb_pass_hash);
   const [igneous, setIgneous] = useState(initialState.igneous);
@@ -84,7 +73,9 @@ export function AuthDialog({
   const [autoOpenOnFail, setAutoOpenOnFail] = useState(
     initialState.autoOpenOnFail,
   );
+
   const [feedback, setFeedback] = useState<FeedbackState>(null);
+  const [suggestBrowserLogin, setSuggestBrowserLogin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -95,6 +86,7 @@ export function AuthDialog({
     setAutoSyncEH(initialState.autoSyncEH);
     setAutoOpenOnFail(initialState.autoOpenOnFail);
     setFeedback(null);
+    setSuggestBrowserLogin(false);
   }, [initialState, open]);
 
   useEffect(() => {
@@ -106,50 +98,48 @@ export function AuthDialog({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  const cookieStatus = useMemo(() => {
-    const cur = diagnostic.currentCookies;
-    const curIgn = cur.igneous || '';
-    const ignOk = isValidIgneous(curIgn);
-    const ignNote = ignOk
-      ? 'valid'
-      : curIgn
-        ? `rejected (${curIgn})`
-        : isValidIgneous(initialState.igneous)
-          ? 'backed up'
-          : 'missing';
-
-    return [
-      {
-        label: 'ipb_member_id',
-        ok: Boolean(cur.ipb_member_id || initialState.ipb_member_id),
-        note: cur.ipb_member_id
-          ? 'page'
-          : initialState.ipb_member_id
-            ? 'backed up'
-            : 'missing',
-      },
-      {
-        label: 'ipb_pass_hash',
-        ok: Boolean(cur.ipb_pass_hash || initialState.ipb_pass_hash),
-        note: cur.ipb_pass_hash
-          ? 'page'
-          : initialState.ipb_pass_hash
-            ? 'backed up'
-            : 'missing',
-      },
-      {
-        label: 'igneous',
-        ok: ignOk || isValidIgneous(initialState.igneous),
-        note: ignNote,
-      },
-    ];
-  }, [diagnostic.currentCookies, initialState]);
-
   if (!open) return null;
 
   function handleDismiss() {
     sessionStorage.setItem(DISMISS_FLAG_KEY, '1');
     onClose();
+  }
+
+  async function handleLoginSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    setSuggestBrowserLogin(false);
+
+    try {
+      const result = await loginViaForum(username, password);
+      if (result.ok) {
+        onStateChange(result.state);
+        sessionStorage.removeItem(RELOAD_FLAG_KEY);
+        sessionStorage.removeItem(DISMISS_FLAG_KEY);
+        setFeedback({
+          tone: result.igneousFound ? 'success' : 'warning',
+          message: result.igneousFound
+            ? 'Signed in. Reloading...'
+            : 'Signed in, but no access token was returned yet. Reloading...',
+        });
+        window.setTimeout(() => location.reload(), 300);
+        return;
+      }
+
+      setSuggestBrowserLogin(result.needsBrowserLogin);
+      setFeedback({
+        tone: result.needsBrowserLogin ? 'warning' : 'destructive',
+        message: result.message,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleContinueInBrowser() {
+    setPendingReturnUrl(location.href);
+    location.href = 'https://forums.e-hentai.org/index.php?act=Login';
   }
 
   function handleBulkChange(value: string) {
@@ -172,7 +162,7 @@ export function AuthDialog({
       } else {
         setFeedback({
           tone: 'warning',
-          message: `Ignored invalid igneous value "${parsed.igneous}" from pasted input.`,
+          message: `Ignored invalid token "${parsed.igneous}".`,
         });
         return;
       }
@@ -181,12 +171,12 @@ export function AuthDialog({
     if (filled > 0) {
       setFeedback({
         tone: 'success',
-        message: `Parsed ${filled} cookie field${filled === 1 ? '' : 's'} from pasted input.`,
+        message: `Loaded ${filled} field${filled === 1 ? '' : 's'}.`,
       });
     }
   }
 
-  async function handleSaveAndApply() {
+  async function handleSaveAdvanced() {
     const cleanId = memberId.trim();
     const cleanHash = passHash.trim();
     const cleanIgneous = igneous.trim();
@@ -194,21 +184,21 @@ export function AuthDialog({
     if (cleanId && !isValidMemberId(cleanId)) {
       setFeedback({
         tone: 'destructive',
-        message: 'ipb_member_id must contain only digits.',
+        message: 'Member ID must contain only digits.',
       });
       return;
     }
     if (cleanHash && !isValidPassHash(cleanHash)) {
       setFeedback({
         tone: 'destructive',
-        message: 'ipb_pass_hash must be a hexadecimal string (16-128 chars).',
+        message: 'Password hash must be a hexadecimal string.',
       });
       return;
     }
     if (cleanIgneous && !isValidIgneous(cleanIgneous)) {
       setFeedback({
         tone: 'destructive',
-        message: `Refused to save "${cleanIgneous}" as igneous. Provide a real token.`,
+        message: `Refused to save "${cleanIgneous}".`,
       });
       return;
     }
@@ -229,7 +219,7 @@ export function AuthDialog({
       sessionStorage.removeItem(DISMISS_FLAG_KEY);
       setFeedback({
         tone: 'success',
-        message: 'Cookies saved and applied. Reloading page.',
+        message: 'Saved. Reloading...',
       });
       window.setTimeout(() => location.reload(), 250);
     } finally {
@@ -247,7 +237,7 @@ export function AuthDialog({
     GM_setClipboard(json);
     setFeedback({
       tone: 'success',
-      message: 'Copied Cookie-Editor JSON to clipboard.',
+      message: 'Copied session JSON to clipboard.',
     });
   }
 
@@ -259,15 +249,13 @@ export function AuthDialog({
       sessionStorage.removeItem(DISMISS_FLAG_KEY);
       setFeedback({
         tone: 'success',
-        message: 'Stored cookies restored. Reloading page.',
+        message: 'Restored saved session. Reloading...',
       });
       window.setTimeout(() => location.reload(), 250);
     } finally {
       setSubmitting(false);
     }
   }
-
-  const isManual = diagnostic.reason === 'manual';
 
   return (
     <div
@@ -279,147 +267,62 @@ export function AuthDialog({
         if (e.target === e.currentTarget) handleDismiss();
       }}
     >
-      <Card className="w-full max-w-[480px] bg-card/98">
-        <CardHeader>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary">
-                {isManual ? (
-                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                ) : (
-                  <ShieldAlert className="h-4 w-4 text-amber-400" />
-                )}
-              </div>
-              <div>
-                <CardTitle id="eh-auth-title">ExHentai Auth Guard</CardTitle>
-                <CardDescription className="mt-1">
-                  {diagnostic.summary}
-                </CardDescription>
-              </div>
+      <Card className="w-full max-w-[380px] bg-card/98">
+        <CardHeader className="pb-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <CardTitle id="eh-auth-title">Sign in to ExHentai</CardTitle>
+              <CardDescription className="mt-1">
+                {diagnostic.summary}
+              </CardDescription>
             </div>
-            <div className="flex items-center gap-1.5">
-              <Badge variant={diagnostic.gmCookieAvailable ? 'success' : 'outline'}>
-                {diagnostic.gmCookieAvailable ? 'GM_cookie' : 'document.cookie'}
-              </Badge>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Close dialog"
-                onClick={handleDismiss}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Close dialog"
+              onClick={handleDismiss}
+            >
+              <X className="h-4 w-4" />
+            </Button>
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-4">
-          {!isManual && (
-            <Alert variant="warning">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span>{diagnostic.detail}</span>
-            </Alert>
-          )}
-
-          {/* Explainability: current vs backed-up cookie state */}
-          <div className="grid gap-1.5">
-            {cookieStatus.map((item) => (
-              <StatusChip
-                key={item.label}
-                label={item.label}
-                ok={item.ok}
-                note={item.note}
-              />
-            ))}
-          </div>
-
-          {/* Credentials form */}
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="eh-member-id">ipb_member_id</Label>
-                <Input
-                  id="eh-member-id"
-                  value={memberId}
-                  onChange={(e) => setMemberId(e.target.value)}
-                  placeholder="1234567"
-                  className="font-mono text-xs"
-                  autoComplete="off"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="eh-igneous">igneous</Label>
-                <Input
-                  id="eh-igneous"
-                  value={igneous}
-                  onChange={(e) => setIgneous(e.target.value)}
-                  placeholder="valid token (not mystery)"
-                  className="font-mono text-xs"
-                  autoComplete="off"
-                />
-              </div>
-            </div>
-
+        <CardContent className="space-y-3.5 pb-5">
+          {/* Primary simple login flow */}
+          <form onSubmit={handleLoginSubmit} className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="eh-pass-hash">ipb_pass_hash</Label>
+              <Label htmlFor="eh-username">Username</Label>
               <Input
-                id="eh-pass-hash"
-                value={passHash}
-                onChange={(e) => setPassHash(e.target.value)}
-                placeholder="32-char hex password hash"
-                className="font-mono text-xs"
-                autoComplete="off"
+                id="eh-username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Your username"
+                autoComplete="username"
+                autoFocus
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="eh-bulk">
-                Quick import (Cookie header string or Cookie-Editor JSON)
-              </Label>
-              <Textarea
-                id="eh-bulk"
-                value={bulkInput}
-                onChange={(e) => handleBulkChange(e.target.value)}
-                placeholder="ipb_member_id=...; ipb_pass_hash=...; igneous=..."
-                className="font-mono text-xs"
+              <Label htmlFor="eh-password">Password</Label>
+              <Input
+                id="eh-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Your password"
+                autoComplete="current-password"
               />
             </div>
-          </div>
 
-          {/* User control toggles (PAIR principles) */}
-          <div className="space-y-2 rounded-lg border border-border bg-background/40 p-3">
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="eh-auto-open" className="cursor-pointer font-normal text-muted-foreground">
-                Open this dialog automatically when cookies fail
-              </Label>
-              <Switch
-                id="eh-auto-open"
-                checked={autoOpenOnFail}
-                onCheckedChange={setAutoOpenOnFail}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="eh-auto-reload" className="cursor-pointer font-normal text-muted-foreground">
-                Reload once automatically after restoring Sad Panda
-              </Label>
-              <Switch
-                id="eh-auto-reload"
-                checked={autoReload}
-                onCheckedChange={setAutoReload}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="eh-auto-sync" className="cursor-pointer font-normal text-muted-foreground">
-                Sync member_id and pass_hash from E-Hentai
-              </Label>
-              <Switch
-                id="eh-auto-sync"
-                checked={autoSyncEH}
-                onCheckedChange={setAutoSyncEH}
-              />
-            </div>
-          </div>
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <LogIn className="h-4 w-4" />
+              )}
+              Sign in
+            </Button>
+          </form>
 
           {feedback && (
             <Alert variant={feedback.tone}>
@@ -431,50 +334,153 @@ export function AuthDialog({
               <span>{feedback.message}</span>
             </Alert>
           )}
-        </CardContent>
 
-        <CardFooter className="flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" onClick={handleCopyJson}>
-              <ClipboardCopy className="h-3.5 w-3.5" />
-              Copy JSON
+          {/* Browser fallback when captcha/Cloudflare blocks direct POST */}
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <Button
+              variant={suggestBrowserLogin ? 'secondary' : 'ghost'}
+              size="sm"
+              className="px-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={handleContinueInBrowser}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Use browser sign-in
             </Button>
+
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => {
-                window.open(
-                  'https://forums.e-hentai.org/index.php?act=Login',
-                  '_blank',
-                  'noopener,noreferrer',
-                );
-              }}
+              className="px-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setShowAdvanced((v) => !v)}
             >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Forum Login
+              Расширенные настройки
+              {showAdvanced ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
             </Button>
           </div>
-          <div className="flex items-center gap-2">
-            {initialState.ipb_member_id && (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={submitting}
-                onClick={handleRestoreOnly}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Restore
-              </Button>
-            )}
-            <Button
-              size="sm"
-              disabled={submitting}
-              onClick={handleSaveAndApply}
-            >
-              Save and apply
-            </Button>
-          </div>
-        </CardFooter>
+
+          {/* Progressive disclosure: technical details stay hidden by default */}
+          {showAdvanced && (
+            <div className="space-y-3 border-t border-border pt-3.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="eh-bulk">Import session (string or JSON)</Label>
+                <Textarea
+                  id="eh-bulk"
+                  value={bulkInput}
+                  onChange={(e) => handleBulkChange(e.target.value)}
+                  placeholder="Paste cookie string or Cookie-Editor JSON"
+                  className="min-h-[60px] font-mono text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor="eh-member-id">Member ID</Label>
+                  <Input
+                    id="eh-member-id"
+                    value={memberId}
+                    onChange={(e) => setMemberId(e.target.value)}
+                    className="h-8 font-mono text-xs"
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="eh-igneous">Access token</Label>
+                  <Input
+                    id="eh-igneous"
+                    value={igneous}
+                    onChange={(e) => setIgneous(e.target.value)}
+                    className="h-8 font-mono text-xs"
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="eh-pass-hash">Password hash</Label>
+                <Input
+                  id="eh-pass-hash"
+                  value={passHash}
+                  onChange={(e) => setPassHash(e.target.value)}
+                  className="h-8 font-mono text-xs"
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="space-y-2 rounded-lg border border-border bg-background/40 p-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <Label
+                    htmlFor="eh-auto-open"
+                    className="cursor-pointer font-normal text-muted-foreground"
+                  >
+                    Prompt automatically when signed out
+                  </Label>
+                  <Switch
+                    id="eh-auto-open"
+                    checked={autoOpenOnFail}
+                    onCheckedChange={setAutoOpenOnFail}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <Label
+                    htmlFor="eh-auto-reload"
+                    className="cursor-pointer font-normal text-muted-foreground"
+                  >
+                    Reload once after auto-restore
+                  </Label>
+                  <Switch
+                    id="eh-auto-reload"
+                    checked={autoReload}
+                    onCheckedChange={setAutoReload}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <Label
+                    htmlFor="eh-auto-sync"
+                    className="cursor-pointer font-normal text-muted-foreground"
+                  >
+                    Sync session from E-Hentai
+                  </Label>
+                  <Switch
+                    id="eh-auto-sync"
+                    checked={autoSyncEH}
+                    onCheckedChange={setAutoSyncEH}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <Button variant="outline" size="sm" onClick={handleCopyJson}>
+                  <ClipboardCopy className="h-3.5 w-3.5" />
+                  Copy JSON
+                </Button>
+                <div className="flex items-center gap-1.5">
+                  {initialState.ipb_member_id && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={submitting}
+                      onClick={handleRestoreOnly}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Restore
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    disabled={submitting}
+                    onClick={handleSaveAdvanced}
+                  >
+                    Save
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
       </Card>
     </div>
   );
