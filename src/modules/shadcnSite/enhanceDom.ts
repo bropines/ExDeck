@@ -101,7 +101,7 @@ function highlightActiveNav(): () => void {
 function stripStrayBrackets(): () => void {
   const originals = new Map<Text, string>();
   const containers = document.querySelectorAll<HTMLElement>(
-    '#searchbox .nopm, #postnewcomment, .c4, #torrentsearch',
+    '#searchbox form > div, #searchbox .nopm, .searchtext p, p.ip, #postnewcomment, .c4, #torrentsearch',
   );
 
   for (const container of containers) {
@@ -173,6 +173,11 @@ function groupUconfigSections(): () => void {
     while (cursor) {
       if (cursor.nodeType === Node.ELEMENT_NODE) {
         const el = cursor as HTMLElement;
+        if (el.tagName === 'A' && el.hasAttribute('name')) {
+          groupNodes.push(el);
+          cursor = cursor.nextSibling;
+          continue;
+        }
         if (el.classList.contains('optouter')) {
           groupNodes.push(el);
           optOuterCount += 1;

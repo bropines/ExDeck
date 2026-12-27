@@ -23,6 +23,8 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @downloadURL  ${LATEST_SCRIPT_URL}
 // @match        https://exhentai.org/*
 // @match        https://e-hentai.org/*
+// @match        https://upld.exhentai.org/*
+// @match        https://upld.e-hentai.org/*
 // @match        https://forums.e-hentai.org/*
 // @run-at       document-start
 // @grant        GM_getValue

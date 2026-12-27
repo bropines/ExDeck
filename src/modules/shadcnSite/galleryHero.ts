@@ -343,10 +343,11 @@ function buildHero(
     }
   }
 
-  // Compact Add Tag bar
+  // Compact Add Tag bar (pinned full-width at bottom of hero card)
   const nativeField = document.getElementById('newtagfield') as HTMLInputElement | null;
+  let tagForm: HTMLFormElement | null = null;
   if (nativeField) {
-    const tagForm = document.createElement('form');
+    tagForm = document.createElement('form');
     tagForm.className = 'ehx-hero-tagform';
 
     const tagInput = document.createElement('input');
@@ -373,10 +374,12 @@ function buildHero(
 
     tagForm.appendChild(tagInput);
     tagForm.appendChild(tagSubmit);
-    mainCol.appendChild(tagForm);
   }
 
   hero.appendChild(mainCol);
+  if (tagForm) {
+    hero.appendChild(tagForm);
+  }
   legacyGm.parentNode?.insertBefore(hero, legacyGm);
   return hero;
 }

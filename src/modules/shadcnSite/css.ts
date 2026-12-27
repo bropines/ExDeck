@@ -1,4 +1,4 @@
-// Clean shadcn/ui site overhaul CSS for ExHentai & E-Hentai (zero !important except #i3 img height override).
+// Clean shadcn/ui site overhaul CSS for ExHentai & E-Hentai (zero !important except #i3 img height override and .lc/.lr > input position override).
 // Scoped onto `html[data-ehx-ui~="shadcn"]` via `scopeCss` in `./index.ts`.
 
 const NOT_KIT =
@@ -138,30 +138,45 @@ input[type="radio"]${NOT_KIT}:disabled {
   cursor: not-allowed;
 }
 
-label.lc {
+body label.lc,
+body label.lr {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
   vertical-align: middle;
+  position: relative;
+  width: auto;
+  height: auto;
   margin: 2px 10px 2px 0;
   padding-left: 0;
   text-indent: 0;
 }
 
-label.lc > span {
+body label.lc > span,
+body label.lr > span {
   display: none;
 }
 
-label.lc > input[type="checkbox"],
-label.lc > input[type="radio"] {
+body label.lc > input[type="checkbox"],
+body label.lc > input[type="radio"],
+body label.lr > input[type="checkbox"],
+body label.lr > input[type="radio"] {
   display: inline-grid;
   flex-shrink: 0;
   opacity: 1;
-  position: static;
+  position: static !important;
   width: 16px;
   height: 16px;
   margin: 0;
+}
+
+body label.lc > input[type="checkbox"]:disabled,
+body label.lc > input[type="radio"]:disabled,
+body label.lr > input[type="checkbox"]:disabled,
+body label.lr > input[type="radio"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 button${NOT_KIT},
@@ -260,14 +275,15 @@ input[type="button"]${NOT_KIT}:focus-visible {
 }
 
 #nb a {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
   padding: 6px 11px;
   border-radius: var(--ehx-radius);
   border: 1px solid transparent;
   color: var(--ehx-muted-foreground);
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.4;
+  vertical-align: middle;
   text-decoration: none;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -299,7 +315,7 @@ div.ido {
   background-color: var(--ehx-background);
   border: none;
   border-radius: var(--ehx-radius);
-  max-width: 1380px;
+  max-width: 1260px;
   width: auto;
   margin: 16px auto;
   padding: 16px 20px;
@@ -320,8 +336,8 @@ h1.ih {
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
-  max-width: 960px;
-  width: auto;
+  width: 100%;
+  max-width: 1220px;
   margin: 0 auto 16px;
   padding: 14px 16px;
   box-sizing: border-box;
@@ -406,12 +422,16 @@ h1.ih {
   color: var(--ehx-muted-foreground);
 }
 
+#searchbox form > div > a,
 #searchbox p.nopm a,
-#searchbox .nopm a {
+#searchbox .nopm a,
+.searchtext a,
+p.ip a {
   display: inline-flex;
   align-items: center;
   height: 28px;
   padding: 0 11px;
+  margin: 2px 4px;
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   background-color: var(--ehx-secondary);
@@ -422,11 +442,26 @@ h1.ih {
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
+#searchbox form > div > a:hover,
 #searchbox p.nopm a:hover,
-#searchbox .nopm a:hover {
+#searchbox .nopm a:hover,
+.searchtext a:hover,
+p.ip a:hover {
   background-color: var(--ehx-accent);
   border-color: var(--ehx-ring);
   text-decoration: none;
+}
+
+#torrentsearch,
+div.ido form[action*="torrents.php"] {
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto 14px;
+  padding: 14px 16px;
+  box-sizing: border-box;
 }
 
 form[action*="torrents"] a,
@@ -491,7 +526,8 @@ form[action*="torrents"] a:hover,
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  max-width: 960px;
+  width: 100%;
+  max-width: 1220px;
   margin: 0 auto 14px;
   padding: 10px 12px;
   background-color: var(--ehx-card);
@@ -551,6 +587,8 @@ form[action*="torrents"] a:hover,
   padding: 5px 14px;
   font-weight: 500;
   background-color: var(--ehx-secondary);
+  border-color: var(--ehx-border);
+  justify-content: center;
 }
 
 /* ==========================================================================
@@ -627,6 +665,8 @@ table.ptb td.ptdd {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  width: 100%;
+  max-width: 1220px;
   margin: 12px auto;
   padding: 8px 12px;
   background-color: var(--ehx-card);
@@ -695,14 +735,19 @@ table.ptb td.ptdd {
    Gallery List Views (table.itg, .gltc, .glte, .gltm, .gld, .gl1t)
    ========================================================================== */
 
-table.itg {
+table.itg,
+table.itg.glte,
+table.itg.gltc,
+table.itg.gltm {
   width: 100%;
+  max-width: 1220px;
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   border-collapse: separate;
   border-spacing: 0;
   margin: 12px auto;
+  box-sizing: border-box;
 }
 
 table.itg > tbody > tr > th,
@@ -783,11 +828,12 @@ table.itg > tbody > tr:last-child > td {
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 14px;
   width: 100%;
-  max-width: none;
+  max-width: 1220px;
   margin: 14px auto;
   padding: 0;
   background: transparent;
   border: none;
+  box-sizing: border-box;
 }
 
 .gl1t {
@@ -1799,7 +1845,7 @@ p.gpc {
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
-  max-width: 1260px;
+  max-width: 1220px;
   width: auto;
   margin: 16px auto;
   padding: 20px;
@@ -1821,6 +1867,10 @@ p.gpc {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   align-items: start;
+}
+
+#outer > div > form:has(h2) > a[name] {
+  display: none;
 }
 
 @media (max-width: 920px) {
@@ -1887,29 +1937,35 @@ p.gpc {
   margin-top: 6px;
 }
 
-#profile_outer {
+body #profile_outer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 48px;
   background-color: var(--ehx-background);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   color: var(--ehx-foreground);
   padding: 12px 14px;
-  margin: 0;
+  margin: 0 0 16px;
   box-sizing: border-box;
 }
 
-#profile_select,
-#profile_action {
+body #profile_select,
+body #profile_action {
   display: inline-flex;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   float: none;
   width: auto;
+  height: auto;
   margin: 0;
   color: var(--ehx-foreground);
 }
@@ -1994,7 +2050,20 @@ p.gpc {
   font-size: 12px;
 }
 
-#favform,
+#favform {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+div.ido form[action*="favorites.php"]:has(input[name="favsearch"]) {
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto 14px;
+  box-sizing: border-box;
+}
+
 .stuffbox,
 #db,
 #torrentinfo {
@@ -2051,13 +2120,35 @@ div.dp a:hover {
 }
 
 :root[data-ehx-fw="1"] #gdt,
-:root[data-ehx-fw="1"] div.ido {
+:root[data-ehx-fw="1"] div.ido,
+:root[data-ehx-fw="1"] #searchbox,
+:root[data-ehx-fw="1"] .ido > .nosel,
+:root[data-ehx-fw="1"] .searchnav,
+:root[data-ehx-fw="1"] table.itg,
+:root[data-ehx-fw="1"] .itg.gld,
+:root[data-ehx-fw="1"] .ehx-hero,
+:root[data-ehx-fw="1"] .ehx-gtoolbar,
+:root[data-ehx-fw="1"] #cdiv,
+:root[data-ehx-fw="1"] #torrentsearch,
+:root[data-ehx-fw="1"] div.ido form[action*="torrents.php"] {
   max-width: none;
+}
+
+:root[data-ehx-fw="1"] #gdt,
+:root[data-ehx-fw="1"] div.ido {
   margin-left: 16px;
   margin-right: 16px;
 }
 
 /* My Tags (/mytags) */
+body #tagset_outer,
+body #usertags_outer,
+body #usertags_mass {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
 #tagset_outer,
 #usertags_outer {
   background-color: var(--ehx-card);
@@ -2067,6 +2158,77 @@ div.dp a:hover {
   padding: 12px 14px;
   margin: 12px auto;
   box-sizing: border-box;
+}
+
+body #tagset_outer,
+body #usertags_outer > div,
+body #usertags_mass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  height: auto;
+  float: none;
+}
+
+body #tagset_outer,
+body #usertags_outer > div {
+  justify-content: flex-start;
+}
+
+body #usertags_outer > div > div:first-child {
+  flex: 1 1 260px;
+  min-width: 220px;
+  justify-content: flex-start;
+}
+
+body #tagset_outer > div,
+body #usertags_outer > div > div,
+body #usertags_mass > div {
+  float: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+body #usertags_outer > div + div {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ehx-border);
+}
+
+body #usertags_outer input[id^="tagweight"] {
+  width: 56px;
+  padding: 4px 6px;
+  text-align: center;
+}
+
+body #usertags_mass {
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  padding: 10px 14px;
+  margin-top: 12px;
+  justify-content: flex-end;
+}
+
+body #usertag_target {
+  height: 32px;
+  padding: 0 26px 0 10px;
+  line-height: 1.4;
+  width: auto;
+  min-width: 150px;
+}
+
+body #usertags_button {
+  width: auto;
+  height: 32px;
+  padding: 0 14px;
+  white-space: nowrap;
 }
 
 #tagset_outer input[type="button"],
@@ -2257,21 +2419,18 @@ div.dp a:hover {
 }
 
 .ehx-hero-btn--ghost {
-  background: transparent;
-  border-color: transparent;
-  color: color-mix(in srgb, var(--ehx-muted-foreground) 85%, var(--ehx-foreground));
-  font-size: 11px;
-  height: 26px;
-  padding: 0 8px;
-}
-
-.ehx-hero-btn--ghost:last-child {
-  padding-right: 4px;
+  background-color: var(--ehx-background);
+  border: 1px solid var(--ehx-border);
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  height: 28px;
+  padding: 0 10px;
 }
 
 .ehx-hero-btn--ghost:hover {
   background-color: var(--ehx-secondary);
-  border-color: var(--ehx-border);
+  border-color: var(--ehx-ring);
   color: var(--ehx-foreground);
 }
 
@@ -2279,7 +2438,7 @@ div.dp a:hover {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   margin-left: auto;
 }
 
@@ -2428,10 +2587,12 @@ div.dp a:hover {
 }
 
 .ehx-hero-tagform {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ehx-border);
 }
 
 .ehx-hero-taginput {

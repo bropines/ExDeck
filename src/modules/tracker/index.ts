@@ -58,7 +58,8 @@ const TRACKER_KIT_CSS = `
   gap: 8px;
   margin: 8px auto;
   padding: 6px 10px;
-  max-width: 1200px;
+  width: 100%;
+  max-width: 1220px;
   border-radius: var(--__P__-radius);
   border: 1px solid var(--__P__-border);
   background: var(--__P__-card);
