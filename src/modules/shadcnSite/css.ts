@@ -141,6 +141,8 @@ label.lc {
   cursor: pointer;
   vertical-align: middle;
   margin: 2px 10px 2px 0;
+  padding-left: 0;
+  text-indent: 0;
 }
 
 label.lc > span {
@@ -150,6 +152,7 @@ label.lc > span {
 label.lc > input[type="checkbox"],
 label.lc > input[type="radio"] {
   display: inline-grid;
+  flex-shrink: 0;
   opacity: 1;
   position: static;
   width: 16px;
@@ -948,10 +951,11 @@ table.itg > tbody > tr:last-child > td {
   display: none;
 }
 
-div.gm {
+div.gm:not(#cdiv) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px;
+  grid-template-rows: auto 1fr;
+  gap: 12px 16px;
   align-items: start;
   max-width: 1220px;
   width: auto;
@@ -970,7 +974,10 @@ div.gm > .c,
 }
 
 #gleft {
+  position: static;
   float: none;
+  grid-column: 1;
+  grid-row: 1 / span 2;
   margin: 0;
   width: auto;
   height: auto;
@@ -978,7 +985,10 @@ div.gm > .c,
 }
 
 #gmid {
+  position: static;
   float: none;
+  grid-column: 2;
+  grid-row: 2;
   width: auto;
   height: auto;
   min-height: 0;
@@ -994,14 +1004,22 @@ div.gm > .c,
 
 .ehx-gm-cols {
   display: grid;
-  grid-template-columns: minmax(210px, 240px) minmax(0, 1fr) minmax(175px, 200px);
+  grid-template-columns: minmax(200px, 230px) minmax(0, 1fr) minmax(175px, 195px);
   gap: 14px;
   align-items: start;
+  width: 100%;
 }
 
 @media (max-width: 1020px) {
-  div.gm {
+  div.gm:not(#cdiv) {
     grid-template-columns: 1fr;
+  }
+
+  #gleft,
+  #gd2,
+  #gmid {
+    grid-column: 1;
+    grid-row: auto;
   }
 
   .ehx-gm-cols {
@@ -1021,6 +1039,13 @@ div.gm > .c,
 }
 
 #gd2 {
+  position: static;
+  float: none;
+  grid-column: 2;
+  grid-row: 1;
+  width: auto;
+  height: auto;
+  min-height: 0;
   background: transparent;
   border-bottom: 1px solid var(--ehx-border);
   padding: 0 0 10px;
@@ -1149,6 +1174,23 @@ div.gm > .c,
   padding: 8px 10px;
   margin-top: 10px;
   box-sizing: border-box;
+}
+
+#tagmenu_new form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+#tagmenu_new input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+table.itg.glte td.tc {
+  white-space: nowrap;
 }
 
 #profile_outer button${NOT_KIT},
@@ -1319,17 +1361,34 @@ p.gpc {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: 100%;
+  max-width: 1220px;
+  width: auto;
+  height: auto;
+  margin: 8px auto;
+  padding: 0 4px;
+  float: none;
+  position: static;
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+#gdo > div {
+  position: static;
+  float: none;
+  width: auto;
   height: auto;
   margin: 0;
   padding: 0;
-  float: none;
-  color: var(--ehx-muted-foreground);
-  font-size: 12px;
 }
 
+#gdo > div > div,
 #gdo2,
 #gdo4 {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -1377,14 +1436,20 @@ p.gpc {
    ========================================================================== */
 
 #cdiv {
+  display: block;
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   max-width: 1220px;
   width: auto;
+  height: auto;
   margin: 14px auto;
   padding: 14px 16px;
   box-sizing: border-box;
+}
+
+#cdiv > a {
+  display: none;
 }
 
 .c1 {
@@ -1409,7 +1474,12 @@ p.gpc {
   border-bottom: 1px solid var(--ehx-border);
   padding: 8px 14px;
   margin: 0;
+  height: auto;
   min-height: 0;
+}
+
+.c2 > .c {
+  display: none;
 }
 
 .c3,
@@ -1596,7 +1666,7 @@ p.gpc {
   margin: 0 0 12px;
 }
 
-#outer form {
+#outer > div > form:has(h2) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
@@ -1604,7 +1674,7 @@ p.gpc {
 }
 
 @media (max-width: 920px) {
-  #outer form {
+  #outer > div > form:has(h2) {
     grid-template-columns: 1fr;
   }
 }

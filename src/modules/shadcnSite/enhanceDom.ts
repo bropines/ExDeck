@@ -148,8 +148,12 @@ function unwrapRecords(records: UnwrapRecord[]): void {
 }
 
 function groupUconfigSections(): () => void {
+  const settingsForm = Array.from(
+    document.querySelectorAll<HTMLElement>('#outer form'),
+  ).find((f) => f.querySelector('h2') !== null);
   const root =
-    document.querySelector<HTMLElement>('#outer > form') ??
+    settingsForm ??
+    document.querySelector<HTMLElement>('#outer > div > form') ??
     document.querySelector<HTMLElement>('#outer');
   if (!root) return () => {};
   if (root.querySelector('.ehx-uconfig-group')) return () => {};
