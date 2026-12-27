@@ -86,7 +86,9 @@ function buildHero(
 
   const headMeta = document.createElement('div');
   headMeta.className = 'ehx-hero-head-meta';
-  const nativeCat = document.querySelector<HTMLElement>('#gdc .cn');
+  const nativeCat = document.querySelector<HTMLElement>(
+    '#gdc .cs, #gdc .cn, #gdc > div',
+  );
   if (nativeCat) {
     headMeta.appendChild(nativeCat.cloneNode(true));
   }
@@ -174,27 +176,62 @@ function buildHero(
     actions.appendChild(ratingCluster);
   }
 
-  // Gallery action links (#gd5 p.g2 a, #gd5 p.g3 a)
+  // Gallery action links (#gd5 p.g2 a, #gd5 p.g3 a): primary downloads vs ghost moderation actions
   const nativeActionLinks = document.querySelectorAll<HTMLAnchorElement>(
     '#gd5 p.g2 a, #gd5 p.g3 a',
   );
   if (nativeActionLinks.length > 0) {
-    const actionLinks = document.createElement('div');
-    actionLinks.className = 'ehx-hero-action-links';
+    const primaryLinks = document.createElement('div');
+    primaryLinks.className = 'ehx-hero-action-links';
+    const modLinks = document.createElement('div');
+    modLinks.className = 'ehx-hero-mod-links';
+
     for (const nativeAnchor of nativeActionLinks) {
-      const label = nativeAnchor.textContent?.trim() ?? '';
-      if (!label) continue;
+      const rawLabel = nativeAnchor.textContent?.trim() ?? '';
+      if (!rawLabel) continue;
+
+      const isArchive = /archive/i.test(rawLabel);
+      const isTorrent = /torrent/i.test(rawLabel);
+      const isReport = /report/i.test(rawLabel);
+      const isExpunge = /expunge/i.test(rawLabel);
+      const isRename = /rename/i.test(rawLabel);
+
+      const label = isArchive
+        ? 'Archive'
+        : isTorrent
+          ? rawLabel.replace(/Torrent Download/i, 'Torrents').trim()
+          : isReport
+            ? 'Report'
+            : isExpunge
+              ? 'Expunge'
+              : isRename
+                ? 'Rename'
+                : rawLabel;
+
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'ehx-hero-btn';
+      const isPrimary = isArchive || isTorrent;
+      btn.className = isPrimary
+        ? 'ehx-hero-btn'
+        : 'ehx-hero-btn ehx-hero-btn--ghost';
       btn.textContent = label;
+      btn.title = rawLabel;
       btn.addEventListener('click', () => {
         nativeAnchor.click();
       });
-      actionLinks.appendChild(btn);
+
+      if (isPrimary) {
+        primaryLinks.appendChild(btn);
+      } else {
+        modLinks.appendChild(btn);
+      }
     }
-    if (actionLinks.childNodes.length > 0) {
-      actions.appendChild(actionLinks);
+
+    if (primaryLinks.childNodes.length > 0) {
+      actions.appendChild(primaryLinks);
+    }
+    if (modLinks.childNodes.length > 0) {
+      actions.appendChild(modLinks);
     }
   }
 
@@ -319,7 +356,7 @@ function buildHero(
 
     const tagSubmit = document.createElement('button');
     tagSubmit.type = 'submit';
-    tagSubmit.className = 'ehx-hero-btn ehx-hero-btn--primary';
+    tagSubmit.className = 'ehx-hero-btn';
     tagSubmit.textContent = 'Tag';
 
     tagForm.addEventListener('submit', (e) => {
@@ -400,7 +437,7 @@ function buildToolbar(
   if (gdo) {
     const groups = gdo.querySelectorAll<HTMLElement>(':scope > div');
     for (const group of groups) {
-      const items = group.querySelectorAll<HTMLElement>('.tha, .ths');
+      const items = group.querySelectorAll<HTMLElement>('.tha, .ths, .thd');
       if (items.length === 0) continue;
 
       const track = document.createElement('div');
@@ -412,11 +449,15 @@ function buildToolbar(
         btn.className = 'ehx-seg-btn';
         if (item.classList.contains('ths')) {
           btn.classList.add('ehx-seg-btn--active');
+        } else if (item.classList.contains('thd')) {
+          btn.classList.add('ehx-seg-btn--disabled');
+          btn.disabled = true;
+        } else {
+          btn.addEventListener('click', () => {
+            item.click();
+          });
         }
         btn.textContent = item.textContent?.trim() ?? '';
-        btn.addEventListener('click', () => {
-          item.click();
-        });
         track.appendChild(btn);
       }
 
@@ -430,27 +471,31 @@ function buildToolbar(
 }
 
 export function mountGalleryHero(): () => void {
+  if (document.querySelector('.ehx-hero')) return () => {};
   const legacyGm = document.querySelector<HTMLElement>('div.gm:not(#cdiv)');
   if (!legacyGm) return () => {};
 
-  const hidden: HTMLElement[] = [];
+  const hidden: Array<{ node: HTMLElement; prevDisplay: string }> = [];
   const observers: MutationObserver[] = [];
 
-  legacyGm.setAttribute(REPLACED_ATTR, '1');
-  hidden.push(legacyGm);
+  const hideLegacy = (node: HTMLElement) => {
+    hidden.push({ node, prevDisplay: node.style.display });
+    node.setAttribute(REPLACED_ATTR, '1');
+    node.style.display = 'none';
+  };
+
+  hideLegacy(legacyGm);
 
   const hero = buildHero(legacyGm, observers);
 
   let toolbar: HTMLElement | null = null;
   const topGtb = document.querySelector<HTMLElement>('div.gtb');
   if (topGtb) {
-    topGtb.setAttribute(REPLACED_ATTR, '1');
-    hidden.push(topGtb);
+    hideLegacy(topGtb);
 
     const gdo = document.getElementById('gdo');
     if (gdo) {
-      gdo.setAttribute(REPLACED_ATTR, '1');
-      hidden.push(gdo);
+      hideLegacy(gdo);
     }
 
     toolbar = buildToolbar(topGtb, gdo);
@@ -465,8 +510,9 @@ export function mountGalleryHero(): () => void {
     hero.remove();
     toolbar?.remove();
 
-    for (const node of hidden) {
-      node.removeAttribute(REPLACED_ATTR);
+    for (const item of hidden) {
+      item.node.removeAttribute(REPLACED_ATTR);
+      item.node.style.display = item.prevDisplay;
     }
     hidden.length = 0;
   };

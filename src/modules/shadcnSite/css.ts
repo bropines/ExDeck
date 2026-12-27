@@ -1457,7 +1457,7 @@ table.itg.glte td.tc {
   grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
   gap: 12px;
   justify-items: center;
-  align-items: start;
+  align-items: center;
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
@@ -2128,6 +2128,7 @@ div.dp a:hover {
   max-width: 1220px;
   margin: 16px auto;
   padding: 18px;
+  text-align: left;
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
@@ -2200,6 +2201,17 @@ div.dp a:hover {
   color: var(--ehx-muted-foreground);
 }
 
+.ehx-hero-head-meta .cs,
+.ehx-hero-head-meta .cn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  padding: 2px 9px;
+  margin: 0;
+}
+
 .ehx-hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2242,6 +2254,33 @@ div.dp a:hover {
   background-color: var(--ehx-primary);
   border-color: var(--ehx-primary);
   color: var(--ehx-primary-foreground);
+}
+
+.ehx-hero-btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: color-mix(in srgb, var(--ehx-muted-foreground) 85%, var(--ehx-foreground));
+  font-size: 11px;
+  height: 26px;
+  padding: 0 8px;
+}
+
+.ehx-hero-btn--ghost:last-child {
+  padding-right: 4px;
+}
+
+.ehx-hero-btn--ghost:hover {
+  background-color: var(--ehx-secondary);
+  border-color: var(--ehx-border);
+  color: var(--ehx-foreground);
+}
+
+.ehx-hero-mod-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
 }
 
 .ehx-hero-rating {
@@ -2298,7 +2337,6 @@ div.dp a:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
 }
 
 .ehx-hero-meta {
@@ -2342,12 +2380,12 @@ div.dp a:hover {
 }
 
 .ehx-hero-tagns {
-  flex: 0 0 74px;
+  flex: 0 0 68px;
   font-size: 11px;
   font-weight: 600;
   color: var(--ehx-muted-foreground);
   padding-top: 3px;
-  text-align: right;
+  text-align: left;
   white-space: nowrap;
 }
 
@@ -2418,6 +2456,7 @@ div.dp a:hover {
   max-width: 1220px;
   margin: 12px auto;
   padding: 8px 12px;
+  text-align: left;
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
@@ -2461,7 +2500,7 @@ div.dp a:hover {
 }
 
 .ehx-gtb-page--active {
-  background-color: var(--ehx-secondary);
+  background-color: color-mix(in srgb, var(--ehx-foreground) 12%, var(--ehx-secondary));
   border-color: var(--ehx-ring);
   box-shadow: inset 0 -2px 0 var(--ehx-primary);
   color: var(--ehx-foreground);
@@ -2469,7 +2508,7 @@ div.dp a:hover {
 }
 
 .ehx-gtb-page--disabled {
-  opacity: 0.5;
+  opacity: 0.6;
   cursor: default;
   pointer-events: none;
 }
@@ -2514,10 +2553,16 @@ div.dp a:hover {
 }
 
 .ehx-seg-btn--active {
-  background-color: var(--ehx-secondary);
+  background-color: color-mix(in srgb, var(--ehx-foreground) 12%, var(--ehx-secondary));
   border-color: var(--ehx-ring);
   color: var(--ehx-foreground);
   font-weight: 600;
+}
+
+.ehx-seg-btn--disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
 }
 
 #bar3 {
@@ -2525,6 +2570,13 @@ div.dp a:hover {
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   box-shadow: var(--ehx-shadow);
+}
+
+[data-ehx-replaced="1"],
+div.gm[data-ehx-replaced="1"],
+div.gtb[data-ehx-replaced="1"],
+#gdo[data-ehx-replaced="1"] {
+  display: none;
 }
 `;
 }
