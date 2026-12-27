@@ -218,49 +218,6 @@ function groupUconfigSections(): () => void {
   return () => unwrapRecords(records);
 }
 
-function wrapGalleryDetailColumns(): () => void {
-  const gmid = document.getElementById('gmid');
-  if (!gmid) return () => {};
-  if (gmid.querySelector('.ehx-gm-cols')) return () => {};
-
-  const gd3 = document.getElementById('gd3');
-  const gd4 = document.getElementById('gd4');
-  const gd5 = document.getElementById('gd5');
-
-  if (
-    !gd3 ||
-    !gd4 ||
-    !gd5 ||
-    gd3.parentElement !== gmid ||
-    gd4.parentElement !== gmid ||
-    gd5.parentElement !== gmid
-  ) {
-    return () => {};
-  }
-
-  const wrapper = document.createElement('div');
-  wrapper.className = 'ehx-gm-cols';
-
-  const gd2 = document.getElementById('gd2');
-  const insertAnchor =
-    gd2 && gd2.parentElement === gmid ? gd2.nextSibling : gd3;
-  gmid.insertBefore(wrapper, insertAnchor);
-
-  const children: Node[] = [gd3, gd4, gd5];
-  for (const child of children) {
-    wrapper.appendChild(child);
-  }
-
-  const record: UnwrapRecord = {
-    wrapper,
-    parent: gmid,
-    children,
-    anchor: wrapper.nextSibling,
-  };
-
-  return () => unwrapRecords([record]);
-}
-
 export function enhanceSiteDom(page: PageType): () => void {
   const cleanups: Array<() => void> = [];
 
@@ -269,8 +226,6 @@ export function enhanceSiteDom(page: PageType): () => void {
 
   if (page === 'uconfig') {
     cleanups.push(groupUconfigSections());
-  } else if (page === 'galleryDetail') {
-    cleanups.push(wrapGalleryDetailColumns());
   }
 
   return () => {

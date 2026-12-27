@@ -143,17 +143,23 @@ const AUTOPAGER_KIT_CSS = `
   z-index: 80;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 6px;
+  padding: 4px 8px;
   border-radius: var(--__P__-radius);
   border: 1px solid var(--__P__-border);
   background: var(--__P__-card);
   color: var(--__P__-foreground);
   box-shadow: var(--__P__-shadow);
   font-family: var(--__P__-font);
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.2;
+  opacity: 0.85;
+  transition: opacity 140ms ease;
   box-sizing: border-box;
+}
+
+.__P__-ap-pill:hover {
+  opacity: 1;
 }
 
 .__P__-ap-pill-status {
@@ -786,6 +792,9 @@ function setupGalleryThumbAutopager(): () => void {
   let nextUrl: string | null = findNextGalleryThumbUrl(document, location.href);
   let thumbCount = extractGalleryThumbs(document).length;
   let commentCount = countComments(document);
+  const gpcText = document.querySelector('p.gpc')?.textContent ?? '';
+  const totalMatch = /of\s+([\d,]+)/i.exec(gpcText);
+  const totalImagesText = totalMatch?.[1] ?? '';
   let pageNum = 1;
   let loadedCount = 0;
   let paused = isCommentHash(location.hash);
@@ -1034,6 +1043,11 @@ function setupGalleryThumbAutopager(): () => void {
         loadedCount += 1;
         thumbCount += thumbs.length;
         commentCount = countComments(document);
+
+        const toolbarCount = document.querySelector('.ehx-gtoolbar-count');
+        if (toolbarCount && totalImagesText) {
+          toolbarCount.textContent = `Showing 1 - ${thumbCount} of ${totalImagesText} images`;
+        }
 
         nextUrl = findNextGalleryThumbUrl(doc, targetUrl);
         if (!nextUrl || loadedUrls.has(canonicalUrl(nextUrl)) || hasReachedMaxPages()) {

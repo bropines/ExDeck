@@ -140,7 +140,10 @@ export function mountComments(settings: EnhancerSettings): () => void {
   }
 
   // 3. Alternative Rating badge beside #rating_label
-  if (settings.alternativeRating) {
+  if (
+    settings.alternativeRating &&
+    !document.querySelector('.ehx-hero, div.gm[data-ehx-replaced="1"]')
+  ) {
     const favCount = parseCount(document.getElementById('favcount')?.textContent);
     const ratingCount = parseCount(
       document.getElementById('rating_count')?.textContent,

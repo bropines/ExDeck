@@ -4,6 +4,7 @@ import { t } from '@/i18n';
 import { buildShadcnSiteCss } from './css';
 import { cloakPage, revealPage } from './cloak';
 import { enhanceSiteDom } from './enhanceDom';
+import { mountGalleryHero } from './galleryHero';
 import {
   SHADCN_ACCENT_IDS,
   SHADCN_PRESET_IDS,
@@ -187,7 +188,10 @@ export const shadcnSiteModule: EhxModule = {
   mount(ctx) {
     activate();
     const cleanupDom = enhanceSiteDom(ctx.page);
+    const cleanupHero =
+      ctx.page === 'galleryDetail' ? mountGalleryHero() : () => {};
     ctx.onCleanup(() => {
+      cleanupHero();
       cleanupDom();
       deactivate();
     });
