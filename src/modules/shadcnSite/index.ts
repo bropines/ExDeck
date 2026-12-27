@@ -1,0 +1,191 @@
+import { readModuleSlice, writeModuleSlice } from '@/core/storage';
+import type { EhxModule } from '@/core/types';
+import { buildShadcnSiteCss } from './css';
+import {
+  SHADCN_ACCENT_IDS,
+  SHADCN_PRESET_IDS,
+  SHADCN_RADIUS_IDS,
+  paletteCss,
+  type ShadcnAccentId,
+  type ShadcnPresetId,
+  type ShadcnRadiusId,
+} from './palette';
+import { scopeCss } from './scopeCss';
+
+export { SHADCN_ACCENT_IDS, SHADCN_PRESET_IDS, SHADCN_RADIUS_IDS };
+export type { ShadcnAccentId, ShadcnPresetId, ShadcnRadiusId };
+
+export const SHADCN_MODULE_ID = 'ui.shadcn';
+
+const ATTR = 'data-ehx-ui';
+const FLAG = 'shadcn';
+const SCOPE = `html[${ATTR}~="${FLAG}"]`;
+const BASE_STYLE_ID = 'ehx-shadcn-base';
+const PALETTE_STYLE_ID = 'ehx-shadcn-palette';
+
+export interface ShadcnSiteSettings extends Record<string, unknown> {
+  preset: ShadcnPresetId;
+  accent: ShadcnAccentId;
+  radius: ShadcnRadiusId;
+}
+
+const DEFAULT_SETTINGS: ShadcnSiteSettings = {
+  preset: 'zinc',
+  accent: 'theme',
+  radius: 'default',
+};
+
+function isOneOf<T extends string>(
+  list: readonly T[],
+  value: unknown,
+): value is T {
+  return typeof value === 'string' && (list as readonly string[]).includes(value);
+}
+
+function normalizeSettings(raw: Partial<ShadcnSiteSettings>): ShadcnSiteSettings {
+  return {
+    preset: isOneOf(SHADCN_PRESET_IDS, raw.preset)
+      ? raw.preset
+      : DEFAULT_SETTINGS.preset,
+    accent: isOneOf(SHADCN_ACCENT_IDS, raw.accent)
+      ? raw.accent
+      : DEFAULT_SETTINGS.accent,
+    radius: isOneOf(SHADCN_RADIUS_IDS, raw.radius)
+      ? raw.radius
+      : DEFAULT_SETTINGS.radius,
+  };
+}
+
+export function loadShadcnSettings(): ShadcnSiteSettings {
+  const slice = readModuleSlice<ShadcnSiteSettings>(
+    SHADCN_MODULE_ID,
+    DEFAULT_SETTINGS,
+  );
+  return normalizeSettings(slice);
+}
+
+export function saveShadcnSettings(
+  patch: Partial<ShadcnSiteSettings>,
+): ShadcnSiteSettings {
+  const next = normalizeSettings(
+    writeModuleSlice<ShadcnSiteSettings>(
+      SHADCN_MODULE_ID,
+      DEFAULT_SETTINGS,
+      patch,
+    ),
+  );
+  if (hasFlag() || document.getElementById(PALETTE_STYLE_ID)) {
+    applyShadcnPalette();
+  }
+  return next;
+}
+
+function hasFlag(): boolean {
+  const html = document.documentElement;
+  if (!html) return false;
+  return (html.getAttribute(ATTR) ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .includes(FLAG);
+}
+
+function setFlag(on: boolean): void {
+  const html = document.documentElement;
+  if (!html) return;
+  const flags = new Set(
+    (html.getAttribute(ATTR) ?? '').split(/\s+/).filter(Boolean),
+  );
+  if (on) flags.add(FLAG);
+  else flags.delete(FLAG);
+  if (flags.size > 0) html.setAttribute(ATTR, [...flags].join(' '));
+  else html.removeAttribute(ATTR);
+}
+
+function getStyleContainer(): HTMLElement | null {
+  return document.head ?? document.documentElement;
+}
+
+let cachedBaseCss: string | null = null;
+
+function getScopedBaseCss(): string {
+  if (cachedBaseCss === null) {
+    cachedBaseCss = scopeCss(buildShadcnSiteCss(), SCOPE);
+  }
+  return cachedBaseCss;
+}
+
+function ensureBaseStyle(): HTMLStyleElement | null {
+  const container = getStyleContainer();
+  if (!container) return null;
+
+  let node = document.getElementById(BASE_STYLE_ID) as HTMLStyleElement | null;
+  if (!node) {
+    node = document.createElement('style');
+    node.id = BASE_STYLE_ID;
+    node.textContent = getScopedBaseCss();
+    container.appendChild(node);
+  } else if (document.head && node.parentElement !== document.head) {
+    document.head.appendChild(node);
+  }
+  return node;
+}
+
+export function applyShadcnPalette(): void {
+  const container = getStyleContainer();
+  if (!container) return;
+
+  const settings = loadShadcnSettings();
+  const key = `${settings.preset}|${settings.accent}|${settings.radius}`;
+
+  let node = document.getElementById(
+    PALETTE_STYLE_ID,
+  ) as HTMLStyleElement | null;
+  if (!node) {
+    node = document.createElement('style');
+    node.id = PALETTE_STYLE_ID;
+  }
+
+  if (node.dataset.key !== key) {
+    node.dataset.key = key;
+    node.textContent = paletteCss(settings, SCOPE);
+  }
+
+  const base = document.getElementById(BASE_STYLE_ID);
+  if (base && base.parentNode) {
+    if (base.nextElementSibling !== node) base.after(node);
+  } else if (!node.isConnected || (document.head && node.parentElement !== document.head)) {
+    container.appendChild(node);
+  }
+}
+
+function activate(): void {
+  setFlag(true);
+  ensureBaseStyle();
+  applyShadcnPalette();
+}
+
+function deactivate(): void {
+  setFlag(false);
+  document.getElementById(BASE_STYLE_ID)?.remove();
+  document.getElementById(PALETTE_STYLE_ID)?.remove();
+}
+
+export const shadcnSiteModule: EhxModule = {
+  id: SHADCN_MODULE_ID,
+  name: () => 'shadcn UI',
+  sites: ['exhentai', 'ehentai'],
+  pages: 'any',
+  defaultEnabled: true,
+  early() {
+    activate();
+  },
+  mount(ctx) {
+    activate();
+    ctx.onCleanup(() => {
+      deactivate();
+    });
+  },
+  unmount() {
+    deactivate();
+  },
+};

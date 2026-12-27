@@ -1,0 +1,200 @@
+import { gmRequest } from '@/core/gm';
+import { detectSite } from '@/core/router';
+import { readModuleSetting, writeModuleSetting } from '@/core/storage';
+import type { SiteId } from '@/core/types';
+
+export const TAG_SUGGEST_MODULE_ID = 'search.tagSuggest';
+const CACHE_SETTING_KEY = 'cache';
+const DEFAULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 150;
+
+export interface RawTagSuggestItem {
+  ns?: unknown;
+  tn?: unknown;
+  mid?: unknown;
+  mns?: unknown;
+  mtn?: unknown;
+}
+
+export interface TagSuggestion {
+  readonly id: string;
+  readonly ns: string;
+  readonly tn: string;
+  readonly mid?: number;
+  readonly mns?: string;
+  readonly mtn?: string;
+}
+
+interface CacheEntry {
+  readonly ts: number;
+  readonly items: readonly TagSuggestion[];
+}
+
+type CacheMap = Record<string, CacheEntry>;
+
+let memoryCache: Map<string, CacheEntry> | null = null;
+
+export function parseTagSuggestResponse(raw: unknown): TagSuggestion[] {
+  let payload: unknown = raw;
+  if (typeof payload === 'string') {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      return [];
+    }
+  }
+
+  if (!payload || typeof payload !== 'object' || !('tags' in payload)) {
+    return [];
+  }
+
+  const tags = (payload as { tags?: unknown }).tags;
+  if (!tags || typeof tags !== 'object' || Array.isArray(tags)) {
+    return [];
+  }
+
+  const results: TagSuggestion[] = [];
+  for (const [id, value] of Object.entries(tags as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object') continue;
+    const item = value as RawTagSuggestItem;
+    if (typeof item.tn !== 'string' || item.tn.length === 0) continue;
+
+    const ns = typeof item.ns === 'string' ? item.ns : '';
+    const parsed: {
+      id: string;
+      ns: string;
+      tn: string;
+      mid?: number;
+      mns?: string;
+      mtn?: string;
+    } = {
+      id,
+      ns,
+      tn: item.tn,
+    };
+
+    if (typeof item.mid === 'number' && Number.isFinite(item.mid)) {
+      parsed.mid = item.mid;
+    }
+    if (typeof item.mns === 'string' && item.mns.length > 0) {
+      parsed.mns = item.mns;
+    }
+    if (typeof item.mtn === 'string' && item.mtn.length > 0) {
+      parsed.mtn = item.mtn;
+    }
+
+    results.push(parsed);
+  }
+
+  return results;
+}
+
+function loadCache(now: number, ttlMs: number): Map<string, CacheEntry> {
+  if (memoryCache) return memoryCache;
+
+  const stored = readModuleSetting<CacheMap>(
+    TAG_SUGGEST_MODULE_ID,
+    CACHE_SETTING_KEY,
+    {},
+  );
+  const map = new Map<string, CacheEntry>();
+
+  if (stored && typeof stored === 'object') {
+    for (const [key, entry] of Object.entries(stored)) {
+      if (
+        entry &&
+        typeof entry === 'object' &&
+        typeof entry.ts === 'number' &&
+        Array.isArray(entry.items) &&
+        now - entry.ts < ttlMs
+      ) {
+        map.set(key, entry);
+      }
+    }
+  }
+
+  trimLru(map);
+  memoryCache = map;
+  return map;
+}
+
+function trimLru(cache: Map<string, CacheEntry>): void {
+  while (cache.size > MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
+  }
+}
+
+function persistCache(cache: Map<string, CacheEntry>): void {
+  const obj: CacheMap = {};
+  for (const [key, entry] of cache.entries()) {
+    obj[key] = entry;
+  }
+  writeModuleSetting(TAG_SUGGEST_MODULE_ID, CACHE_SETTING_KEY, obj);
+}
+
+export function clearTagSuggestCache(): void {
+  memoryCache = new Map();
+  writeModuleSetting<CacheMap>(TAG_SUGGEST_MODULE_ID, CACHE_SETTING_KEY, {});
+}
+
+export function getTagSuggestEndpoint(site: SiteId = detectSite()): string {
+  return site === 'exhentai'
+    ? 'https://exhentai.org/api.php'
+    : 'https://api.e-hentai.org/api.php';
+}
+
+export async function fetchTagSuggestions(
+  query: string,
+  options?: {
+    site?: SiteId;
+    ttlMs?: number;
+    bypassCache?: boolean;
+  },
+): Promise<TagSuggestion[]> {
+  const normalized = query.trim().toLowerCase();
+  if (normalized.length < 2) return [];
+
+  const ttlMs = options?.ttlMs ?? DEFAULT_CACHE_TTL_MS;
+  const now = Date.now();
+  const cache = loadCache(now, ttlMs);
+
+  if (!options?.bypassCache) {
+    const cached = cache.get(normalized);
+    if (cached && now - cached.ts < ttlMs) {
+      // Refresh LRU position
+      cache.delete(normalized);
+      cache.set(normalized, cached);
+      return [...cached.items];
+    }
+    if (cached) {
+      cache.delete(normalized);
+    }
+  }
+
+  const endpoint = getTagSuggestEndpoint(options?.site);
+  const res = await gmRequest({
+    method: 'POST',
+    url: endpoint,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: JSON.stringify({
+      method: 'tagsuggest',
+      text: normalized,
+    }),
+  });
+
+  if (res.status < 200 || res.status >= 300) {
+    return [];
+  }
+
+  const items = parseTagSuggestResponse(res.responseText);
+  cache.delete(normalized);
+  cache.set(normalized, { ts: now, items });
+  trimLru(cache);
+  persistCache(cache);
+
+  return items;
+}

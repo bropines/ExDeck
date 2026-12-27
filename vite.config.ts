@@ -13,7 +13,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExHentai Auth Guard
 // @namespace    ${REPO_URL}
 // @version      ${pkg.version}
-// @description  Modular ExHentai / E-Hentai userscript: automated sign-in, cookie guard, incognito sync, and update checks.
+// @description  Modular ExHentai / E-Hentai userscript: shadcn/ui theme overhaul, tag autocomplete & bookmarks, automated sign-in, and cookie guard.
 // @author       bropines
 // @homepageURL  ${REPO_URL}
 // @supportURL   ${REPO_URL}/issues
@@ -33,6 +33,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @connect      forums.e-hentai.org
 // @connect      exhentai.org
 // @connect      e-hentai.org
+// @connect      api.e-hentai.org
 // @connect      api.github.com
 // ==/UserScript==
 `;

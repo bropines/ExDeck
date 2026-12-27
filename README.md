@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/bropines/exhentai-auth-userscript/actions/workflows/build.yml/badge.svg)](https://github.com/bropines/exhentai-auth-userscript/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/bropines/exhentai-auth-userscript?label=release)](https://github.com/bropines/exhentai-auth-userscript/releases/latest)
-[![Size](https://img.shields.io/github/size/bropines/exhentai-auth-userscript/src/lib/cookies.ts?label=core)](https://github.com/bropines/exhentai-auth-userscript/tree/main/src)
+[![UI Kit](https://img.shields.io/badge/ui--kit-pinus--ui--kit%20v0.10.0-18181b)](https://github.com/bropines/pinus-ui-kit)
 
-Minimal Tampermonkey userscript for ExHentai / E-Hentai authentication, session persistence, and `igneous=mystery` protection.
+Modular Tampermonkey userscript for ExHentai / E-Hentai built on [pinus-ui-kit](https://github.com/bropines/pinus-ui-kit) (zero runtime framework dependencies, CSSOM-only, `px`-only sizing, isolated Shadow DOM).
 
 ## Install
 
@@ -13,37 +13,33 @@ Minimal Tampermonkey userscript for ExHentai / E-Hentai authentication, session 
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) (or Violentmonkey).
 2. Click **Install** above.
-3. Optional: enable **Allow in Incognito** in Tampermonkey extension settings to sync saved credentials between normal and incognito windows.
+3. Optional: enable **Allow in Incognito** in Tampermonkey extension settings to sync saved credentials and tag bookmarks between normal and incognito windows.
 
-If the intermediate Tampermonkey install page does not redirect automatically, open the Tampermonkey Dashboard, create a new script, and paste the contents of `exhentai-auth.user.js` from the latest release.
+## Modules
 
-## Features
+Every feature is registered as an `EhxModule` in `src/modules/index.ts` and can be toggled live from the **Settings & Modules** dialog without reloading:
 
-- **Compact corner status indicator** (`12px` dot, bottom-right)
-  - Green dot: session active.
-  - Orange dot: sign-in required or cookie error detected.
-  - Click to toggle the `248px` login popover (rendered inside an isolated Shadow DOM with explicit `px` sizing).
-- **Automated sign-in**
-  - Direct forum login via `GM_xmlhttpRequest` (`forums.e-hentai.org/index.php?act=Login&CODE=01`) followed by automatic `igneous` fetch from `exhentai.org/uconfig.php`.
-  - Graceful fallback to browser login page when Cloudflare or a captcha challenge blocks direct POST, with automatic return back to ExHentai after login.
-- **JHenTai-style cookie guard**
-  - Rejects `igneous=mystery` / `igneous=deleted` overwrites and keeps the last valid token in `GM_setValue`.
-  - Uses `GM_cookie` when available and falls back to `document.cookie`.
-  - Applies a dark backdrop fallback on `exhentai.org` when signed out or blocked (no white flash).
-- **Cross-domain & incognito sync**
-  - Optional sync from `e-hentai.org`, `forums.e-hentai.org`, and `exhentai.org` (each toggleable inside **Расширенные настройки**).
-- **Clean UI & progressive disclosure**
-  - Primary view shows only login/password and submit.
-  - Raw cookie fields (`ipb_member_id`, `ipb_pass_hash`, `igneous`), Cookie-Editor JSON import/export, and toggles stay collapsed under **Расширенные настройки**.
+- **`auth` (Core — Auth & Cookie Guard)**
+  - `12px` status dot in the bottom-right corner (green when signed in, orange when sign-in is needed).
+  - Automated forum login via `GM_xmlhttpRequest` + `igneous` fetch from `exhentai.org/uconfig.php`, with browser-login fallback and automatic return URL.
+  - JHenTai-style cookie guard: rejects `igneous=mystery` / `deleted`, persists valid tokens in `GM_setValue`, syncs across `e-hentai.org`, `forums.e-hentai.org`, and `exhentai.org` (each toggleable).
+  - Tolerant cookie import: Cookie-Editor JSON, Netscape `cookies.txt` (`#HttpOnly_`), HTTP `Cookie` header, and malformed strings without semicolons.
+  - Dark backdrop fallback on `exhentai.org` when signed out.
+- **`ui.shadcn` (ExHentai shadcn/ui Overhaul)**
+  - Scoped to `html[data-ehx-ui~="shadcn"]` with zero `!important` rules — disabling immediately restores the original site.
+  - 11 theme presets (`zinc`, `dark`, `midnight`, `dim`, `nord`, `dusk`, `forest`, `rose`, `coffee`, `sepia`, `paper`), 8 accent colors, and 4 corner radius presets (`sharp`, `small`, `default`, `round`).
+  - Syncs the Shadow DOM overlay theme (`#ehx-root`) with the selected site theme.
+  - Restyles top nav, search box, category filters, pagination, gallery tables/cards, gallery detail, reader, and `uconfig.php`.
+- **`search.tagSuggest` (Tag Autocomplete & Bookmarks)**
+  - Clean-room autocomplete anchored to `input[name="f_search"]` on list/favorites/tag pages.
+  - Uses `POST /api.php` (`tagsuggest`) with 300ms debounce and 24h TTL LRU cache.
+  - Short namespace expansion (`a:`, `c:`, `co:`, `f:`, `g:`, `l:`, `m:`, `x:`/`mix:`, `o:`, `p:`, `r:`, `t:`), operators (`-`, `~`), master-tag alias hints, keyboard navigation, and up to 50 GM-synced tag bookmarks.
 
-## Tampermonkey Menu Commands
+## Settings & i18n
 
-| Command | Action |
-| --- | --- |
-| `Вход и настройки` | Opens the login / settings popover |
-| `Восстановить сессию` | Re-applies stored cookies and reloads |
-| `Копировать JSON` | Copies session cookies in Cookie-Editor JSON format |
-| `Открыть E-Hentai` / `Открыть ExHentai` | Switches host while keeping the current path |
+- Open via the **Settings** button inside the corner popover or the `Settings & Modules` Tampermonkey menu command.
+- Supports **Auto / RU / EN** with live switching (updates dialogs and Tampermonkey menu commands immediately).
+- Built-in `@updateURL` / `@downloadURL` + 24h cached GitHub Releases update check.
 
 ## Development
 
@@ -52,29 +48,26 @@ Requires [Bun](https://bun.sh/).
 ```bash
 bun install
 bun run typecheck
+bun test
 bun run build
 ```
 
-The single-file userscript is emitted to `dist/exhentai-auth.user.js` with the `// ==UserScript==` header injected at build time.
-
-### Project Structure
+Output: `dist/exhentai-auth.user.js`.
 
 ```text
 src/
-  components/AuthDialog.tsx   Compact popover login UI and status dot
-  lib/cookies.ts              Forum login, igneous fetch, cookie guard & sync
-  styles/globals.css          Semantic @apply styles with explicit px sizing
-  types/gm.d.ts               Tampermonkey GM_* type declarations
-  main.tsx                    Shadow DOM mount, menu commands, auto-return flow
-vite.config.ts                IIFE bundle + userscript banner plugin
-.github/workflows/build.yml   CI typecheck, build, artifact & tag releases
+  index.ts                   Entry point (@run-at document-start)
+  core/                      Module registry (Kahn sort), router, GM wrappers, JSON-safe storage, updater
+  i18n/                      Auto / RU / EN dictionaries
+  ui/
+    kit.ts                   Single facade over pinus-ui-kit (prefix: ehx)
+    settings.ts              Unified Settings & Modules Hub (Appearance + Modules tabs)
+  modules/
+    index.ts                 BUILTIN_MODULES registry
+    auth/                    Login, cookie guard, detection, dock panel
+    shadcnSite/              scopeCss, palette presets, ExHentai shadcn stylesheet
+    tagSuggest/              Namespace parser, tagsuggest API + TTL cache, bookmarks, dropdown
+tests/
+  core.test.ts               Cookie import, validators, router, updater, registry tests
+  tagSuggest.test.ts         Namespace expansion, token extraction, tagsuggest parser tests
 ```
-
-## CI & Releases
-
-- Every push and pull request runs `bun run typecheck` and `bun run build` and uploads `exhentai-auth.user.js` as a workflow artifact.
-- Pushing a `v*` tag automatically creates a GitHub Release with `exhentai-auth.user.js` attached.
-
-## Limitations
-
-Userscripts run inside the browser sandbox and cannot spoof `CF-Connecting-IP` or intercept `Set-Cookie` HTTP response headers before the browser stores them. A future full browser extension (MV3 / Firefox) can handle `Set-Cookie` filtering via `declarativeNetRequest` / `webRequest` and optionally pair with a local helper for direct origin requests.

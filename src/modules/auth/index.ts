@@ -4,6 +4,7 @@ import type { EhxModule } from '@/core/types';
 import { checkForUpdates } from '@/core/updater';
 import { t } from '@/i18n';
 import { toast } from '@/ui/kit';
+import { openSettingsHub } from '@/ui/settings';
 import {
   applyAuthCookies,
   buildCookieEditorJson,
@@ -209,6 +210,11 @@ export const authModule: EhxModule = {
         id: 'auth.open',
         label: () => t('menu.open'),
         action: () => controller?.open(),
+      },
+      {
+        id: 'core.settings',
+        label: () => t('menu.settings'),
+        action: () => openSettingsHub('appearance'),
       },
       {
         id: 'auth.restore',

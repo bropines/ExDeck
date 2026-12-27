@@ -1,5 +1,6 @@
 import {
   addKitStyles,
+  alert as kitAlert,
   button,
   copyButton,
   el,
@@ -10,6 +11,7 @@ import {
   textarea,
   toast,
 } from '@/ui/kit';
+import { openSettingsHub } from '@/ui/settings';
 import { gmCopy } from '@/core/gm';
 import { getCachedUpdateInfo, type UpdateInfo } from '@/core/updater';
 import { getLangPref, setLangPref, t, type LangPref } from '@/i18n';
@@ -432,9 +434,10 @@ export function createAuthDock(): AuthPanelController {
 
     if (!warn) {
       children.push(
-        el('div', { class: 'ehx-auth-banner', role: 'alert' }, [
-          el('span', {}, [t('auth.alreadySignedIn')]),
-        ]),
+        kitAlert({
+          variant: 'warning',
+          description: t('auth.alreadySignedIn'),
+        }),
       );
     }
 
@@ -443,9 +446,10 @@ export function createAuthDock(): AuthPanelController {
     if (latestUpdate?.hasUpdate) {
       const url = latestUpdate.downloadUrl;
       children.push(
-        el('div', { class: 'ehx-auth-banner' }, [
-          el('span', {}, [`${t('common.updateAvailable')} v${latestUpdate.latestVersion}`]),
-          button({
+        kitAlert({
+          variant: 'warning',
+          description: `${t('common.updateAvailable')} v${latestUpdate.latestVersion}`,
+          action: button({
             label: t('common.install'),
             variant: 'secondary',
             size: 'sm',
@@ -453,7 +457,7 @@ export function createAuthDock(): AuthPanelController {
               window.open(url, '_blank', 'noopener,noreferrer');
             },
           }),
-        ]),
+        }),
       );
     }
 
@@ -466,6 +470,15 @@ export function createAuthDock(): AuthPanelController {
           onClick: () => {
             setPendingReturnUrl(location.href);
             location.href = 'https://forums.e-hentai.org/index.php?act=Login';
+          },
+        }),
+        button({
+          label: t('settings.btn'),
+          variant: 'ghost',
+          size: 'sm',
+          onClick: () => {
+            close();
+            openSettingsHub('appearance');
           },
         }),
         button({

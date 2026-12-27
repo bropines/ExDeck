@@ -1,7 +1,10 @@
 import type { EhxModule } from '@/core/types';
 import { authModule } from './auth';
+import { shadcnSiteModule } from './shadcnSite';
+import { tagSuggestModule } from './tagSuggest';
 
 export const BUILTIN_MODULES: readonly EhxModule[] = [
   authModule,
-  // Future modules plug in here (reader, gallery, search, downloader, etc.)
+  shadcnSiteModule,
+  tagSuggestModule,
 ];
