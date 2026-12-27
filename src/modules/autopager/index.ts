@@ -175,15 +175,15 @@ const AUTOPAGER_KIT_CSS = `
 }
 
 .__P__-ap-dot--loading {
-  background: #3b82f6;
+  background: var(--__P__-link, #3b82f6);
 }
 
 .__P__-ap-dot--paused {
-  background: #f59e0b;
+  background: var(--__P__-warning, #f59e0b);
 }
 
 .__P__-ap-dot--done {
-  background: #22c55e;
+  background: var(--__P__-success, #22c55e);
 }
 
 .__P__-ap-pill-actions {

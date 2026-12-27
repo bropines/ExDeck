@@ -228,15 +228,15 @@ const PAGE_CSS = `
 }
 
 .ehx-tr-visited {
-  box-shadow: inset 3px 0 0 #3b82f6;
+  box-shadow: inset 3px 0 0 var(--ehx-link, #3b82f6);
 }
 
 .ehx-tr-down {
-  box-shadow: inset 3px 0 0 #22c55e;
+  box-shadow: inset 3px 0 0 var(--ehx-success, #22c55e);
 }
 
 .ehx-tr-visited.ehx-tr-down {
-  box-shadow: inset 3px 0 0 #22c55e;
+  box-shadow: inset 3px 0 0 var(--ehx-success, #22c55e);
 }
 
 .ehx-tr-meta {
@@ -259,9 +259,9 @@ const PAGE_CSS = `
   font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(24, 24, 27, 0.86);
-  color: #e4e4e7;
+  border: 1px solid var(--ehx-border, #27272a);
+  background: var(--ehx-secondary, #27272a);
+  color: var(--ehx-foreground, #fafafa);
 }
 
 .ehx-tr-badge[hidden] {
@@ -269,23 +269,23 @@ const PAGE_CSS = `
 }
 
 .ehx-tr-badge--visited {
-  border-color: rgba(59, 130, 246, 0.45);
-  background: rgba(59, 130, 246, 0.2);
-  color: #93c5fd;
+  border-color: color-mix(in srgb, var(--ehx-link, #3b82f6) 45%, transparent);
+  background: color-mix(in srgb, var(--ehx-link, #3b82f6) 18%, transparent);
+  color: var(--ehx-link, #93c5fd);
 }
 
 .ehx-tr-badge--down {
-  border-color: rgba(34, 197, 94, 0.45);
-  background: rgba(34, 197, 94, 0.2);
-  color: #86efac;
+  border-color: color-mix(in srgb, var(--ehx-success, #22c55e) 45%, transparent);
+  background: color-mix(in srgb, var(--ehx-success, #22c55e) 18%, transparent);
+  color: var(--ehx-success, #86efac);
 }
 
 .ehx-tr-hide-btn {
   padding: 2px 6px;
   border-radius: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(39, 39, 42, 0.9);
-  color: #d4d4d8;
+  border: 1px solid var(--ehx-border, #27272a);
+  background: var(--ehx-secondary, #27272a);
+  color: var(--ehx-foreground, #fafafa);
   font-family: inherit;
   font-size: 10px;
   line-height: 1;
@@ -293,8 +293,9 @@ const PAGE_CSS = `
 }
 
 .ehx-tr-hide-btn:hover {
-  background: rgba(82, 82, 91, 0.95);
-  color: #ffffff;
+  background: var(--ehx-accent, #3f3f46);
+  border-color: var(--ehx-ring, #a1a1aa);
+  color: var(--ehx-foreground, #ffffff);
 }
 `;
 

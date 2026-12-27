@@ -156,10 +156,14 @@ export function mountComments(settings: EnhancerSettings): () => void {
         title: `Favs / Ratings = ${favCount} / ${ratingCount} (${ratioStr})`,
       });
       ratingScope = kitScope([b], { theme: 'dark' });
-      ratingScope.style.display = 'inline-flex';
-      ratingScope.style.marginLeft = '6px';
-      ratingScope.style.verticalAlign = 'middle';
-      ratingLabel.insertAdjacentElement('afterend', ratingScope);
+      ratingScope.style.display = 'flex';
+      ratingScope.style.justifyContent = 'center';
+      ratingScope.style.marginTop = '6px';
+      const ratingContainer =
+        document.getElementById('gdr') ??
+        ratingLabel.closest('table')?.parentElement ??
+        ratingLabel.parentElement;
+      ratingContainer?.appendChild(ratingScope);
     }
   }
 

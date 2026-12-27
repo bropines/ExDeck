@@ -164,8 +164,8 @@ const AUTH_DOCK_CSS = `
 }
 
 .__P__-dot--warn {
-  border-color: #f97316;
-  color: #f97316;
+  border-color: var(--__P__-warning, #f59e0b);
+  color: var(--__P__-warning, #f59e0b);
   opacity: 1;
 }
 
@@ -177,7 +177,7 @@ const AUTH_DOCK_CSS = `
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: #f97316;
+  background: var(--__P__-warning, #f59e0b);
   border: 1px solid var(--__P__-background);
 }
 

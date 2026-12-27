@@ -40,7 +40,7 @@ const HOVER_CSS = `
   object-fit: contain;
   display: block;
   pointer-events: none;
-  background: #09090b;
+  background: var(--__P__-background);
 }
 
 .__P__-hp-img--cover {
@@ -53,8 +53,8 @@ const HOVER_CSS = `
   bottom: 6px;
   padding: 2px 6px;
   border-radius: 4px;
-  background: rgba(9, 9, 11, 0.78);
-  color: #e4e4e7;
+  background: color-mix(in srgb, var(--__P__-background) 85%, transparent);
+  color: var(--__P__-foreground);
   font-family: var(--__P__-font);
   font-size: 10px;
   font-weight: 600;

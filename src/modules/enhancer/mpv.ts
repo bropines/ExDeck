@@ -53,7 +53,7 @@ const MPV_SHADOW_CSS = `
   padding: 5px 8px;
   border-radius: 999px;
   border: 1px solid var(--__P__-border);
-  background: rgba(24, 24, 27, 0.88);
+  background: color-mix(in srgb, var(--__P__-card) 92%, transparent);
   color: var(--__P__-foreground);
   box-shadow: var(--__P__-shadow);
   font-family: var(--__P__-font);

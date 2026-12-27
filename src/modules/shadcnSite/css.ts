@@ -452,7 +452,7 @@ form[action*="torrents"] a:hover,
 }
 
 #advdiv {
-  background-color: var(--ehx-secondary);
+  background-color: var(--ehx-background);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   margin: 12px auto 0;
@@ -1006,7 +1006,7 @@ div.gm > .c,
   display: grid;
   grid-template-columns: minmax(200px, 230px) minmax(0, 1fr) minmax(175px, 195px);
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
   width: 100%;
 }
 
@@ -1071,7 +1071,7 @@ div.gm > .c,
 #gd3 {
   float: none;
   width: auto;
-  height: auto;
+  height: 100%;
   margin: 0;
   padding: 0 12px 0 0;
   background: transparent;
@@ -1079,6 +1079,7 @@ div.gm > .c,
   display: flex;
   flex-direction: column;
   gap: 8px;
+  box-sizing: border-box;
 }
 
 #gdd,
@@ -1125,17 +1126,20 @@ div.gm > .c,
 #gd4 {
   float: none;
   width: auto;
-  height: auto;
+  height: 100%;
   min-height: 0;
   margin: 0;
   padding: 0;
   background: transparent;
   border: none;
   overflow: visible;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
 }
 
 #taglist {
+  flex: 1 1 auto;
   height: auto;
   max-height: none;
   overflow: visible;
@@ -1167,12 +1171,12 @@ div.gm > .c,
   float: none;
   width: auto;
   height: auto;
-  background-color: var(--ehx-secondary);
+  background-color: var(--ehx-background);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   color: var(--ehx-foreground);
   padding: 8px 10px;
-  margin-top: 10px;
+  margin-top: 8px;
   box-sizing: border-box;
 }
 
@@ -1193,46 +1197,9 @@ table.itg.glte td.tc {
   white-space: nowrap;
 }
 
-#profile_outer button${NOT_KIT},
-#profile_outer input[type="submit"]${NOT_KIT},
-#profile_outer input[type="button"]${NOT_KIT},
-#tagmenu_act button${NOT_KIT},
-#tagmenu_act input[type="submit"]${NOT_KIT},
-#tagmenu_act input[type="button"]${NOT_KIT},
-#tagmenu_new button${NOT_KIT},
-#tagmenu_new input[type="submit"]${NOT_KIT},
-#tagmenu_new input[type="button"]${NOT_KIT},
-#advdiv button${NOT_KIT},
-#advdiv input[type="submit"]${NOT_KIT},
-#advdiv input[type="button"]${NOT_KIT},
-#ddact button${NOT_KIT},
-#ddact input[type="submit"]${NOT_KIT},
-#ddact input[type="button"]${NOT_KIT} {
-  background-color: var(--ehx-background);
-  border-color: color-mix(in srgb, var(--ehx-foreground) 18%, var(--ehx-border));
-}
-
-#profile_outer button${NOT_KIT}:hover,
-#profile_outer input[type="submit"]${NOT_KIT}:hover,
-#profile_outer input[type="button"]${NOT_KIT}:hover,
-#tagmenu_act button${NOT_KIT}:hover,
-#tagmenu_act input[type="submit"]${NOT_KIT}:hover,
-#tagmenu_act input[type="button"]${NOT_KIT}:hover,
-#tagmenu_new button${NOT_KIT}:hover,
-#tagmenu_new input[type="submit"]${NOT_KIT}:hover,
-#tagmenu_new input[type="button"]${NOT_KIT}:hover,
-#advdiv button${NOT_KIT}:hover,
-#advdiv input[type="submit"]${NOT_KIT}:hover,
-#advdiv input[type="button"]${NOT_KIT}:hover,
-#ddact button${NOT_KIT}:hover,
-#ddact input[type="submit"]${NOT_KIT}:hover,
-#ddact input[type="button"]${NOT_KIT}:hover {
-  background-color: var(--ehx-accent);
-  border-color: var(--ehx-ring);
-}
-
 #gd5 {
   float: none;
+  align-self: start;
   width: auto;
   height: auto;
   margin: 0;
@@ -1281,6 +1248,13 @@ table.itg.glte td.tc {
 #gd7 {
   color: var(--ehx-muted-foreground);
   font-size: 12px;
+}
+
+#gdf {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  justify-content: center;
 }
 
 #gdf a,
@@ -1743,7 +1717,7 @@ p.gpc {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background-color: var(--ehx-secondary);
+  background-color: var(--ehx-background);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   color: var(--ehx-foreground);
@@ -1858,7 +1832,7 @@ p.gpc {
 }
 
 #ddact {
-  background-color: var(--ehx-secondary);
+  background-color: var(--ehx-background);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   color: var(--ehx-foreground);

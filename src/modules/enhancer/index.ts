@@ -73,7 +73,7 @@ const JUMP_CSS = `
 
 const LIGHT_CSS = `
 .${KB_CLASS} {
-  outline: 2px solid #3b82f6 !important;
+  outline: 2px solid var(--ehx-primary, #3b82f6) !important;
   outline-offset: 2px !important;
 }
 `;

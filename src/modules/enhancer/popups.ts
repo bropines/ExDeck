@@ -106,9 +106,9 @@ const POPUPS_LIGHT_CSS = `
   margin-left: 4px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(24, 24, 27, 0.85);
-  color: #e4e4e7;
+  border: 1px solid var(--ehx-border, #27272a);
+  background: var(--ehx-secondary, #27272a);
+  color: var(--ehx-foreground, #fafafa);
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -118,8 +118,8 @@ const POPUPS_LIGHT_CSS = `
 }
 
 .ehx-arch-btn:hover:not(:disabled) {
-  background: #3f3f46;
-  border-color: #a1a1aa;
+  background: var(--ehx-accent, #3f3f46);
+  border-color: var(--ehx-ring, #a1a1aa);
 }
 
 .ehx-arch-btn:disabled {
