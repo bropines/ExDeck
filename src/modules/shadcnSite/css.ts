@@ -659,11 +659,11 @@ table.ptb td.ptdd {
   cursor: default;
 }
 
-.searchnav {
+body .searchnav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   max-width: 1220px;
@@ -675,20 +675,35 @@ table.ptb td.ptdd {
   box-sizing: border-box;
 }
 
-.searchnav > div {
+body .searchnav > div,
+body .searchnav > div:not(:first-child):not(:last-child),
+body .searchnav > div.jumpbox,
+body .searchnav > div:first-child,
+body .searchnav > div:last-child {
   display: inline-flex;
   flex-wrap: wrap;
+  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   padding: 0;
   margin: 0;
   width: auto;
+  min-width: 0;
+  max-width: none;
   color: var(--ehx-muted-foreground);
   font-size: 13px;
 }
 
-.searchnav a,
-.searchnav span {
+body .searchnav > div:first-child:empty {
+  display: none;
+}
+
+body .searchnav > div:last-child {
+  margin-left: auto;
+}
+
+body .searchnav a,
+body .searchnav span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -701,7 +716,7 @@ table.ptb td.ptdd {
   box-sizing: border-box;
 }
 
-.searchnav a {
+body .searchnav a {
   background-color: var(--ehx-background);
   border: 1px solid var(--ehx-border);
   color: var(--ehx-foreground);
@@ -709,26 +724,73 @@ table.ptb td.ptdd {
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-.searchnav a:hover {
+body .searchnav a:hover {
   background-color: var(--ehx-accent);
   border-color: var(--ehx-ring);
   text-decoration: none;
 }
 
-.searchnav span {
+body .searchnav span {
   background-color: var(--ehx-background);
   border: 1px solid var(--ehx-border);
   color: var(--ehx-muted-foreground);
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: default;
 }
 
-.searchnav select {
+body .searchnav select {
   width: auto;
   min-width: 120px;
   max-width: 220px;
   height: 32px;
   padding: 0 24px 0 10px;
+}
+
+body #rangebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  max-width: 1220px;
+  height: auto;
+  margin: 0 auto 10px;
+  padding: 8px 12px;
+  background-color: var(--ehx-card);
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  box-sizing: border-box;
+}
+
+body #rangebar a {
+  flex: 1 1 0;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border-radius: 9999px;
+}
+
+body #rangebar a > div {
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  border-radius: 9999px;
+  background-color: var(--ehx-secondary);
+  border: 1px solid var(--ehx-border);
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+body #rangebar a:hover > div {
+  background-color: var(--ehx-muted-foreground);
+  transform: scaleY(1.4);
+}
+
+body #rangebar a > div[data-inrange="1"] {
+  background-color: var(--ehx-primary);
+  border-color: var(--ehx-primary);
 }
 
 /* ==========================================================================
@@ -2124,6 +2186,7 @@ div.dp a:hover {
 :root[data-ehx-fw="1"] #searchbox,
 :root[data-ehx-fw="1"] .ido > .nosel,
 :root[data-ehx-fw="1"] .searchnav,
+:root[data-ehx-fw="1"] #rangebar,
 :root[data-ehx-fw="1"] table.itg,
 :root[data-ehx-fw="1"] .itg.gld,
 :root[data-ehx-fw="1"] .ehx-hero,
