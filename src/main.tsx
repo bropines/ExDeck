@@ -23,6 +23,22 @@ import {
 } from './lib/cookies';
 
 const HOST_ID = 'exhentai-auth-guard-root';
+const DARK_FALLBACK_ID = 'eh-auth-dark-fallback';
+
+function setDarkBackdrop(active: boolean) {
+  let el = document.getElementById(DARK_FALLBACK_ID);
+  if (active) {
+    if (!el) {
+      el = document.createElement('style');
+      el.id = DARK_FALLBACK_ID;
+      el.textContent =
+        'html, body { background: #09090b !important; color: #fafafa !important; }';
+      (document.head || document.documentElement).appendChild(el);
+    }
+  } else if (el) {
+    el.remove();
+  }
+}
 
 let reactRoot: Root | null = null;
 let currentState: AuthState = loadState();
@@ -180,6 +196,7 @@ function boot() {
 
     const failure = detectFailureReason(result.state, result.currentCookies);
     hasWarning = Boolean(failure);
+    setDarkBackdrop(hasWarning && location.hostname === 'exhentai.org');
 
     if (
       failure &&

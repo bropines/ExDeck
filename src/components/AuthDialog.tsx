@@ -494,21 +494,16 @@ export function AuthDialog({
 
       <button
         type="button"
-        className="eh-fab"
+        className={
+          hasWarning
+            ? 'eh-dot-btn eh-dot-btn--warn'
+            : 'eh-dot-btn eh-dot-btn--ok'
+        }
+        title={hasWarning ? 'ExHentai: нужен вход' : 'ExHentai: вход выполнен'}
         aria-expanded={open}
-        aria-label="Вход ExHentai"
+        aria-label={hasWarning ? 'Нужен вход' : 'Вход выполнен'}
         onClick={onToggle}
-      >
-        <span
-          className={
-            hasWarning
-              ? 'eh-fab-dot eh-fab-dot--warn'
-              : 'eh-fab-dot eh-fab-dot--ok'
-          }
-        />
-        <LogIn className="eh-icon-sm" />
-        <span>Вход</span>
-      </button>
+      />
     </div>
   );
 }
