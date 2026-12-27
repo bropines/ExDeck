@@ -1,0 +1,48 @@
+export interface GMCookie {
+  domain: string;
+  expirationDate?: number;
+  hostOnly?: boolean;
+  httpOnly?: boolean;
+  name: string;
+  path: string;
+  sameSite?: 'no_restriction' | 'lax' | 'strict' | 'unspecified';
+  secure?: boolean;
+  session?: boolean;
+  value: string;
+}
+
+export interface GMCookieSetDetails {
+  url: string;
+  name: string;
+  value: string;
+  domain?: string;
+  path?: string;
+  secure?: boolean;
+  httpOnly?: boolean;
+  sameSite?: 'no_restriction' | 'lax' | 'strict';
+  expirationDate?: number;
+}
+
+declare global {
+  function GM_getValue<T>(key: string, defaultValue: T): T;
+  function GM_setValue<T>(key: string, value: T): void;
+  function GM_registerMenuCommand(
+    name: string,
+    onClick: () => void,
+    accessKey?: string,
+  ): number;
+  function GM_setClipboard(data: string, info?: string): void;
+
+  const GM_cookie:
+    | {
+        list: (
+          details: { url?: string; domain?: string; name?: string },
+          callback: (cookies: GMCookie[], error?: string) => void,
+        ) => void;
+        set: (
+          details: GMCookieSetDetails,
+          callback?: (error?: string) => void,
+        ) => void;
+      }
+    | undefined;
+}
