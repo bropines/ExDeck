@@ -21,6 +21,7 @@ export interface AuthState {
   datatags: string;
   autoReload: boolean;
   autoSyncEH: boolean;
+  syncFromExHentai: boolean;
   autoOpenOnFail: boolean;
   lastUpdatedAt: number | null;
 }
@@ -56,6 +57,7 @@ const DEFAULT_STATE: AuthState = {
   datatags: '1',
   autoReload: true,
   autoSyncEH: true,
+  syncFromExHentai: true,
   autoOpenOnFail: true,
   lastUpdatedAt: null,
 };
@@ -425,6 +427,29 @@ export async function guardAndSync(): Promise<{
   }
 
   if (host === 'exhentai.org') {
+    if (state.syncFromExHentai) {
+      const exPatch: Partial<AuthState> = {};
+      if (
+        currentCookies.ipb_member_id &&
+        isValidMemberId(currentCookies.ipb_member_id) &&
+        currentCookies.ipb_member_id !== state.ipb_member_id
+      ) {
+        exPatch.ipb_member_id = currentCookies.ipb_member_id;
+        syncedKeys.push('ipb_member_id');
+      }
+      if (
+        currentCookies.ipb_pass_hash &&
+        isValidPassHash(currentCookies.ipb_pass_hash) &&
+        currentCookies.ipb_pass_hash !== state.ipb_pass_hash
+      ) {
+        exPatch.ipb_pass_hash = currentCookies.ipb_pass_hash;
+        syncedKeys.push('ipb_pass_hash');
+      }
+      if (Object.keys(exPatch).length > 0) {
+        state = saveState(exPatch);
+      }
+    }
+
     const curIgn = currentCookies.igneous;
     if (isValidIgneous(curIgn)) {
       if (curIgn !== state.igneous) {

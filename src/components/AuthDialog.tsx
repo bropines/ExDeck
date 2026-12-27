@@ -97,6 +97,9 @@ export function AuthDialog({
   const [bulkInput, setBulkInput] = useState('');
   const [autoReload, setAutoReload] = useState(initialState.autoReload);
   const [autoSyncEH, setAutoSyncEH] = useState(initialState.autoSyncEH);
+  const [syncFromExHentai, setSyncFromExHentai] = useState(
+    initialState.syncFromExHentai,
+  );
   const [autoOpenOnFail, setAutoOpenOnFail] = useState(
     initialState.autoOpenOnFail,
   );
@@ -111,6 +114,7 @@ export function AuthDialog({
     setIgneous(initialState.igneous);
     setAutoReload(initialState.autoReload);
     setAutoSyncEH(initialState.autoSyncEH);
+    setSyncFromExHentai(initialState.syncFromExHentai);
     setAutoOpenOnFail(initialState.autoOpenOnFail);
     setFeedback(null);
     setSuggestBrowserLogin(false);
@@ -228,6 +232,7 @@ export function AuthDialog({
         igneous: cleanIgneous,
         autoReload,
         autoSyncEH,
+        syncFromExHentai,
         autoOpenOnFail,
       });
       onStateChange(next);
@@ -452,6 +457,12 @@ export function AuthDialog({
                     label="Синк с E-Hentai"
                     checked={autoSyncEH}
                     onChange={setAutoSyncEH}
+                  />
+                  <ToggleRow
+                    id="eh-sync-ex"
+                    label="Синк с ExHentai"
+                    checked={syncFromExHentai}
+                    onChange={setSyncFromExHentai}
                   />
                 </div>
 
