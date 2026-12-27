@@ -265,95 +265,109 @@ export function AuthDialog({
         if (e.target === e.currentTarget) handleDismiss();
       }}
     >
-      <Card className="w-full max-w-[380px] bg-card/98">
-        <CardHeader className="pb-3">
+      <Card className="w-full max-w-[290px] bg-card">
+        <CardHeader className="p-3.5 pb-2">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <CardTitle id="eh-auth-title">ExHentai</CardTitle>
-              <CardDescription className="mt-1">
+              <CardTitle id="eh-auth-title" className="text-sm">
+                ExHentai
+              </CardTitle>
+              <CardDescription className="mt-0.5 text-[11px]">
                 {diagnostic.summary}
               </CardDescription>
             </div>
             <Button
               variant="ghost"
               size="icon"
+              className="h-6 w-6"
               aria-label="Закрыть"
               onClick={handleDismiss}
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </Button>
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-3.5 pb-5">
+        <CardContent className="space-y-2.5 px-3.5 pb-3.5">
           {/* Primary simple login flow */}
-          <form onSubmit={handleLoginSubmit} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="eh-username">Логин</Label>
+          <form onSubmit={handleLoginSubmit} className="space-y-2">
+            <div className="space-y-1">
+              <Label htmlFor="eh-username" className="text-[11px]">
+                Логин
+              </Label>
               <Input
                 id="eh-username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
+                className="h-8 px-2.5 text-xs"
                 autoFocus
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="eh-password">Пароль</Label>
+            <div className="space-y-1">
+              <Label htmlFor="eh-password" className="text-[11px]">
+                Пароль
+              </Label>
               <Input
                 id="eh-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
+                className="h-8 px-2.5 text-xs"
               />
             </div>
 
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <Button
+              type="submit"
+              size="sm"
+              className="h-8 w-full text-xs"
+              disabled={submitting}
+            >
               {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <LogIn className="h-4 w-4" />
+                <LogIn className="h-3.5 w-3.5" />
               )}
               Войти
             </Button>
           </form>
 
           {feedback && (
-            <Alert variant={feedback.tone}>
+            <Alert variant={feedback.tone} className="px-2.5 py-2 text-[11px]">
               {feedback.tone === 'success' ? (
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
               ) : (
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
               )}
               <span>{feedback.message}</span>
             </Alert>
           )}
 
           {/* Browser fallback when captcha/Cloudflare blocks direct POST */}
-          <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex items-center justify-between gap-1 pt-0.5">
             <Button
               variant={suggestBrowserLogin ? 'secondary' : 'ghost'}
               size="sm"
-              className="px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="h-7 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
               onClick={handleContinueInBrowser}
             >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Через форум
+              <ExternalLink className="h-3 w-3" />
+              Форум
             </Button>
 
             <Button
               variant="ghost"
               size="sm"
-              className="px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="h-7 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
               onClick={() => setShowAdvanced((v) => !v)}
             >
               Расширенные настройки
               {showAdvanced ? (
-                <ChevronUp className="h-3.5 w-3.5" />
+                <ChevronUp className="h-3 w-3" />
               ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
+                <ChevronDown className="h-3 w-3" />
               )}
             </Button>
           </div>

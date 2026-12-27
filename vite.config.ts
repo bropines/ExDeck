@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExHentai Auth Guard
 // @namespace    https://github.com/bropines/exhentai-auth-userscript
-// @version      0.3.1
+// @version      0.3.2
 // @description  Automates ExHentai/E-Hentai sign-in, guards igneous against mystery overwrites, and keeps technical cookie details tucked away until needed.
 // @author       bropines
 // @match        https://exhentai.org/*
