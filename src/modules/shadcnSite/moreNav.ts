@@ -91,7 +91,7 @@ export function moreNav(){
       onChange:v=>{profile=v as Device;render()}});
     top.append(picker,button({label:ru?'Сбросить порядок':'Reset order',variant:'ghost',size:'sm',onClick:()=>{saveOrder(profile,[]);apply();render()}}));
     const note=el('small',{textContent:ru?'Перетащите за ручку. Глаз переносит ссылку в «Ещё» на обоих устройствах.':'Drag the handle to reorder. The eye moves a link to More on both devices.'});
-    const fields=el('div',{className:'ehx-nav-add'}),name=input({ariaLabel:'Name',placeholder:ru?'Название':'Label'}),url=input({ariaLabel:'HTTPS URL',placeholder:'https://…'});
+    const fields=el('div',{className:'ehx-nav-add'}),name=input({ariaLabel:ru?'Название':'Name',placeholder:ru?'Название':'Label'}),url=input({ariaLabel:ru?'HTTPS-ссылка':'HTTPS URL',placeholder:'https://…'});
     const error=el('small');
     name.maxLength=40;
     fields.append(name,url,button({label:ru?'Добавить':'Add',size:'sm',onClick:()=>{

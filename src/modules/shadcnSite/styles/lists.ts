@@ -21,6 +21,54 @@ export function tagPaletteCss(colors: Readonly<Record<string, string>>) {
     .map(([namespace, tint]) => tagColorCss(namespace, tint)).join('\n');
 }
 
+export const TAG_BUTTONS_CSS = `:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn) {
+  display: inline-flex;
+  box-sizing: border-box;
+  flex: none;
+  align-self: center;
+  vertical-align: middle;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  padding: 0;
+  margin: 0 -2px 0 1px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: currentColor;
+  font-size: 0;
+  line-height: 0;
+  opacity: 0.75;
+  cursor: pointer;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn) svg { display:block; pointer-events:none; margin:0; }
+
+.gt:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
+.gtl:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
+.gtw:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
+.ehx-hero-tag:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
+:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn):is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn):is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+button.ehx-tag-bookmark-btn[aria-pressed="true"] {
+  opacity: 1;
+  color: #fbbf24;
+  color: light-dark(#92400e,#fbbf24);
+}
+.ehx-tag-bookmark-btn[aria-pressed="true"] path { fill: currentColor; }
+.ehx-tag-copy-btn--ok {
+  opacity: 1 !important;
+  color: var(--ehx-success, #4ade80);
+}`;
+
 export const LISTS_CSS = `
 /* ==========================================================================
    Gallery List Views (table.itg, .gltc, .glte, .gltm, .gld, .gl1t)
@@ -612,53 +660,7 @@ body button.ehx-tr-hide-btn:is(:hover,:focus-visible,[aria-pressed="true"]) {
   border-color:var(--ehx-primary);
 }
 
-:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn) {
-  display: inline-flex;
-  box-sizing: border-box;
-  flex: none;
-  align-self: center;
-  vertical-align: middle;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
-  padding: 0;
-  margin: 0 -2px 0 1px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: currentColor;
-  font-size: 0;
-  line-height: 0;
-  opacity: 0.75;
-  cursor: pointer;
-  transition: opacity 120ms ease, background-color 120ms ease;
-}
-:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn) svg { display:block; pointer-events:none; margin:0; }
-
-.gt:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
-.gtl:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
-.gtw:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
-.ehx-hero-tag:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
-:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn):is(:hover, :focus-visible) {
-  opacity: 1;
-}
-
-:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn):is(:hover, :focus-visible) {
-  background-color: color-mix(in srgb, currentColor 14%, transparent);
-}
-
-button.ehx-tag-bookmark-btn[aria-pressed="true"] {
-  opacity: 1;
-  color: #fbbf24;
-  color: light-dark(#92400e,#fbbf24);
-}
-.ehx-tag-bookmark-btn[aria-pressed="true"] path { fill: currentColor; }
-.ehx-tag-copy-btn--ok {
-  opacity: 1 !important;
-  color: var(--ehx-success, #4ade80);
-}
+${TAG_BUTTONS_CSS}
 
 .gtl {
   border-style: dashed;

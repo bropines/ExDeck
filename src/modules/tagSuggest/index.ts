@@ -752,7 +752,8 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     opBtn.type = 'button';
     opBtn.className = 'ehx-ts-chip-op';
     opBtn.textContent = token.operator === '-' ? '−' : token.operator === '~' ? '~' : '+';
-    opBtn.title = 'Toggle operator (+ / - / ~)';
+    opBtn.title = t('ts.toggleOperator');
+    opBtn.setAttribute('aria-label', opBtn.title);
     opBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -783,7 +784,8 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     rmBtn.type = 'button';
     rmBtn.className = 'ehx-ts-chip-rm';
     rmBtn.textContent = '×';
-    rmBtn.title = 'Remove';
+    rmBtn.title = t('ts.removeToken');
+    rmBtn.setAttribute('aria-label', rmBtn.title);
     const removeChip = () => {
       const next = chips.filter((_, i) => i !== idx);
       updateSearchFromChips(next);

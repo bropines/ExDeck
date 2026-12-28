@@ -9,6 +9,8 @@ import {
   readableOn,
   type PaletteBase,
 } from '@/ui/kit';
+import { backdropCss, legibleInk, themeSurfaces, type ShadcnBackdropId } from './themeSurfaces';
+export { SHADCN_BACKDROP_IDS, backdropBackground, type ShadcnBackdropId } from './themeSurfaces';
 
 export const SHADCN_PRESET_IDS = [
   'zinc',
@@ -62,6 +64,7 @@ export interface ShadcnPaletteOptions {
   readonly preset: ShadcnPresetId;
   readonly accent: ShadcnAccentId;
   readonly radius: ShadcnRadiusId;
+  readonly backdrop?: ShadcnBackdropId;
 }
 
 const PREFIX = 'ehx';
@@ -135,13 +138,6 @@ export const SHADCN_RADII: Readonly<Record<ShadcnRadiusId, string>> = {
   round: '12px',
 };
 
-const mix = (a: string, b: string, aShare: number): string =>
-  aShare >= 100
-    ? a
-    : aShare <= 0
-      ? b
-      : `color-mix(in srgb, ${a} ${aShare}%, ${b})`;
-
 export function resolveTheme(preset: ShadcnPresetId): ShadcnTheme {
   return SHADCN_THEMES[preset] ?? ZINC_THEME;
 }
@@ -164,13 +160,12 @@ export function paletteTokens(
     theme.secondary ?? mixHex(theme.surface, theme.text, dark ? 0.1 : 0.11);
   const border =
     theme.border ?? mixHex(theme.surface, theme.text, dark ? 0.16 : 0.13);
-  const muted = theme.muted ?? mixHex(theme.text, theme.bg, 0.38);
   const accent = resolveAccent(theme, options.accent);
   const primary = accent ?? theme.text;
-  // A small tint on a neutral ramp keeps elevation visible even with a
-  // low-contrast accent or a monochrome preset.
-  const raised = mixHex(theme.text, primary, .18);
-  const onPrimary = accent ? readableOn(accent) : theme.surface;
+  const {tokens, reference} = themeSurfaces(theme, primary, secondary, dark);
+  const muted = legibleInk(reference, theme.muted ?? mixHex(theme.text, theme.bg, 0.38));
+  const onPrimary = legibleInk(primary, accent ? readableOn(accent) : theme.surface);
+  const link = accent ? mixHex(primary, theme.text, dark ? 0.25 : 0.45) : dark ? '#7cb4ff' : '#0a66c2';
   const radius = SHADCN_RADII[options.radius] ?? SHADCN_RADII.default;
 
   const base = kitThemeTokens(dark ? 'dark' : 'light', PREFIX);
@@ -178,11 +173,9 @@ export function paletteTokens(
 
   return {
     ...base,
+    ...tokens,
     '--ehx-background': theme.bg,
     '--ehx-foreground': theme.text,
-    '--ehx-layer-1': mixHex(theme.surface, theme.bg, .28),
-    '--ehx-layer-2': mixHex(theme.surface, raised, dark ? .065 : .055),
-    '--ehx-layer-3': mixHex(theme.surface, raised, dark ? .14 : .105),
     '--ehx-card': theme.surface,
     '--ehx-card-foreground': theme.text,
     '--ehx-popover': theme.surface,
@@ -194,17 +187,13 @@ export function paletteTokens(
     '--ehx-muted': secondary,
     '--ehx-muted-foreground': muted,
     '--ehx-accent': accent
-      ? mix(primary, secondary, 14)
+      ? mixHex(secondary, primary, 0.14)
       : mixHex(secondary, theme.text, dark ? 0.14 : 0.1),
     '--ehx-accent-foreground': theme.text,
     '--ehx-border': border,
     '--ehx-input': border,
-    '--ehx-ring': accent ? primary : mix(muted, theme.text, 60),
-    '--ehx-link': accent
-      ? mix(primary, theme.text, dark ? 75 : 55)
-      : dark
-        ? '#7cb4ff'
-        : '#0a66c2',
+    '--ehx-ring': accent ? legibleInk(reference, primary, 3) : mixHex(muted, theme.text, 0.4),
+    '--ehx-link': legibleInk(reference, link),
     '--ehx-radius': radius,
     '--ehx-font': KIT_FONT,
     ...icons,
@@ -226,8 +215,7 @@ export function paletteCss(
   );
   const block = `${lines.join('\n')}\n  color-scheme: ${scheme};`;
 
-  return [
-    `${scope} {\n${block}\n}`,
-    `${scope} #ehx-root${NOT_LIGHT_OVERRIDE},\n${scope} .ehx-scope${NOT_LIGHT_OVERRIDE},\n${scope} .ehx-tokens${NOT_LIGHT_OVERRIDE} {\n${block}\n}`,
-  ].join('\n\n');
+  const selectors = [scope, ...['#ehx-root', '.ehx-scope', '.ehx-tokens']
+    .map(selector => `${scope} ${selector}${NOT_LIGHT_OVERRIDE}`)];
+  return `${selectors.join(',\n')} {\n${block}\n}\n${backdropCss(scope, options.backdrop)}`;
 }

@@ -43,7 +43,8 @@ const styles = `
   max-height:calc(100dvh - 162px - env(safe-area-inset-top)); overflow:auto; overscroll-behavior:contain; }
 .__P__-ac-map { display:grid; grid-template-columns:repeat(auto-fit,minmax(32px,1fr)); gap:4px;
   max-height: min(220px,32dvh); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:2px; }
-.__P__-ac-map > span { border-radius:4px; text-align:center; line-height:24px; font-size:11px; }
+.__P__-ac-map > button { all:unset; cursor:pointer; border-radius:5px; text-align:center; line-height:28px; font-size:11px; }
+.__P__-ac-map > button:is(:hover,:focus-visible) { box-shadow:inset 0 0 0 2px currentColor; }
 .__P__-ac-map [aria-current] { outline:1px solid white; outline-offset:1px; }
 .__P__-ac [data-state="waiting"] { background:#373740; color:#d4d4d8; }
 .__P__-ac [data-state="ready"] { background:var(--ready); color:#042f2e; }
@@ -55,7 +56,7 @@ const styles = `
   margin-right:4px; background:var(--swatch); border-radius:2px; }
 `;
 
-export function mountAutoCache(host: HTMLElement, source: GallerySource, depth: number) {
+export function mountAutoCache(host: HTMLElement, source: GallerySource, depth: number, onPage: (page: number) => void) {
   addKitStyles('ehx-reader-autocache', styles);
   const ru = resolveLang() === 'ru';
   const label = ru ? 'Кеш' : 'Cache';
@@ -86,7 +87,8 @@ export function mountAutoCache(host: HTMLElement, source: GallerySource, depth: 
   const note = el('div');
   note.setAttribute('role','status');
   const grid = el('div', { className:'ehx-ac-map' });
-  grid.tabIndex = 0;
+  grid.setAttribute('role', 'group');
+  grid.setAttribute('aria-label', ru ? 'Перейти на страницу' : 'Go to page');
   const pause = button({ size:'sm', variant:'secondary' });
   const retry = button({ size:'sm', label: ru ? 'Повторить' : 'Retry' });
   const key = el('div', { className:'ehx-ac-key' });
@@ -102,7 +104,29 @@ export function mountAutoCache(host: HTMLElement, source: GallerySource, depth: 
   const panel = el('div', { className:'ehx-ac' }, [toggle, body]);
   host.append(panel);
 
-  const cells: HTMLElement[] = [];
+  const cells: HTMLButtonElement[] = [];
+  let active = 0;
+  function focusCell(index: number) {
+    const target = cells[index];
+    if (!target) return;
+    if (cells[active]) cells[active]!.tabIndex = -1;
+    active = index;
+    target.tabIndex = 0;
+  }
+  function handleKey(event: KeyboardEvent) {
+    if (body.hidden || !event.composedPath().includes(grid) || event.altKey || event.ctrlKey || event.metaKey) return false;
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    const destination: Record<string, number> = {
+      ArrowLeft: active - 1, ArrowRight: active + 1,
+      ArrowUp: active - columns, ArrowDown: active + columns, Home: 0, End: cells.length - 1,
+    };
+    if (!Object.hasOwn(destination, event.key)) return false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    focusCell(Math.min(cells.length - 1, Math.max(0, destination[event.key]!)));
+    cells[active]?.focus();
+    return true;
+  }
   let latest: CacheProgress;
   function paint(s: CacheProgress) {
     latest = s;
@@ -121,7 +145,14 @@ export function mountAutoCache(host: HTMLElement, source: GallerySource, depth: 
       if (body.hidden) continue;
       let cell = cells[n - 1];
       if (!cell) {
-        cell = el('span', { textContent:String(n) });
+        cell = el('button', { type:'button', textContent:String(n) });
+        cell.tabIndex = -1;
+        cell.onfocus = () => focusCell(n - 1);
+        cell.onclick = () => {
+          toggle.click();
+          toggle.focus({ preventScroll:true });
+          onPage(n);
+        };
         cells.push(cell);
         grid.append(cell);
       }
@@ -156,11 +187,13 @@ export function mountAutoCache(host: HTMLElement, source: GallerySource, depth: 
     toggle.setAttribute('aria-expanded', String(!body.hidden));
     if (!body.hidden && latest) {
       paint(latest);
-      const current = cells[(latest.loading || latest.current) - 1];
+      focusCell(Math.max(0, latest.current - 1));
+      const current = cells[active];
       if (current) grid.scrollTop = current.offsetTop - grid.offsetTop - grid.clientHeight / 2;
     }
   };
   return {
+    handleKey,
     go: queue.go,
     destroy() { queue.destroy(); panel.remove(); },
   };

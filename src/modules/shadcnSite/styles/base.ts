@@ -8,25 +8,11 @@ export const BASE_CSS = `
    ========================================================================== */
 
 :root {
-  --ehx-control-border: color-mix(in srgb, var(--ehx-foreground) 25%, var(--ehx-border));
-  --ehx-status-good: #4ade80;
-  --ehx-status-bad: #f87171;
-  --ehx-status-info: #60a5fa;
-  --ehx-status-warn: #fbbf24;
   background-color: var(--ehx-background);
   color: var(--ehx-foreground);
   font-family: var(--ehx-font);
   scrollbar-color: var(--ehx-border) var(--ehx-background);
   scrollbar-width: thin;
-}
-
-@supports (color: light-dark(black, white)) {
-  :root {
-    --ehx-status-good: light-dark(#166534, #4ade80);
-    --ehx-status-bad: light-dark(#991b1b, #f87171);
-    --ehx-status-info: light-dark(#1e40af, #60a5fa);
-    --ehx-status-warn: light-dark(#92400e, #fbbf24);
-  }
 }
 
 [data-ehx-replaced="1"] {

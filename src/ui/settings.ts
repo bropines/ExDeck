@@ -1,3 +1,5 @@
+import { SITE_LOCALE, saveSiteLanguage, siteLanguage } from '@/modules/siteLocale/settings';
+import { galleryTagPreview } from './galleryTagPreview';
 import { serviceOrigin, endpoint } from '@/core/clients';
 import { writeStored } from '@/core/storage';
 import { SETTINGS_CSS } from './settingsStyles';
@@ -12,6 +14,8 @@ import {
   el,
   input,
   kitIcon,
+  optionTiles,
+  colorDot,
   paletteSwatch,
   segmented,
   settingRow,
@@ -28,7 +32,7 @@ import { notifySurfaceOpen, registerSurface } from '@/ui/surfaces';
 import { colorPicker } from '@/ui/colorPicker';
 import { settingsMatcher } from '@/i18n/settingsSearch';
 import { gmCopy } from '@/core/gm';
-import { clearNavCache, getNavCacheSize } from '@/core/nav';
+import { clearNavCache, getNavCacheSize, softNavigate } from '@/core/nav';
 import {
   getCooldownRemainingMs,
   getRateLimitProfile,
@@ -44,7 +48,7 @@ import {
   setModuleEnabled,
 } from '@/core/registry';
 import { readModuleSetting, writeModuleSetting } from '@/core/storage';
-import { detectPage } from '@/core/router';
+import { detectPage, detectSite } from '@/core/router';
 import { checkForUpdates } from '@/core/updater';
 import {
   getLangPref,
@@ -101,24 +105,23 @@ import {
 import {
   SHADCN_ACCENT_IDS,
   SHADCN_MODULE_ID,
-  SHADCN_NAV_MODES,
+  SHADCN_NAV_MODES, RANGE_VIEWS,
   SHADCN_PRESET_IDS,
   SHADCN_RADIUS_IDS,
   loadShadcnSettings,
   saveShadcnSettings,
-  type ShadcnAccentId,
   type ShadcnNavMode,
-  type ShadcnPresetId,
   type ShadcnRadiusId,
 } from '@/modules/shadcnSite';
 import {
   SHADCN_ACCENT_COLOURS,
   SHADCN_THEMES,
+  SHADCN_BACKDROP_IDS,
+  backdropBackground,
 } from '@/modules/shadcnSite/palette';
 import { SHELL_MODULE_ID } from '@/modules/shell';
 import {
   clearTagSuggestCache,
-  exportBookmarksJson,
   getTagSuggestCacheSize,
   loadTagSuggestSettings,
   purgeExpiredTagSuggestCache,
@@ -126,13 +129,7 @@ import {
   saveTagSuggestSettings,
 } from '@/modules/tagSuggest';
 import { DEFAULT_NS_COLORS, normalizeColorNamespace } from '@/modules/tagSuggest/namespaceColors';
-import {
-  bookmarkPrefix,
-  importBookmarksJson,
-  listBookmarks,
-  moveBookmarkTo,
-  toggleBookmark,
-} from '@/modules/tagSuggest/bookmarks';
+import { bookmarkSettings } from './bookmarkSettings';
 import {
   exportAllJson,
   importAllJson,
@@ -356,6 +353,19 @@ function buildGeneralPanel(refs: SyncRefs): HTMLElement {
   });
 
   // 2. General preferences card
+  const russian = resolveLang() === 'ru';
+  const siteControl = segmented({
+    value: isModuleEnabled(SITE_LOCALE) ? siteLanguage() : 'original',
+    options: [
+      { value:'original', label:russian ? 'Оригинал' : 'Original' },
+      { value:'follow', label:russian ? 'Как в ExDeck' : 'Use ExDeck' },
+      { value:'ru', label:'RU' },
+    ],
+    onChange: next => {
+      if (next === 'follow' || next === 'ru') saveSiteLanguage(next);
+      setModuleEnabled(SITE_LOCALE, next !== 'original');
+    },
+  });
   const langControl = segmented({
     value: getLangPref(),
     options: [
@@ -412,7 +422,8 @@ function buildGeneralPanel(refs: SyncRefs): HTMLElement {
     title: t('settings.general'),
     content: [
       el('div', { className: 'ehx-hub-stack' }, [
-        settingRow({ label: t('common.language'), control: langControl }),
+        settingRow({ label: russian ? 'Язык ExDeck' : 'ExDeck language', control: langControl }),
+        settingRow({ label: russian ? 'Язык сайта' : 'Site language', control: siteControl }),
         settingRow({ label: t('settings.dockPos'), control: dockControl }),
         el('div', { className: 'ehx-hub-mod-right' }, [updateBtn]),
       ]),
@@ -499,11 +510,17 @@ function clientsCard() {
       status.textContent = ru ? 'Сохранено' : 'Saved';
     } catch { status.textContent = ru ? 'Нужен HTTPS или локальный HTTP без пути, пароля и параметров' : 'Use HTTPS or loopback HTTP without a path, credentials or parameters'; }
   }});
-  return card({title:'qBittorrent · LANraragi',content:[
+  const address = (name:string, control:HTMLElement) => el('label',{className:'ehx-hub-block'},[
+    el('strong',{textContent:name}),control,
+  ]);
+  return card({title:'qBittorrent · LANraragi',content:[el('div',{className:'ehx-hub-stack'},[
     el('p',{className:'ehx-hub-muted',textContent:ru
       ? 'Введите адрес доверенного сервера и войдите в него в браузере. В Torrents можно отправить magnet на паузе, в поиске по названию — найти архив. Очистите адрес для отключения.'
       : 'Enter a trusted server address and sign in through your browser. Send a stopped magnet from Torrents or search archives from Find by title. Clear an address to disable.'}),
-    el('strong',{textContent:'qBittorrent Web UI'}),qb,el('strong',{textContent:'LANraragi'}),lrr,save,status,libraryIndexPanel()]});
+    el('div',{className:'ehx-hub-two-col'},[address('qBittorrent Web UI',qb),address('LANraragi',lrr)]),
+    el('div',{className:'ehx-hub-mod-right'},[save,status]),
+    libraryIndexPanel(),
+  ])]});
 }
 
 function catalogueCard() {
@@ -521,9 +538,9 @@ function catalogueCard() {
       status.textContent = ru ? 'Сохранено' : 'Saved';
     } catch { status.textContent = ru ? 'Нужен HTTPS-адрес с параметром вида ?q={q}' : 'Use an HTTPS address with a parameter like ?q={q}'; }
   }});
-  return card({title,content:[el('p',{className:'ehx-hub-muted',textContent:ru
+  return card({title,content:[el('div',{className:'ehx-hub-stack'},[el('p',{className:'ehx-hub-muted',textContent:ru
     ? 'До 10 ссылок, каждая с новой строки. Вместо названия укажите {q}. Ссылки хранятся локально и не входят в резервную копию.'
-    : 'Up to 10 links, one per line. Use {q} for the title. Links stay local and are excluded from backups.'}),field,save,status]});
+    : 'Up to 10 links, one per line. Use {q} for the title. Links stay local and are excluded from backups.'}),field,el('div',{className:'ehx-hub-mod-right'},[save,status])])]});
 }
 
 function buildAppearancePanel(): HTMLElement {
@@ -539,70 +556,56 @@ function buildAppearancePanel(): HTMLElement {
     },
   });
 
-  const presetWrap = el('div', { className: 'ehx-hub-grid' });
-  const presetBtns = new Map<ShadcnPresetId, HTMLButtonElement>();
-  const syncActivePresets = (active: ShadcnPresetId) => {
-    for (const [id, btn] of presetBtns) {
-      btn.dataset.active = id === active ? '1' : '0';
-    }
-  };
-  for (const id of SHADCN_PRESET_IDS) {
-    const theme = SHADCN_THEMES[id];
-    const swatch = paletteSwatch({
-      bg: theme.bg,
-      surface: theme.surface,
-      accent: theme.accent,
-    });
-    const btn = el(
-      'button',
-      {
-        type: 'button',
-        className: 'ehx-hub-swatch-btn',
-        dataset: { active: id === settings.preset ? '1' : '0' },
-        onClick: () => {
-          const next = saveShadcnSettings({ preset: id });
-          syncActivePresets(next.preset);
-        },
-      },
-      [swatch, el('span', { textContent: theme.label })],
-    );
-    presetBtns.set(id, btn);
-    presetWrap.appendChild(btn);
-  }
-
-  const accentWrap = el('div', { className: 'ehx-hub-swatches' });
-  const accentBtns = new Map<ShadcnAccentId, HTMLButtonElement>();
-  const syncActiveAccents = (active: ShadcnAccentId) => {
-    for (const [id, btn] of accentBtns) {
-      btn.dataset.active = id === active ? '1' : '0';
-    }
-  };
-  for (const id of SHADCN_ACCENT_IDS) {
-    const dotColor =
-      id === 'theme'
-        ? 'linear-gradient(135deg,#3b82f6,#f43f5e)'
-        : id === 'zinc'
-          ? '#a1a1aa'
-          : SHADCN_ACCENT_COLOURS[id];
-    const btn = el(
-      'button',
-      {
-        type: 'button',
-        className: 'ehx-hub-swatch-btn',
-        dataset: { active: id === settings.accent ? '1' : '0' },
-        onClick: () => {
-          const next = saveShadcnSettings({ accent: id });
-          syncActiveAccents(next.accent);
-        },
-      },
-      [
-        el('span', { className: 'ehx-hub-dot', style: { background: dotColor } }),
-        el('span', { textContent: t(`settings.accent.${id}`) }),
-      ],
-    );
-    accentBtns.set(id, btn);
-    accentWrap.appendChild(btn);
-  }
+  const presetWrap = optionTiles({
+    ariaLabel: t('settings.shadcn.preset'), value: settings.preset, sampleHeight: 24,
+    options: SHADCN_PRESET_IDS.map(value => ({
+      value, label: SHADCN_THEMES[value].label, preview: () => paletteSwatch(SHADCN_THEMES[value]),
+    })),
+    onChange: preset => saveShadcnSettings({ preset }),
+  });
+  const accentWrap = optionTiles({
+    ariaLabel: t('settings.shadcn.accent'), value: settings.accent, sampleHeight: 24, minWidth: 90,
+    options: SHADCN_ACCENT_IDS.map(value => ({
+      value, label: t(`settings.accent.${value}`),
+      preview: () => colorDot(value === 'theme' ? 'linear-gradient(135deg,#3b82f6,#f43f5e)'
+        : value === 'zinc' ? '#a1a1aa' : SHADCN_ACCENT_COLOURS[value]),
+    })),
+    onChange: accent => saveShadcnSettings({ accent }),
+  });
+  const ru = resolveLang() === 'ru';
+  const rangeTitle = t('settings.rangeTitle');
+  const ranges = optionTiles({
+    ariaLabel: rangeTitle, value: settings.rangeView, sampleHeight: 40, minWidth: 112,
+    options: RANGE_VIEWS.map(value => ({
+      value, label: t(`settings.range.${value}`),
+      preview: () => el('span', { style: { display:'grid', gap:'4px' } },
+        (value === 'both' ? ['bars','numbers'] : [value]).map(mode =>
+          el('span', { style: { display:'flex', gap:'4px', justifyContent:'center' } },
+            [1,2,3,4,5].map(n => el('span', {
+              textContent: mode === 'numbers' ? String(n) : '',
+              style: {
+                width: mode === 'dots' ? '6px' : '14px', opacity: n === 2 ? '1' : '0.42',
+                fontWeight:'700', fontSize:'12px', textAlign:'center',
+                ...(mode === 'numbers' ? {} : { height:'6px', borderRadius:'6px', background:'currentColor' }),
+              },
+            }))))),
+    })),
+    onChange: rangeView => saveShadcnSettings({ rangeView }),
+  });
+  const backgroundTitle = ru ? 'Фон страницы' : 'Page background';
+  const labels = ru
+    ? { none:'Без узора', aurora:'Сияние', sunset:'Закат', ocean:'Океан', nebula:'Туманность', dots:'Точки', grid:'Сетка' }
+    : { none:'Plain', aurora:'Aurora', sunset:'Sunset', ocean:'Ocean', nebula:'Nebula', dots:'Dots', grid:'Grid' };
+  const backgrounds = optionTiles({
+    ariaLabel: backgroundTitle, value: settings.backdrop, sampleHeight: 40,
+    options: SHADCN_BACKDROP_IDS.map(value => ({
+      value, label: labels[value],
+      preview: () => el('span', { style: {
+        width:'100%', height:'100%', background:backdropBackground(value),
+      } }),
+    })),
+    onChange: backdrop => saveShadcnSettings({ backdrop }),
+  });
 
   const radiusControl = segmented({
     value: settings.radius,
@@ -672,6 +675,10 @@ function buildAppearancePanel(): HTMLElement {
         ]),
       ],
     }),
+    card({ title: rangeTitle, content: [ranges,
+      el('p', { className:'ehx-hub-muted', textContent: t('settings.range.help') }),
+    ] }),
+    card({ title: backgroundTitle, content: [backgrounds] }),
     catalogueCard(),
     clientsCard(),
     stylusCard,
@@ -717,9 +724,9 @@ function buildTagSuggestPanel(): HTMLElement {
   const ttlControl = segmented({
     value: String(ts.cacheTtlDays),
     options: [
-      { value: '1', label: '1d' },
-      { value: '7', label: '7d' },
-      { value: '30', label: '30d' },
+      { value: '1', label: t('settings.oneDay') },
+      { value: '7', label: '7 ' + t('ts.days') },
+      { value: '30', label: '30 ' + t('ts.days') },
     ],
     onChange: (next) => {
       saveTagSuggestSettings({ cacheTtlDays: Number(next) || 1 });
@@ -738,26 +745,27 @@ function buildTagSuggestPanel(): HTMLElement {
   });
 
   const purgeExpiredBtn = button({
-    label: 'Purge expired',
+    label: t('ts.purgeExpired'),
     variant: 'outline',
     size: 'sm',
     onClick: () => {
       const removed = purgeExpiredTagSuggestCache();
       clearCacheBtn.textContent = `${t('ts.clearCache')} (${getTagSuggestCacheSize()})`;
-      toast({ title: `Purged: ${removed}`, variant: 'success' });
+      toast({ title: t('ts.purged') + ' · ' + removed, variant: 'success' });
     },
   });
 
   const ru = resolveLang() === 'ru';
+  const preview = galleryTagPreview(ts,ru);
   const tagScale = segmented({
     value: String(ts.galleryTagScale),
-    options: [80,100,125,150,175,200].map(n=>({value:String(n),label:n+'%'})),
-    onChange: next=>{ saveTagSuggestSettings({galleryTagScale:Number(next)}); },
+    options: [80,100,110,125,150,175,200].map(n=>({value:String(n),label:n+'%'})),
+    onChange: next=>{ preview.update(saveTagSuggestSettings({galleryTagScale:Number(next)})); },
   });
   const tagHeight = segmented({
     value: String(ts.galleryTagHeight),
     options: [144,208,280,360].map(n=>({value:String(n),label:n+' px'})),
-    onChange: next=>{ saveTagSuggestSettings({galleryTagHeight:Number(next)}); },
+    onChange: next=>{ preview.update(saveTagSuggestSettings({galleryTagHeight:Number(next)})); },
   });
   tagScale.classList.add('ehx-tag-scale');
   tagHeight.classList.add('ehx-tag-height');
@@ -772,8 +780,8 @@ function buildTagSuggestPanel(): HTMLElement {
   const colorError = el('small', { className: 'ehx-color-error' });
   colorError.setAttribute('role', 'status');
   const saveColors = (colors: Record<string, string>) => {
-    saveTagSuggestSettings({ colors });
-    renderBookmarks();
+    preview.update(saveTagSuggestSettings({ colors }));
+    bookmarks.refresh();
   };
   const addColor = (ns: string, value: string) => {
     const builtin = Object.hasOwn(DEFAULT_NS_COLORS, ns);
@@ -840,116 +848,7 @@ function buildTagSuggestPanel(): HTMLElement {
     },
   });
 
-  const bmListWrap = el('div', { className: 'ehx-hub-bm-list' });
-  const renderBookmarks = () => {
-    bmListWrap.textContent = '';
-    const items = listBookmarks();
-    if (items.length === 0) {
-      bmListWrap.appendChild(
-        el('p', { className: 'ehx-hub-muted', textContent: t('ts.noBookmarks') }),
-      );
-      return;
-    }
-    const palette = { ...DEFAULT_NS_COLORS, ...loadTagSuggestSettings().colors };
-    let dragging = -1;
-    for (const [index, bm] of items.entries()) {
-      const label = bookmarkPrefix(bm) + (bm.ns ? `${bm.ns}:${bm.tn}` : bm.tn);
-      const move = (from: number, to: number) => {
-        moveBookmarkTo(from, to);
-        renderBookmarks();
-        const row = bmListWrap.children[to];
-        const key = to < from ? 'prev' : 'next';
-        (row?.querySelector<HTMLButtonElement>(`[data-move="${key}"]:enabled`) ??
-          row?.querySelector<HTMLButtonElement>('[data-move]:enabled'))?.focus();
-      };
-      const step = (delta: -1 | 1) => {
-        const target = index + delta;
-        const title = delta < 0 ? t('ts.moveEarlier') : t('ts.moveLater');
-        return el('button', {
-          type: 'button', className: 'ehx-hub-bm-del', title, ariaLabel: title + ' ' + label,
-          textContent: delta < 0 ? '←' : '→', dataset: {move: delta < 0 ? 'prev' : 'next'},
-          disabled: target < 0 || target >= items.length,
-          onClick: () => move(index, target),
-        });
-      };
-      const delBtn = el('button', {
-        type: 'button',
-        className: 'ehx-hub-bm-del',
-        textContent: '×',
-        title: t('ts.unpin'),
-        ariaLabel: t('ts.unpin') + ' ' + label,
-        onClick: () => {
-          toggleBookmark(bm.ns, bm.tn);
-          renderBookmarks();
-        },
-      });
-      const pill = el('span', { className: 'ehx-hub-bm-pill' }, [
-        el('span', { textContent: label }),
-        ...(items.length > 1 ? [step(-1), step(1)] : []),
-        delBtn,
-      ]);
-      pill.draggable = items.length > 1;
-      pill.addEventListener('dragstart', e => {
-        if (!e.dataTransfer) return;
-        dragging = index;
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('application/x-exdeck-position', String(index));
-        pill.dataset.dragging = '1';
-      });
-      pill.addEventListener('dragover', e => {
-        if (dragging < 0 || dragging === index) return;
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-        pill.dataset.drop = '1';
-      });
-      pill.addEventListener('dragleave', e => {
-        if (!(e.relatedTarget instanceof Node && pill.contains(e.relatedTarget))) delete pill.dataset.drop;
-      });
-      pill.addEventListener('dragend', () => {
-        dragging = -1;
-        delete pill.dataset.dragging;
-        bmListWrap.querySelectorAll('[data-drop]').forEach(node => node.removeAttribute('data-drop'));
-      });
-      pill.addEventListener('drop', e => {
-        if (dragging < 0 || dragging === index) return;
-        e.preventDefault();
-        move(dragging, index);
-      });
-      const ns = normalizeColorNamespace(bm.ns);
-      if (ns && palette[ns]) pill.style.setProperty('--bm-tint', palette[ns]);
-      bmListWrap.append(pill);
-    }
-  };
-  renderBookmarks();
-
-  const importArea = textarea({
-    placeholder: '[{"ns":"female","tn":"mind control"}]',
-    rows: 2,
-  });
-
-  const importBtn = button({
-    label: t('tracker.import'),
-    variant: 'outline',
-    size: 'sm',
-    onClick: () => {
-      const count = importBookmarksJson(importArea.value);
-      if (count > 0) {
-        importArea.value = '';
-        renderBookmarks();
-        toast({ title: `${t('tracker.imported')}: ${count}`, variant: 'success' });
-      }
-    },
-  });
-
-  const copyBtn = button({
-    label: t('ts.copyBookmarks'),
-    variant: 'outline',
-    size: 'sm',
-    onClick: () => {
-      gmCopy(exportBookmarksJson());
-      toast({ title: t('common.copied'), variant: 'success' });
-    },
-  });
+  const bookmarks = bookmarkSettings(preview.refreshStars);
 
   return el('div', { className: 'ehx-hub-stack' }, [
     card({
@@ -968,6 +867,7 @@ function buildTagSuggestPanel(): HTMLElement {
         settingRow({label:t('ts.galleryScale'),control:tagScale}),
         settingRow({label:t('ts.galleryHeight'),control:tagHeight,
           hint:ru?'Если теги не помещаются, прокручивайте внутри блока.':'Scroll inside the panel to see more tags.'}),
+        preview.root,
       ],
     }),
     card({
@@ -980,19 +880,7 @@ function buildTagSuggestPanel(): HTMLElement {
         ]),
       ],
     }),
-    card({
-      title: t('ts.bookmarksManage'),
-      content: [
-        el('div', { className: 'ehx-hub-stack' }, [
-          bmListWrap,
-          el('div', { className: 'ehx-hub-block' }, [
-            el('span', { className: 'ehx-hub-label', textContent: t('ts.importBookmarks') }),
-            importArea,
-          ]),
-          el('div', { className: 'ehx-hub-mod-right' }, [copyBtn, importBtn]),
-        ]),
-      ],
-    }),
+    bookmarks.root,
   ]);
 }
 
@@ -1022,7 +910,7 @@ function buildTrackerPanel(): HTMLElement {
   const uploaderRe = textarea({ value: s.uploaderRegex, rows: 2, onChange: () => apply({ uploaderRegex: uploaderRe.value }) });
   const tagRe = textarea({ value: s.tagRegex, rows: 2, onChange: () => apply({ tagRegex: tagRe.value }) });
 
-  const importBox = textarea({ placeholder: 'Paste exported JSON...', rows: 2 });
+  const importBox = textarea({ placeholder: t('tracker.pasteJson'), rows: 2 });
 
   return el('div', { className: 'ehx-hub-stack' }, [
     card({
@@ -1165,22 +1053,22 @@ function buildAutopagerPanel(): HTMLElement {
   const maxPages = makeSelect(
     String(ap.maxPages),
     [
-      ['0', 'Unlimited (0)'],
-      ['3', '3 pages'],
-      ['5', '5 pages'],
-      ['10', '10 pages'],
-      ['20', '20 pages'],
-      ['50', '50 pages'],
+      ['0', t('ap.unlimited')],
+      ['3', '3 ' + t('ap.pages')],
+      ['5', '5 ' + t('ap.pages')],
+      ['10', '10 ' + t('ap.pages')],
+      ['20', '20 ' + t('ap.pages')],
+      ['50', '50 ' + t('ap.pages')],
     ],
     (val) => saveAutopagerSettings({ maxPages: Number.parseInt(val, 10) || 0 }),
   );
   const delayMs = makeSelect(
     String(ap.delayMs),
     [
-      ['800', '800 ms (Fast)'],
-      ['1500', '1500 ms (Default)'],
-      ['2500', '2500 ms (Safe)'],
-      ['4000', '4000 ms (Ultra Safe)'],
+      ['800', '800 ' + t('ap.ms') + ' (' + t('reader.setting.fast') + ')'],
+      ['1500', '1500 ' + t('ap.ms') + ' (' + t('reader.setting.default') + ')'],
+      ['2500', '2500 ' + t('ap.ms') + ' (' + t('reader.setting.safe') + ')'],
+      ['4000', '4000 ' + t('ap.ms') + ' (' + t('reader.setting.ultraSafe') + ')'],
     ],
     (val) => saveAutopagerSettings({ delayMs: Number.parseInt(val, 10) || 1500 }),
   );
@@ -1256,10 +1144,10 @@ function buildEnhancerPanel(): HTMLElement {
   const delaySel = document.createElement('select');
   delaySel.className = 'ehx-hub-select';
   for (const [val, lbl] of [
-    ['0', '0 ms (Instant)'],
-    ['300', '300 ms'],
-    ['600', '600 ms (Default)'],
-    ['1000', '1000 ms'],
+    ['0', '0 ' + t('ap.ms') + ' (' + t('reader.setting.instant') + ')'],
+    ['300', '300 ' + t('ap.ms')],
+    ['600', '600 ' + t('ap.ms') + ' (' + t('reader.setting.default') + ')'],
+    ['1000', '1000 ' + t('ap.ms')],
   ] as const) {
     const opt = document.createElement('option');
     opt.value = val;
@@ -1274,13 +1162,13 @@ function buildEnhancerPanel(): HTMLElement {
   const hideUsers = input({
     type: 'text',
     value: s.commentHideUsers,
-    placeholder: 'spammer1, bot2',
+    placeholder: t('settings.example.users'),
     onChange: () => saveEnhancerSettings({ commentHideUsers: hideUsers.value }),
   });
   const hideKeywords = input({
     type: 'text',
     value: s.commentHideKeywords,
-    placeholder: 'promo, discord.gg',
+    placeholder: t('settings.example.words'),
     onChange: () => saveEnhancerSettings({ commentHideKeywords: hideKeywords.value }),
   });
 
@@ -1391,6 +1279,8 @@ function buildReaderPanel(): HTMLElement {
     },
   });
 
+  const languageNames = resolveLang() === 'ru' && typeof Intl.DisplayNames === 'function'
+    ? new Intl.DisplayNames('ru', {type:'language', fallback:'none'}) : null;
   const makeLangSelect = (value: string, blankLabel: string | null, onChange: (val: string) => void) => {
     const sel = document.createElement('select');
     sel.className = 'ehx-hub-select';
@@ -1406,7 +1296,9 @@ function buildReaderPanel(): HTMLElement {
       if (!l.code) continue;
       const opt = document.createElement('option');
       opt.value = l.code;
-      opt.textContent = `${l.name} (${l.code})`;
+      const locale = l.code === 'zh-CN' ? 'zh-Hans' : l.code === 'zh-TW' ? 'zh-Hant' : l.code;
+      const name = languageNames?.of(locale) || l.name;
+      opt.textContent = `${name.charAt(0).toUpperCase() + name.slice(1)} (${l.code})`;
       sel.appendChild(opt);
     }
     sel.value = value;
@@ -1548,13 +1440,13 @@ function buildReaderPanel(): HTMLElement {
   const fontSel = makePresetSelect(
     s.lensFontFamily,
     [
-      ['', 'System UI (Default)'],
-      ['"Comic Sans MS", "CC Wild Words", cursive', 'Comic / Manga'],
+      ['', t('reader.font.system')],
+      ['"Comic Sans MS", "CC Wild Words", cursive', t('reader.font.comic')],
       ['"Noto Sans", sans-serif', 'Noto Sans'],
       ['Inter, system-ui, sans-serif', 'Inter'],
       ['Roboto, sans-serif', 'Roboto'],
-      ['Georgia, serif', 'Georgia (Serif)'],
-      ['ui-monospace, monospace', 'Monospace'],
+      ['Georgia, serif', t('reader.font.serif')],
+      ['ui-monospace, monospace', t('reader.font.mono')],
     ],
     (val) => {
       s.lensFontFamily = val;
@@ -1596,13 +1488,16 @@ function buildReaderPanel(): HTMLElement {
     return wrap;
   };
 
+  const cacheSize = (bytes: number) => (bytes / (1024 * 1024)).toLocaleString(resolveLang(), {
+    minimumFractionDigits: 1, maximumFractionDigits: 1,
+  }) + ' ' + t('reader.mib');
   const clearLensBtn = button({
     label: t('reader.lensClearCache'),
     variant: 'outline',
     size: 'sm',
     onClick: () => {
       void clearLensTranslationCache().then(() => {
-        clearLensBtn.textContent = `${t('reader.lensClearCache')} (0, 0.0 MB)`;
+        clearLensBtn.textContent = `${t('reader.lensClearCache')} (0, ${cacheSize(0)})`;
         toast({
           title: t('reader.lensCacheCleared'),
           variant: 'success',
@@ -1611,8 +1506,7 @@ function buildReaderPanel(): HTMLElement {
     },
   });
   void getLensCacheStats().then((stats) => {
-    const mb = (stats.bytes / (1024 * 1024)).toFixed(1);
-    clearLensBtn.textContent = `${t('reader.lensClearCache')} (${stats.entries}, ${mb} MB)`;
+    clearLensBtn.textContent = `${t('reader.lensClearCache')} (${stats.entries}, ${cacheSize(stats.bytes)})`;
   });
 
   // Text translator (comments) card state
@@ -1623,7 +1517,7 @@ function buildReaderPanel(): HTMLElement {
   for (const p of ['google', 'yandex', 'lara', 'deeplfree', 'openai', 'gemini', 'deepl', 'none'] as TextTranslateProvider[]) {
     const opt = document.createElement('option');
     opt.value = p;
-    opt.textContent = p === 'none' ? 'Disabled' : p.toUpperCase();
+    opt.textContent = p === 'none' ? t('tx.disabled') : p.toUpperCase();
     txProviderSel.appendChild(opt);
   }
   txProviderSel.value = tx.provider;
@@ -1637,10 +1531,10 @@ function buildReaderPanel(): HTMLElement {
     tx.fallbackOrder,
     [
       ['yandex,lara,deeplfree', 'Yandex → Lara → DeepL Free'],
-      ['yandex', 'Yandex only'],
+      ['yandex', t('tx.yandexOnly')],
       ['google,yandex', 'Google → Yandex'],
       ['lara,deeplfree', 'Lara → DeepL Free'],
-      ['', 'No fallback'],
+      ['', t('tx.noFallback')],
     ],
     (val) => {
       tx.fallbackOrder = val;
@@ -1667,12 +1561,12 @@ function buildReaderPanel(): HTMLElement {
   txPresetSel.style.cssText = txProviderSel.style.cssText;
   const blankPreset = document.createElement('option');
   blankPreset.value = '';
-  blankPreset.textContent = 'Custom';
+  blankPreset.textContent = t('tx.custom');
   txPresetSel.appendChild(blankPreset);
   for (const p of OPENAI_COMPATIBLE_PRESETS) {
     const opt = document.createElement('option');
     opt.value = p.id;
-    opt.textContent = p.name;
+    opt.textContent = p.name.replace('(local)', '(' + t('tx.local') + ')');
     txPresetSel.appendChild(opt);
   }
   txPresetSel.addEventListener('change', () => {
@@ -1701,8 +1595,8 @@ function buildReaderPanel(): HTMLElement {
   const txDeeplTier = segmented({
     value: tx.deeplTier,
     options: [
-      { value: 'free', label: 'Free' },
-      { value: 'pro', label: 'Pro' },
+      { value: 'free', label: t('tx.free') },
+      { value: 'pro', label: t('tx.pro') },
     ],
     onChange: (val) => {
       tx.deeplTier = val === 'pro' ? 'pro' : 'free';
@@ -1753,8 +1647,7 @@ function buildReaderPanel(): HTMLElement {
   });
   const refreshCacheStats = async () => {
     const stats = await getReaderCacheStats();
-    const mb = (stats.bytes / (1024 * 1024)).toFixed(1);
-    clearImageCacheBtn.textContent = `${t('reader.clearImageCache')} (${stats.count}, ${mb} MiB)`;
+    clearImageCacheBtn.textContent = `${t('reader.clearImageCache')} (${stats.count}, ${cacheSize(stats.bytes)})`;
   };
   void refreshCacheStats();
 
@@ -1867,11 +1760,11 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensMangaBoxGrowth),
                 [
-                  ['1', '1.0x (Exact)'],
+                  ['1', `1.0x (${t('reader.setting.exact')})`],
                   ['1.25', '1.25x'],
-                  ['1.45', '1.45x (Default)'],
-                  ['1.7', '1.7x (Wide)'],
-                  ['2', '2.0x (Max)'],
+                  ['1.45', `1.45x (${t('reader.setting.default')})`],
+                  ['1.7', `1.7x (${t('reader.setting.wide')})`],
+                  ['2', `2.0x (${t('reader.setting.max')})`],
                 ],
                 (v) => {
                   s.lensMangaBoxGrowth = Number(v);
@@ -1884,9 +1777,9 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensMangaMinPx),
                 [
-                  ['0', 'Off (0px)'],
+                  ['0', t('reader.opt.off') + ' (0px)'],
                   ['12', '12 px'],
-                  ['14', '14 px (Default)'],
+                  ['14', `14 px (${t('reader.setting.default')})`],
                   ['16', '16 px'],
                   ['18', '18 px'],
                   ['22', '22 px'],
@@ -1903,10 +1796,10 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensLineSpacing),
                 [
-                  ['1', '1.0x (Tight)'],
+                  ['1', `1.0x (${t('reader.setting.tight')})`],
                   ['1.15', '1.15x'],
-                  ['1.25', '1.25x (Default)'],
-                  ['1.4', '1.4x (Loose)'],
+                  ['1.25', `1.25x (${t('reader.setting.default')})`],
+                  ['1.4', `1.4x (${t('reader.setting.loose')})`],
                   ['1.6', '1.6x'],
                 ],
                 (v) => {
@@ -1921,10 +1814,10 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensHullPadding),
                 [
-                  ['0.2', '0.2 (Tight)'],
-                  ['0.45', '0.45 (Default)'],
-                  ['0.75', '0.75 (Wide)'],
-                  ['1.1', '1.1 (Full)'],
+                  ['0.2', `0.2 (${t('reader.setting.tight')})`],
+                  ['0.45', `0.45 (${t('reader.setting.default')})`],
+                  ['0.75', `0.75 (${t('reader.setting.wide')})`],
+                  ['1.1', `1.1 (${t('reader.setting.full')})`],
                 ],
                 (v) => {
                   s.lensHullPadding = Number(v);
@@ -1938,7 +1831,7 @@ function buildReaderPanel(): HTMLElement {
                 String(s.lensPatchPadding),
                 [
                   ['0.8', '0.8x'],
-                  ['1', '1.0x (Default)'],
+                  ['1', `1.0x (${t('reader.setting.default')})`],
                   ['1.3', '1.3x'],
                   ['1.6', '1.6x'],
                   ['2', '2.0x'],
@@ -1954,11 +1847,11 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensOutlineScale),
                 [
-                  ['0', 'Off (0x)'],
-                  ['0.5', '0.5x (Subtle)'],
-                  ['1', '1.0x (Default)'],
-                  ['2', '2.0x (Bold)'],
-                  ['3.5', '3.5x (Heavy)'],
+                  ['0', t('reader.opt.off') + ' (0x)'],
+                  ['0.5', `0.5x (${t('reader.setting.subtle')})`],
+                  ['1', `1.0x (${t('reader.setting.default')})`],
+                  ['2', `2.0x (${t('reader.setting.bold')})`],
+                  ['3.5', `3.5x (${t('reader.setting.heavy')})`],
                 ],
                 (v) => {
                   s.lensOutlineScale = Number(v);
@@ -1972,9 +1865,9 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensMinReadablePx),
                 [
-                  ['0', 'Off (0px)'],
+                  ['0', t('reader.opt.off') + ' (0px)'],
                   ['10', '10 px'],
-                  ['12', '12 px (Default)'],
+                  ['12', `12 px (${t('reader.setting.default')})`],
                   ['14', '14 px'],
                   ['16', '16 px'],
                   ['20', '20 px'],
@@ -1990,12 +1883,12 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensFontWeight),
                 [
-                  ['300', '300 (Light)'],
-                  ['400', '400 (Regular)'],
-                  ['500', '500 (Medium)'],
-                  ['600', '600 (Semibold)'],
-                  ['700', '700 (Bold)'],
-                  ['800', '800 (Extrabold)'],
+                  ['300', `300 (${t('reader.setting.light')})`],
+                  ['400', `400 (${t('reader.setting.regular')})`],
+                  ['500', `500 (${t('reader.setting.medium')})`],
+                  ['600', `600 (${t('reader.setting.semibold')})`],
+                  ['700', `700 (${t('reader.setting.bold')})`],
+                  ['800', `800 (${t('reader.setting.extrabold')})`],
                 ],
                 (v) => {
                   s.lensFontWeight = Number(v);
@@ -2009,10 +1902,10 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensJpegQuality),
                 [
-                  ['0.4', '0.4 (Fast)'],
-                  ['0.6', '0.6 (Balanced)'],
-                  ['0.8', '0.8 (High)'],
-                  ['0.95', '0.95 (Max)'],
+                  ['0.4', `0.4 (${t('reader.setting.fast')})`],
+                  ['0.6', `0.6 (${t('reader.setting.balanced')})`],
+                  ['0.8', `0.8 (${t('reader.setting.high')})`],
+                  ['0.95', `0.95 (${t('reader.setting.max')})`],
                 ],
                 (v) => {
                   s.lensJpegQuality = Number(v);
@@ -2025,10 +1918,10 @@ function buildReaderPanel(): HTMLElement {
               control: makePresetSelect(
                 String(s.lensMaxSide),
                 [
-                  ['1200', '1200 px (Fast)'],
-                  ['1600', '1600 px (Default)'],
+                  ['1200', `1200 px (${t('reader.setting.fast')})`],
+                  ['1600', `1600 px (${t('reader.setting.default')})`],
                   ['2400', '2400 px (HD)'],
-                  ['4000', '4000 px (Max)'],
+                  ['4000', `4000 px (${t('reader.setting.max')})`],
                 ],
                 (v) => {
                   s.lensMaxSide = Number(v);
@@ -2096,22 +1989,18 @@ function buildFavExportPanel(): HTMLElement {
       content: [
         el('div', { className: 'ehx-hub-stack' }, [
           el('p', { className: 'ehx-hub-muted', textContent: t('mod.favorites.export.desc') }),
-          onFavPage
-            ? el('div', { className: 'ehx-hub-mod-right' }, [
-                button({
-                  label: t('fav.exportBtn'),
-                  variant: 'default',
-                  size: 'sm',
-                  onClick: () => {
-                    closeSettingsHub();
-                    openFavExportModal();
-                  },
-                }),
-              ])
-            : el('p', {
-                className: 'ehx-hub-muted',
-                textContent: 'Open /favorites.php to launch the exporter.',
-              }),
+          el('div', { className: 'ehx-hub-mod-right' }, [
+            button({
+              label: onFavPage ? t('fav.exportBtn') : t('fav.openPage'),
+              size: 'sm',
+              onClick: () => {
+                closeSettingsHub();
+                if (onFavPage) return openFavExportModal();
+                const host = detectSite() === 'exhentai' ? 'exhentai.org' : 'e-hentai.org';
+                void softNavigate('https://' + host + '/favorites.php', { pushState: true });
+              },
+            }),
+          ]),
         ]),
       ],
     }),
@@ -2308,6 +2197,16 @@ export function openSettingsHub(initialTab?: SettingsTab): void {
 
   const refs: SyncRefs = {};
   let items: SideNavNode[] = [];
+  // Overlay scrollbars take no space. Classic ones reserve a platform-dependent
+  // gutter inside the panel, outside its sibling navigation button.
+  const gutter = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      if (!(target instanceof HTMLElement) || !target.isConnected) continue;
+      target.closest<HTMLElement>('.ehx-hub-dialog')?.style.setProperty(
+        '--hub-gutter', (target.offsetWidth - target.clientWidth) + 'px',
+      );
+    }
+  });
   const mountTabs = (selected: string, container: HTMLElement) => {
     activeTabs?.destroy();
     items = buildNavItems(refs);
@@ -2324,7 +2223,10 @@ export function openSettingsHub(initialTab?: SettingsTab): void {
       onChange: () => container.querySelector('.ehx-ui-sidetabs__panels')?.scrollTo(0, 0),
     });
     activeTabs = handle;
+    gutter.disconnect();
     container.replaceChildren(handle.element);
+    const panels = handle.element.querySelector('.ehx-ui-sidetabs__panels');
+    if (panels) gutter.observe(panels);
   };
 
   const bodyWrap = el('div', { className: 'ehx-hub-body' });
@@ -2337,6 +2239,7 @@ export function openSettingsHub(initialTab?: SettingsTab): void {
     className: 'ehx-hub-dialog',
     content: bodyWrap,
     onClose: () => {
+      gutter.disconnect();
       activeDialog = null;
       activeTabs?.destroy();
       activeTabs = null;

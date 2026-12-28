@@ -3,12 +3,6 @@ export const NAV_CSS = `
 #nb a { user-select:none; -webkit-touch-callout:none; }
 #nb a.ehx-grabbing {cursor:grabbing;opacity:.5}
 #nb a.ehx-drop {outline:2px solid var(--ehx-primary);outline-offset:-2px}
-.searchnav > button.ehx-jump-date {display:inline-flex;align-items:center;gap:7px;min-width:0;margin:0 6px;font-size:12px;color:var(--ehx-foreground);background:var(--ehx-layer-2);border:1px solid var(--ehx-control-border);border-radius:var(--ehx-radius);padding:6px 9px;cursor:pointer}
-.searchnav > button.ehx-jump-date:hover {background:var(--ehx-accent)}
-@media(max-width:780px){
-  .searchnav > button.ehx-jump-date { width:34px !important; padding:6px; margin:0;justify-content:center; }
-  .searchnav > button.ehx-jump-date span { display:none; }
-}
 .ehx-comment-filters {
  display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:10px; margin:12px auto; max-width:1220px; box-sizing:border-box;
  background:var(--ehx-layer-2);border-radius:var(--ehx-radius);
@@ -754,9 +748,11 @@ p.ip a:hover {
 
 body table:is(.ptt,.ptb) {
   color:var(--ehx-foreground) !important;
-  width: auto !important;
+  float: none !important;
+  display: block;
+  width: fit-content !important;
   min-width: 0 !important;
-  max-width: 100%;
+  max-width: 100% !important;
   border-spacing: 0 !important;
   border-collapse: separate !important;
   border: none !important;
@@ -764,6 +760,7 @@ body table:is(.ptt,.ptb) {
   margin: 12px auto !important;
   font-variant-numeric: tabular-nums;
 }
+body table:is(.ptt,.ptb) > tbody { display:block; }
 body table:is(.ptt,.ptb) > tbody > tr {
   display: flex;
   flex-wrap: wrap;
@@ -815,8 +812,6 @@ body table:is(.ptt,.ptb) td[onclick] { cursor:pointer; font-weight:600; }
 body table:is(.ptt,.ptb) td.ptdd { opacity: .6; }
 body table:is(.ptt,.ptb) td:is(:first-child,:last-child) { min-width: 36px; }
 @media (max-width:520px) {
-  body table:is(.ptt,.ptb) { display:block; }
-  body table:is(.ptt,.ptb) > tbody { display:block; }
   body table:is(.ptt,.ptb) > tbody > tr > td { min-width:28px; }
   body table:is(.ptt,.ptb) td > a { padding-inline:6px !important; }
 }
@@ -826,6 +821,8 @@ body .searchnav {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 0;
+  height: auto;
   width: 100%;
   max-width: 1220px;
   margin: 8px auto;
@@ -861,10 +858,34 @@ body .searchnav > div:first-child {
   margin-right: 0;
 }
 
-body .searchnav > div:last-child {
+body .searchnav > div:last-of-type {
   flex: 1 1 0;
   justify-content: flex-end;
   margin-left: 0;
+}
+
+/* The five paging controls sit between two slots, even if a slot is empty.
+   Mirror the calendar track on the left so changing its label never shifts Jump. */
+body .searchnav:has(> div:nth-of-type(7):last-of-type) {
+  display: grid;
+  grid-template-columns: var(--ehx-date-slot,0px) minmax(0,1fr) repeat(2,66px) 96px repeat(2,66px) minmax(0,1fr) var(--ehx-date-slot,0px);
+}
+body .searchnav > div:first-of-type:nth-last-of-type(7) { grid-column:1/3; }
+body .searchnav > div:nth-of-type(7):last-of-type { grid-column:8 / var(--ehx-mode-end,-1); }
+body .searchnav:has(> div:nth-of-type(7)) > div:nth-of-type(n+2):nth-of-type(-n+6) > :is(a,span) {
+  width:100%; min-width:0; padding-inline:2px !important;
+}
+body .searchnav:has(> .ehx-jump-date) { --ehx-date-slot:110px; --ehx-mode-end:9; }
+body .searchnav > button.ehx-jump-date {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-width:0; height:32px; box-sizing:border-box; margin:0; padding:0 6px;
+  font-size:12px; color:var(--ehx-foreground); background:var(--ehx-layer-2);
+  border:1px solid var(--ehx-control-border); border-radius:var(--ehx-radius); cursor:pointer;
+}
+body .searchnav > button.ehx-jump-date:hover { background:var(--ehx-accent); }
+@media(max-width:940px) {
+  body .searchnav:has(> .ehx-jump-date) { --ehx-date-slot:34px; }
+  body .searchnav > button.ehx-jump-date span { display:none; }
 }
 
 body .searchnav .jumppop.stuffbox {
@@ -941,70 +962,162 @@ body .searchnav select {
   font-size: 12px;
 }
 
-body #rangebar {
+body .ehx-ranges details { display:none; }
+:root[data-ehx-range-view="both"] .ehx-ranges details { display:block; }
+:root:not([data-ehx-range-view="numbers"]) .ehx-ranges #rangebar {
+  display:flex;
+  align-items:center;
+  gap:clamp(1px,0.24vw,4px);
+  max-width:none;
+  padding:2px 8px;
+}
+:root:not([data-ehx-range-view="numbers"]) .ehx-ranges #rangebar > * {
+  flex:1 1 0;
+  min-width:0;
+}
+:root:not([data-ehx-range-view="numbers"]) .ehx-ranges #rangebar a {
+  display:grid;
+  align-items:center;
+  height:20px;
+}
+:root:not([data-ehx-range-view="numbers"]) .ehx-ranges #rangebar div {
+  position:relative;
+  width:100%;
+  height:7px;
+  border-radius:99px;
+  background:color-mix(in srgb,var(--ehx-foreground) 18%,var(--ehx-card));
+}
+:root:not([data-ehx-range-view="numbers"]) .ehx-ranges #rangebar div[data-inrange="1"] {
+  background:var(--ehx-primary);
+}
+:root[data-ehx-range-view="dots"] body .ehx-ranges #rangebar div {
+  max-width:8px;
+  margin:auto;
+  aspect-ratio:1;
+  height:auto;
+}
+:root:not([data-ehx-range-view="numbers"]) .ehx-ranges #rangebar span {
+  position:absolute;
+  inset:-6px 0;
+  font-size:0;
+}
+body #rangebar:empty {
+  display: none;
+}
+
+body .ehx-ranges {
+  width: 100%;
+  margin: 0 auto 6px;
+  color: var(--ehx-muted-foreground);
+  font-size: 12px;
+  text-align: center;
+}
+
+body .ehx-ranges summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 3px;
+  gap: 8px;
+  width: fit-content;
+  min-height: 28px;
+  margin: auto;
+  padding: 0 10px;
+  border-radius: var(--ehx-radius);
+  background: var(--ehx-card);
+  color: var(--ehx-muted-foreground);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+body .ehx-ranges summary::-webkit-details-marker { display:none; }
+body .ehx-ranges summary span:empty { display:none; }
+body .ehx-ranges summary span {
+  color: var(--ehx-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+body .ehx-ranges summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+body .ehx-ranges details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+body .ehx-ranges summary:hover {
+  background: var(--ehx-secondary);
+  color: var(--ehx-foreground);
+}
+body .ehx-ranges details > p { margin: 8px 0; line-height: 1.5; }
+
+body .ehx-ranges :is(#rangebar,.ehx-range-grid) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(36px, 1fr));
+  gap: 4px;
   width: 100%;
-  max-width: 1220px;
+  max-width: 1020px;
   height: auto;
   margin: 0 auto 8px;
-  padding: 5px 10px;
-  background-color: var(--ehx-card);
+  padding: 8px;
+  background: var(--ehx-card);
   border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius);
   box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
 }
 
-body #rangebar a {
-  flex: 1 1 0;
-  height: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
-  border-radius: 9999px;
+body .ehx-ranges :is(#rangebar,.ehx-range-grid) > a {
+  display: block;
+  border-radius: var(--ehx-radius);
+  text-decoration: none;
 }
-
-body #rangebar a > div {
-  width: 100%;
-  height: 5px;
-  margin: 0;
-  border-radius: 9999px;
-  background-color: var(--ehx-secondary);
-  border: 1px solid var(--ehx-border);
-  transition: background-color 120ms ease, transform 120ms ease;
+body .ehx-ranges :is(#rangebar,.ehx-range-grid) div {
+  display: grid;
+  place-items: center;
+  width: auto;
+  height: 32px;
+  border-radius: var(--ehx-radius);
+  color: var(--ehx-muted-foreground);
+  background: var(--ehx-background);
 }
-
-body #rangebar a:hover > div {
-  background-color: var(--ehx-muted-foreground);
-  transform: scaleY(1.4);
+body .ehx-ranges :is(#rangebar,.ehx-range-grid) a > div {
+  background: var(--ehx-secondary);
+  color: var(--ehx-foreground);
 }
-
-body #rangebar a > div[data-inrange="1"] {
-  background-color: var(--ehx-primary);
-  border-color: var(--ehx-primary);
+body .ehx-ranges :is(#rangebar,.ehx-range-grid) div[data-inrange="1"] {
+  background: var(--ehx-primary);
+  color: var(--ehx-primary-foreground);
+  font-weight: 700;
+}
+body .ehx-ranges :is(#rangebar,.ehx-range-grid) a:is(:hover, :focus-visible),
+body .ehx-ranges summary:focus-visible {
+  outline: 2px solid var(--ehx-primary);
+  outline-offset: 1px;
 }
 @media (max-width:760px) {
   #nb { scrollbar-width:none; }
-  body .searchnav:has(> div:nth-child(7):last-child) {
-    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.42fr) repeat(2,minmax(0,1fr));
+  body .searchnav:has(> div:nth-of-type(7):last-of-type) {
+    grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.42fr) repeat(2,minmax(0,1fr));
     padding:6px; gap:5px;
   }
-  body .searchnav > div:first-child:nth-last-child(7) { grid-area:2/1/3/4; }
-  body .searchnav > div:nth-child(7):last-child { grid-area:2/4/3/6; }
-  body .searchnav > div:first-child:nth-last-child(7):empty + div { grid-column:1; }
-  body .searchnav:has(> div:first-child:empty) > div:nth-child(7):last-child { grid-column:1/-1; }
-  body .searchnav:has(> div:nth-child(7)) > div > :is(a,span,.ehx-select-trigger) {
+  body .searchnav > div:first-of-type:nth-last-of-type(7) { grid-area:2/1/3/4; }
+  body .searchnav > div:nth-of-type(7):last-of-type { grid-area:2/4/3/6; }
+  body .searchnav:has(> .ehx-jump-date) > div:first-of-type:nth-last-of-type(7) { grid-column:1/3; }
+  body .searchnav > div:nth-of-type(7) + button.ehx-jump-date { grid-area:2/3/3/4; }
+  body .searchnav:has(> div:nth-of-type(7)) > div > :is(a,span,.ehx-select-trigger,select) {
     width:100%; min-width:0; justify-content:center; padding-inline:2px !important; font-size:11px;
   }
-  body .searchnav > div:first-child:empty { display:none; }
-  body .searchnav > div:first-child:nth-last-child(7):not(:empty) {
+  body .searchnav > div:is(:first-of-type,:last-of-type):empty { display:none; }
+  body .searchnav > div:first-of-type:empty ~ div:nth-of-type(7):last-of-type { grid-column:1/-1; }
+  body .searchnav > div:first-of-type:empty ~ div:nth-of-type(7):last-of-type:has(+ .ehx-jump-date) { grid-column:1/5; }
+  body .searchnav > div:first-of-type:empty ~ div:nth-of-type(7) + button.ehx-jump-date { grid-column:5/6; }
+  body .searchnav > div:first-of-type:empty ~ div:nth-of-type(7):empty + button.ehx-jump-date { grid-column:1/-1; }
+  body .searchnav > div:first-of-type:empty ~ div:nth-of-type(7):empty + button.ehx-jump-date span { display:inline; }
+  body .searchnav > div:first-of-type:nth-last-of-type(7):not(:empty) {
     flex-wrap:nowrap; gap:4px; font-size:11px;
   }
-  body .searchnav > div:first-child:nth-last-child(7) .ehx-select-trigger {
+  body .searchnav > div:first-of-type:nth-last-of-type(7) .ehx-select-trigger {
     flex:1; min-width:0;
   }
 }

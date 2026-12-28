@@ -13,7 +13,9 @@ import {
   exportBookmarksJson,
   importBookmarksJson,
   listBookmarks,
+  matchesBookmark,
   moveBookmark,
+  moveBookmarkTo,
   toggleBookmark,
 } from '../src/modules/tagSuggest/bookmarks';
 import {
@@ -629,6 +631,29 @@ describe('bookmarks reordering & import/export', () => {
     // Out-of-bounds is a no-op
     expect(moveBookmark(0, -1).map((b) => b.tn)).toEqual(['b', 'a', 'c']);
     expect(moveBookmark(2, 1).map((b) => b.tn)).toEqual(['b', 'a', 'c']);
+  });
+
+  test('search combines words, operator and exact namespace, including unscoped tags', () => {
+    setupStorage();
+    importBookmarksJson(JSON.stringify([
+      { ns: 'artist', tn: 'white rabbit', operator: '-', qualifier: 'weak' },
+      'group:white rabbit', 'rabbit', { ns: '', tn: 'artist:white rabbit' },
+    ]));
+    const items = listBookmarks();
+    expect(items.filter(matchesBookmark({ query: ' RABBIT   -WEAK:art ' }))).toEqual([items[0]!]);
+    expect(items.filter(matchesBookmark({ query: 'white', namespace: '' }))).toEqual([items[3]!]);
+    expect(items.filter(matchesBookmark({ query: 'white', namespace: 'group' }))).toEqual([items[1]!]);
+    expect(items.filter(matchesBookmark({ query: ' ' }))).toEqual(items);
+  });
+
+  test('reordering a filtered view preserves the positions of hidden bookmarks', () => {
+    setupStorage();
+    importBookmarksJson(JSON.stringify(['artist:a1','group:a2','artist:a3','artist:b4','artist:a5']));
+    const filter = { namespace: 'artist', query: ':a' };
+    const moved = moveBookmarkTo(2, 0, filter);
+    expect(moved.map(item => item.tn)).toEqual(['a5','a2','a1','b4','a3']);
+    expect(moveBookmarkTo(0, 3, filter)).toEqual(moved);
+    expect(listBookmarks()).toEqual(moved);
   });
 
   test('importBookmarksJson accepts objects and ns:tn strings with deduplication', () => {

@@ -1,3 +1,4 @@
+import { mountPagerDock, PAGER_DOCK_CSS, type ListPage } from './dock';
 import {
   isRateLimited,
   onRateLimitChange,
@@ -54,33 +55,22 @@ const HOST_LAYOUT_CSS = `
   height: 1px;
   pointer-events: none;
 }
-html[data-ehx-fw="1"] .ehx-ap-sep--top {
-  max-width: none !important;
-}
 `;
 
-const AUTOPAGER_KIT_CSS = `
+const AUTOPAGER_KIT_CSS = PAGER_DOCK_CSS + `
 .__P__-ap-sep {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 6px 12px;
-  margin: 4px 0;
-  border-radius: var(--__P__-radius);
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-card);
-  color: var(--__P__-foreground);
-  font-family: var(--__P__-font);
-  font-size: 12px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:4px 0;
+  color:var(--__P__-foreground);
+  font:600 12px/1.5 var(--__P__-font);
 }
-
-.__P__-ap-sep--top {
-  max-width: 1220px;
-  margin: 8px auto 6px;
+.__P__-ap-sep::before, .__P__-ap-sep::after {
+  content:'';
+  flex:1;
+  height:1px;
+  background:var(--__P__-border);
 }
 
 .__P__-ap-sep-link {
@@ -94,13 +84,6 @@ const AUTOPAGER_KIT_CSS = `
 .__P__-ap-sep-link:hover {
   background: var(--__P__-accent);
   text-decoration: none;
-}
-
-.__P__-ap-sep-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
 }
 
 .__P__-ap-btn {
@@ -292,18 +275,6 @@ function dispatchPageAppended(pageNum: number): void {
   );
 }
 
-interface SeparatorHandle {
-  wrapper: HTMLElement;
-  bar: HTMLElement;
-  link: HTMLAnchorElement;
-  btnTop: HTMLButtonElement;
-  btnPrev: HTMLButtonElement;
-  btnNext: HTMLButtonElement;
-  btnBottom: HTMLButtonElement;
-  btnPause: HTMLButtonElement;
-  pageNum: number;
-}
-
 function setupListAutopager(): () => void {
   const settings = loadAutopagerSettings();
   if (!settings.infiniteList) return () => {};
@@ -331,7 +302,7 @@ function setupListAutopager(): () => void {
   tableHost.insertAdjacentElement('afterend', sentinel);
 
   const loadedUrls = new Set<string>([canonicalUrl(location.href)]);
-  const separators: SeparatorHandle[] = [];
+  const pages: ListPage[] = [{ wrapper: tableHost, href: location.href }];
   const appendedItems: Element[] = [];
   const observedLinks = new Set<Element>();
 
@@ -366,153 +337,28 @@ function setupListAutopager(): () => void {
     }
   }
 
-  function updateSeparatorLabels(): void {
-    for (const sep of separators) {
-      sep.link.textContent = `${t('ap.page')} ${sep.pageNum}`;
-      sep.btnTop.textContent = t('ap.top');
-      sep.btnPrev.textContent = t('ap.prev');
-      sep.btnNext.textContent = t('ap.next');
-      sep.btnBottom.textContent = t('ap.bottom');
-      sep.btnPause.textContent = paused ? t('ap.resume') : t('ap.pause');
-      sep.btnPause.setAttribute('aria-pressed', String(paused));
-      sep.btnPause.classList.toggle('ehx-ap-btn--primary', paused);
-    }
+  const dock = mountPagerDock(pages, () => paused, () => {
+    paused = !paused;
+    dock.update();
+    if (!paused && !isDone) scheduleLoadIfVisible();
+  });
+
+  function updateSeparatorLabels() {
+    dock.update();
+    pages.forEach(({ wrapper }, index) => {
+      if (!index) return; // The first page is the native list itself.
+      const link = wrapper.querySelector('.ehx-ap-sep-link');
+      if (link) link.textContent = t('ap.page') + ' ' + (index + 1);
+    });
   }
 
-  function createSeparator(
-    num: number,
-    href: string,
-    asStandalone = false,
-  ): SeparatorHandle {
-    const link = el(
-      'a',
-      {
-        className: 'ehx-ap-sep-link',
-        href,
-      },
-      [`${t('ap.page')} ${num}`],
-    );
-
-    const btnTop = el(
-      'button',
-      {
-        type: 'button',
-        className: 'ehx-ap-btn',
-        onClick: () => {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        },
-      },
-      [t('ap.top')],
-    );
-
-    const btnPrev = el(
-      'button',
-      {
-        type: 'button',
-        className: 'ehx-ap-btn',
-        onClick: () => {
-          const idx = separators.findIndex((s) => s.pageNum === num);
-          const prev = idx > 0 ? separators[idx - 1] : undefined;
-          if (prev) {
-            prev.wrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else {
-            tableHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        },
-      },
-      [t('ap.prev')],
-    );
-
-    const btnNext = el(
-      'button',
-      {
-        type: 'button',
-        className: 'ehx-ap-btn',
-        onClick: () => {
-          const idx = separators.findIndex((s) => s.pageNum === num);
-          const next = idx >= 0 ? separators[idx + 1] : undefined;
-          if (next) {
-            next.wrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else {
-            window.scrollTo({
-              top: document.documentElement.scrollHeight,
-              behavior: 'smooth',
-            });
-          }
-        },
-      },
-      [t('ap.next')],
-    );
-
-    const btnBottom = el(
-      'button',
-      {
-        type: 'button',
-        className: 'ehx-ap-btn',
-        onClick: () => {
-          window.scrollTo({
-            top: document.documentElement.scrollHeight,
-            behavior: 'smooth',
-          });
-        },
-      },
-      [t('ap.bottom')],
-    );
-
-    const btnPause = el(
-      'button',
-      {
-        type: 'button',
-        className: paused ? 'ehx-ap-btn ehx-ap-btn--primary' : 'ehx-ap-btn',
-        onClick: () => {
-          paused = !paused;
-          updateSeparatorLabels();
-          if (!paused && !isDone) {
-            scheduleLoadIfVisible();
-          }
-        },
-      },
-      [paused ? t('ap.resume') : t('ap.pause')],
-    );
-    btnPause.setAttribute('aria-pressed', String(paused));
-
-    const bar = kitScope(
-      [
-        link,
-        el('div', { className: 'ehx-ap-sep-actions' }, [
-          btnTop,
-          btnPrev,
-          btnNext,
-          btnBottom,
-          btnPause,
-        ]),
-      ],
-      {
-        theme: 'dark',
-        className: asStandalone ? 'ehx-ap-sep ehx-ap-sep--top' : 'ehx-ap-sep',
-      },
-    );
-    bar.setAttribute('role', 'region');
-    bar.setAttribute('aria-label', `${t('ap.page')} ${num}`);
-
-    let wrapper: HTMLElement = bar;
-    if (mode !== 't' && !asStandalone) {
-      const td = el('td', { className: 'ehx-ap-sep-cell' }, [bar]);
-      td.colSpan = getTableColumnCount(container);
-      wrapper = el('tr', {}, [td]);
-    }
-
-    return {
-      wrapper,
-      bar,
-      link,
-      btnTop,
-      btnPrev,
-      btnNext,
-      btnBottom,
-      btnPause,
-      pageNum: num,
-    };
+  function createSeparator(num: number, href: string): ListPage {
+    const link = el('a', { className:'ehx-ap-sep-link', href }, [t('ap.page') + ' ' + num]);
+    const bar = kitScope([link], { theme:'dark', className:'ehx-ap-sep' });
+    if (mode === 't') return { wrapper:bar, href };
+    const td = el('td', { className:'ehx-ap-sep-cell' }, [bar]);
+    td.colSpan = getTableColumnCount(container);
+    return { wrapper:el('tr', {}, [td]), href };
   }
 
   function hasReachedMaxPages(): boolean {
@@ -700,7 +546,8 @@ function setupListAutopager(): () => void {
       loadedCount += 1;
 
       const sep = createSeparator(pageNum, targetUrl);
-      separators.push(sep);
+      pages.push(sep);
+      dock.sync();
       container.appendChild(sep.wrapper);
 
       for (const item of items) {
@@ -759,10 +606,6 @@ function setupListAutopager(): () => void {
     observer.observe(sentinel);
   }
 
-  const topSep = createSeparator(1, location.href, true);
-  separators.push(topSep);
-  tableHost.insertAdjacentElement('beforebegin', topSep.wrapper);
-
   if (nextUrl && !isDone && settings.prefetchNext) {
     startPrefetch(nextUrl);
   }
@@ -794,7 +637,8 @@ function setupListAutopager(): () => void {
     linkObserver?.disconnect();
     delete (container as { __ehxObserveLinks?: unknown }).__ehxObserveLinks;
     sentinel.remove();
-    for (const sep of separators) {
+    dock.destroy();
+    for (const sep of pages.slice(1)) {
       sep.wrapper.remove();
     }
     for (const item of appendedItems) {

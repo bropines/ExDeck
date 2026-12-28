@@ -9,10 +9,12 @@ import { enhanceAllSelects } from './customSelect';
 import { mountGalleryHero } from './galleryHero';
 import {
   SHADCN_ACCENT_IDS,
+  SHADCN_BACKDROP_IDS,
   SHADCN_PRESET_IDS,
   SHADCN_RADIUS_IDS,
   paletteCss,
   type ShadcnAccentId,
+  type ShadcnBackdropId,
   type ShadcnPresetId,
   type ShadcnRadiusId,
 } from './palette';
@@ -20,8 +22,8 @@ import { scopeCss } from './scopeCss';
 import { tagPaletteCss } from './styles/lists';
 import { loadTagSuggestSettings, TAG_COLORS_CHANGED } from '../tagSuggest/api';
 
-export { SHADCN_ACCENT_IDS, SHADCN_PRESET_IDS, SHADCN_RADIUS_IDS };
-export type { ShadcnAccentId, ShadcnPresetId, ShadcnRadiusId };
+export { SHADCN_ACCENT_IDS, SHADCN_BACKDROP_IDS, SHADCN_PRESET_IDS, SHADCN_RADIUS_IDS };
+export type { ShadcnAccentId, ShadcnBackdropId, ShadcnPresetId, ShadcnRadiusId };
 
 export const SHADCN_MODULE_ID = 'ui.shadcn';
 export const SHADCN_NAV_MODES = ['text', 'icons', 'both'] as const;
@@ -35,9 +37,13 @@ const SCOPE = `html[${ATTR}~="${FLAG}"]`;
 const BASE_STYLE_ID = 'ehx-shadcn-base';
 const PALETTE_STYLE_ID = 'ehx-shadcn-palette';
 
+export const RANGE_VIEWS = ['bars', 'dots', 'numbers', 'both'] as const;
+
 export interface ShadcnSiteSettings extends Record<string, unknown> {
   preset: ShadcnPresetId;
   accent: ShadcnAccentId;
+  rangeView: typeof RANGE_VIEWS[number];
+  backdrop: ShadcnBackdropId;
   radius: ShadcnRadiusId;
   navMode: ShadcnNavMode;
   mobileNavMode: ShadcnNavMode;
@@ -46,6 +52,8 @@ export interface ShadcnSiteSettings extends Record<string, unknown> {
 const DEFAULT_SETTINGS: ShadcnSiteSettings = {
   preset: 'zinc',
   accent: 'theme',
+  rangeView: 'bars',
+  backdrop: 'none',
   radius: 'default',
   navMode: 'text',
   mobileNavMode: 'icons',
@@ -66,6 +74,10 @@ function normalizeSettings(raw: Partial<ShadcnSiteSettings>): ShadcnSiteSettings
     accent: isOneOf(SHADCN_ACCENT_IDS, raw.accent)
       ? raw.accent
       : DEFAULT_SETTINGS.accent,
+    rangeView: isOneOf(RANGE_VIEWS, raw.rangeView) ? raw.rangeView : DEFAULT_SETTINGS.rangeView,
+    backdrop: isOneOf(SHADCN_BACKDROP_IDS, raw.backdrop)
+      ? raw.backdrop
+      : DEFAULT_SETTINGS.backdrop,
     radius: isOneOf(SHADCN_RADIUS_IDS, raw.radius)
       ? raw.radius
       : DEFAULT_SETTINGS.radius,
@@ -157,11 +169,12 @@ export function applyShadcnPalette(): void {
   if (!container) return;
 
   const settings = loadShadcnSettings();
+  document.documentElement.dataset.ehxRangeView = settings.rangeView;
   document.documentElement.setAttribute(NAV_MODE_ATTR,
     window.matchMedia(MOBILE_NAV).matches ? settings.mobileNavMode : settings.navMode);
   const { colors, galleryTagScale, galleryTagHeight } = loadTagSuggestSettings();
   const sizing = '.ehx-hero-tags { --tag-size:' + 12 * galleryTagScale / 100 + 'px; --tag-height:' + galleryTagHeight + 'px; }';
-  const key = `${settings.preset}|${settings.accent}|${settings.radius}|${sizing}|${JSON.stringify(colors)}`;
+  const key = `${settings.preset}|${settings.accent}|${settings.radius}|${settings.backdrop}|${sizing}|${JSON.stringify(colors)}`;
 
   let node = document.getElementById(
     PALETTE_STYLE_ID,
@@ -192,6 +205,7 @@ function activate(): void {
 
 function deactivate(): void {
   setFlag(false);
+  document.documentElement?.removeAttribute('data-ehx-range-view');
   document.documentElement?.removeAttribute(NAV_MODE_ATTR);
   document.getElementById(BASE_STYLE_ID)?.remove();
   document.getElementById(PALETTE_STYLE_ID)?.remove();

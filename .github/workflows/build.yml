@@ -43,6 +43,7 @@ jobs:
           name: exdeck-userscript
           path: |
             dist/exdeck.user.js
+            dist/exdeck.ru.json
             extras/ehx-preload.user.css
           if-no-files-found: error
 
@@ -65,5 +66,6 @@ jobs:
         with:
           files: |
             release-assets/dist/exdeck.user.js
+            release-assets/dist/exdeck.ru.json
             release-assets/extras/ehx-preload.user.css
           generate_release_notes: true

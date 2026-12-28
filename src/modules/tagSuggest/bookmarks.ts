@@ -35,6 +35,24 @@ export function bookmarkPrefix(item: Pick<TagBookmark, 'operator' | 'qualifier'>
   return (item.operator || '') + (item.qualifier ? item.qualifier + ':' : '');
 }
 
+export function bookmarkLabel(item: TagBookmark): string {
+  return bookmarkPrefix(item) + (item.ns ? item.ns + ':' : '') + item.tn;
+}
+
+export interface BookmarkFilter {
+  readonly namespace?: string;
+  readonly query: string;
+}
+
+export function matchesBookmark({ namespace, query }: BookmarkFilter) {
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  return (item: TagBookmark) => {
+    if (namespace !== undefined && item.ns !== namespace) return false;
+    const label = bookmarkLabel(item).toLowerCase();
+    return terms.every(term => label.includes(term));
+  };
+}
+
 function bookmarkKey(ns: string, tn: string): string {
   return JSON.stringify([normalizeNs(ns), normalizeTn(tn)]);
 }
@@ -136,22 +154,26 @@ export function moveBookmark(index: number, delta: -1 | 1): TagBookmark[] {
   return moveBookmarkTo(index, index + delta);
 }
 
-export function moveBookmarkTo(index: number, target: number): TagBookmark[] {
+export function moveBookmarkTo(index: number, target: number, filter?: BookmarkFilter): TagBookmark[] {
   const existing = listBookmarks();
+  const matches = filter ? matchesBookmark(filter) : () => true;
+  const visible = existing.filter(matches);
   if (
     !Number.isInteger(index) || !Number.isInteger(target) || index === target ||
     index < 0 ||
-    index >= existing.length ||
+    index >= visible.length ||
     target < 0 ||
-    target >= existing.length
+    target >= visible.length
   ) {
     return existing;
   }
 
-  const next = [...existing];
-  const [current] = next.splice(index, 1);
+  const [current] = visible.splice(index, 1);
   if (!current) return existing;
-  next.splice(target, 0, current);
+  visible.splice(target, 0, current);
+  // A filtered reorder changes only the occupied slots of matching bookmarks.
+  let cursor = 0;
+  const next = existing.map(item => matches(item) ? visible[cursor++]! : item);
   saveBookmarks(next);
   return next;
 }

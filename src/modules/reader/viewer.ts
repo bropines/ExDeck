@@ -16,7 +16,6 @@ import {
   lightbox,
   setActionState,
   setTooltip,
-  svgEl,
   toast,
   tooltip,
   type LightboxHandle,
@@ -55,6 +54,9 @@ import { actions, createAutoScroll, isLongPage } from './readingControls';
 import { archivePanel } from './archivePanel';
 import { deviceSettings, devicePanel, orientationKey, wakeManager, holdLoupe } from './readerDevice';
 import { readingPanel } from './readingPanel';
+import { createScrollViewport, isScrollMode, nextScrollPage } from './scrollViewport';
+import { READER_CSS } from './viewerStyles';
+import { ICONS } from './viewerIcons';
 
 const STYLE_ID = 'ehx-reader-lightbox';
 
@@ -63,397 +65,6 @@ const PLACEHOLDER_SRC =
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
   );
-
-const READER_CSS = `
-@media (max-width: 1030px) {
-  .__P__-reader-window .__P__-ui-lightbox__actions {
-    left: max(12px,env(safe-area-inset-left));
-    right: max(12px,env(safe-area-inset-right));
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    touch-action: pan-x;
-    scrollbar-width: thin;
-    gap: 5px;
-  }
-  .__P__-reader-window .__P__-ui-lightbox__actions > * { flex: none; }
-  .__P__-reader-window .__P__-ui-lightbox__actions > :last-child {
-    position:sticky; right:0; z-index:2; margin-left:auto; box-shadow:-5px 0 0 #09090b;
-  }
-  .__P__-reader-window .__P__-ui-lightbox__counter {
-    top: calc(max(16px,env(safe-area-inset-top)) + 48px);
-  }
-  .__P__-reader-window .__P__-reader-name {
-    left: auto; right:max(16px,env(safe-area-inset-right));
-    top:calc(max(16px,env(safe-area-inset-top)) + 48px);
-  }
-}
-.__P__-reader-name {left:16px;top:56px}
-.__P__-reader-status {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--__P__-border);
-  background: color-mix(in srgb, var(--__P__-card) 92%, transparent);
-  color: var(--__P__-foreground);
-  font-family: var(--__P__-font);
-  font-size: 12px;
-  font-weight: 500;
-  box-shadow: var(--__P__-shadow);
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.__P__-reader-status[hidden] {
-  display: none;
-}
-
-.__P__-reader-status--error {
-  border-color: var(--__P__-destructive);
-  color: var(--__P__-destructive);
-}
-
-/* When Scroll mode is active inside native lightbox(), keep floating chrome & hide canvas/arrows/strip */
-.__P__-reader-scroll-active .__P__-ui-zoom,
-.__P__-reader-scroll-active .__P__-ui-lightbox__nav,
-.__P__-reader-scroll-active .__P__-ui-lightbox__bottom {
-  display: none !important;
-}
-
-.__P__-lb-scroll-vp {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  display: block;
-  overflow-y: auto;
-  overflow-x: hidden;
-  box-sizing: border-box;
-  scroll-behavior: auto;
-}
-
-.__P__-lb-scroll-vp[hidden] {
-  display: none !important;
-}
-
-.__P__-lb-scroll-vp[data-layout="scroll-h"] {
-  overflow-x: auto;
-  overflow-y: hidden;
-  white-space: nowrap;
-}
-
-.__P__-lb-scroll-canvas {
-  box-sizing: border-box;
-  margin: 0 auto;
-  height: auto;
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-v"] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 58px 12px 58px;
-  width: 100%;
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-h"] {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 24px;
-  height: 100%;
-  min-width: 100%;
-  vertical-align: top;
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-h"][data-rtl="1"] {
-  direction: rtl;
-}
-
-.__P__-lb-slot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  width: 100%;
-  min-height: 85vh;
-  background: rgba(17, 17, 20, 0.55);
-  border-radius: 6px;
-  overflow: hidden;
-  direction: ltr;
-  flex: 0 0 auto;
-  box-sizing: border-box;
-  transition: max-width 150ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot {
-  max-width: var(--__P__-scroll-max-w, 100%);
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-h"] .__P__-lb-slot {
-  width: auto;
-  min-width: 65vw;
-  min-height: 0;
-  height: calc(100vh - 36px);
-  max-width: none;
-}
-
-.__P__-lb-slot--loaded {
-  min-height: 0 !important;
-  height: auto;
-  background: transparent;
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-h"] .__P__-lb-slot--loaded {
-  min-width: 0;
-  width: auto;
-  height: calc(100vh - 36px);
-}
-
-.__P__-lb-slot img {
-  display: block;
-  border-radius: 4px;
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot[data-ehx-zoom="fit"] img {
-  max-width: 100%;
-  max-height: 92vh;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-}
-.__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot[data-ehx-zoom="fit"] img[data-long] {
-  max-height: none;
-  width: min(100%, 940px);
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot:not([data-ehx-zoom="fit"]) img {
-  width: 100%;
-  height: auto;
-  max-width: 100%;
-  max-height: none;
-}
-
-.__P__-lb-scroll-canvas[data-layout="scroll-h"] .__P__-lb-slot img {
-  height: 100%;
-  width: auto;
-  max-width: none;
-  max-height: 100%;
-}
-
-.__P__-lb-placeholder {
-  font-size: 12px;
-  color: var(--__P__-muted-foreground);
-  padding: 36px 12px;
-}
-
-.__P__-lb-error {
-  color: var(--__P__-destructive);
-}
-
-.__P__-lens-panel {
-  position: fixed;
-  right: 16px;
-  top: 64px;
-  width: 310px;
-  max-height: calc(100vh - 96px);
-  overflow-y: auto;
-  z-index: 25;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--__P__-border);
-  background: color-mix(in srgb, var(--__P__-card) 94%, transparent);
-  backdrop-filter: blur(12px);
-  color: var(--__P__-foreground);
-  box-shadow: var(--__P__-shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-family: var(--__P__-font);
-  font-size: 12px;
-  box-sizing: border-box;
-}
-
-.__P__-lens-panel[hidden] {
-  display: none !important;
-}
-.__P__-reading-panel {
-  width: min(330px, calc(100vw - 32px));
-  max-height: calc(100dvh - 82px);
-  overscroll-behavior: contain;
-  gap: 8px;
-}
-.__P__-reading-panel > * { flex-shrink: 0; }
-.__P__-reading-panel .__P__-key-binding { min-width: 90px; }
-.__P__-reading-hint { color: var(--__P__-muted-foreground); line-height: 1.4; }
-
-.__P__-lens-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.__P__-lens-panel-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.__P__-lens-panel-btn {
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  padding: 0;
-}
-
-.__P__-lens-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.__P__-lens-group h4 {
-  margin: 2px 0 0;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--__P__-muted-foreground);
-}
-
-.__P__-lens-row {
-  transition: opacity 120ms ease;
-}
-
-.__P__-lens-row--inactive {
-  opacity: 0.42;
-}
-
-.__P__-lens-row--check {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.__P__-lens-row--range {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-`;
-
-function iconSvg(
-  shapes: ReadonlyArray<
-    readonly [keyof SVGElementTagNameMap, Record<string, string | number>]
-  >,
-): SVGSVGElement {
-  const node = svgEl('svg', {
-    width: 16,
-    height: 16,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  });
-  for (const [tag, attrs] of shapes) {
-    node.appendChild(svgEl(tag, attrs));
-  }
-  return node;
-}
-
-const ICONS = {
-  keyboard: () => iconSvg([
-    ['rect', { x: 2, y: 5, width: 20, height: 14, rx: 2 }],
-    ['path', { d: 'M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8' }],
-  ]),
-  pause: () => iconSvg([['path', { d: 'M8 5v14M16 5v14', 'stroke-width': 4 }]]),
-  double: () =>
-    iconSvg([
-      ['path', { d: 'M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2z' }],
-      ['path', { d: 'M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z' }],
-    ]),
-  offset: () =>
-    iconSvg([
-      ['path', { d: 'M5 12h14' }],
-      ['path', { d: 'M12 5v14' }],
-    ]),
-  scrollV: () =>
-    iconSvg([
-      ['rect', { x: 4, y: 3, width: 9, height: 8, rx: 1.5 }],
-      ['rect', { x: 4, y: 13, width: 9, height: 8, rx: 1.5 }],
-      ['path', { d: 'M18 4v16' }],
-      ['path', { d: 'm15 17 3 3 3-3' }],
-    ]),
-  scrollH: () =>
-    iconSvg([
-      ['rect', { x: 3, y: 4, width: 8, height: 9, rx: 1.5 }],
-      ['rect', { x: 13, y: 4, width: 8, height: 9, rx: 1.5 }],
-      ['path', { d: 'M4 18h16' }],
-      ['path', { d: 'm17 15 3 3-3 3' }],
-    ]),
-  translate: () =>
-    iconSvg([
-      ['path', { d: 'm5 8 6 6' }],
-      ['path', { d: 'm4 14 6-6 2-3' }],
-      ['path', { d: 'M2 5h12' }],
-      ['path', { d: 'M7 2h1' }],
-      ['path', { d: 'm22 22-5-10-5 10' }],
-      ['path', { d: 'M14 18h6' }],
-    ]),
-  sliders: () =>
-    iconSvg([
-      ['line', { x1: 4, y1: 21, x2: 4, y2: 14 }],
-      ['line', { x1: 4, y1: 10, x2: 4, y2: 3 }],
-      ['line', { x1: 12, y1: 21, x2: 12, y2: 12 }],
-      ['line', { x1: 12, y1: 8, x2: 12, y2: 3 }],
-      ['line', { x1: 20, y1: 21, x2: 20, y2: 16 }],
-      ['line', { x1: 20, y1: 12, x2: 20, y2: 3 }],
-      ['line', { x1: 1, y1: 14, x2: 7, y2: 14 }],
-      ['line', { x1: 9, y1: 8, x2: 15, y2: 8 }],
-      ['line', { x1: 17, y1: 16, x2: 23, y2: 16 }],
-    ]),
-  wheel: () =>
-    iconSvg([
-      ['rect', { x: 6, y: 2, width: 12, height: 20, rx: 6 }],
-      ['line', { x1: 12, y1: 6, x2: 12, y2: 10 }],
-    ]),
-  rtl: () =>
-    iconSvg([
-      ['path', { d: 'm17 2 4 4-4 4' }],
-      ['path', { d: 'M3 11v-1a4 4 0 0 1 4-4h14' }],
-      ['path', { d: 'm7 22-4-4 4-4' }],
-      ['path', { d: 'M21 13v1a4 4 0 0 1-4 4H3' }],
-    ]),
-  reload: () =>
-    iconSvg([
-      ['path', { d: 'M21 12a9 9 0 1 1-2.64-6.36' }],
-      ['path', { d: 'M21 3v6h-6' }],
-    ]),
-  external: () =>
-    iconSvg([
-      ['path', { d: 'M15 3h6v6' }],
-      ['path', { d: 'M10 14 21 3' }],
-      ['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }],
-    ]),
-  download: () =>
-    iconSvg([
-      ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }],
-      ['polyline', { points: '7 10 12 15 17 10' }],
-      ['line', { x1: 12, y1: 15, x2: 12, y2: 3 }],
-    ]),
-};
 
 function loadHtmlImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -536,11 +147,9 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   let manualMode = device[orientationKey()]!=='default';
   const ru = resolveLang() === 'ru';
   const controlsTitle = ru ? 'Управление чтением' : 'Reading controls';
-  const slideLabel = ru ? 'Слайд-шоу' : 'Slideshow';
+  const slideLabel = t('reader.slideshow');
   let panel: ReturnType<typeof readingPanel> | undefined;
   let controlsBtn: HTMLButtonElement | null = null;
-
-  const isScrollMode = (m: ReaderViewMode) => m === 'scroll-v' || m === 'scroll-h';
 
   const items: LightboxItem<ReaderPageEntry>[] = resolver.pages.map(toLightboxItem);
   const clampedStart = Math.max(0, Math.min(items.length - 1, opts.startIndex));
@@ -571,9 +180,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   const loadingSlots = new Set<number>();
   const failedSlots = new Set<number>();
   const translatingSlots = new Set<number>();
-  const visibleIndices = new Set<number>();
   let scrollPumping = false;
-  let scrollObserving = false;
   let scrollBuilt = false;
 
   let box: LightboxHandle<ReaderPageEntry> | null = null;
@@ -590,6 +197,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   let editor: ReturnType<typeof openLensEditor> | undefined;
   // The lightbox swallows keydown events during window capture, before the textarea.
   const editorKeys = (ev: KeyboardEvent) => {
+    if (autoCache?.handleKey(ev)) return;
     if (isFolderPanelOpen() && !ev.isComposing) {
       ev.stopImmediatePropagation();
       if (ev.key==='Escape') {ev.preventDefault();closeFolderPanel()}
@@ -758,29 +366,13 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     scrollPumping = true;
     try {
       while (!disposed && isScrollMode(viewMode) && !isRateLimited()) {
-        const lookahead = getRateLimitProfile() === 'safe' ? 0 : 2;
-        const candidates = new Set<number>([currentScrollIdx, ...visibleIndices]);
-        for (let d = 1; d <= lookahead; d += 1) {
-          const next = currentScrollIdx + d;
-          if (next < resolver.pages.length) candidates.add(next);
-        }
-        const pending = Array.from(candidates)
-          .filter(
-            (i) =>
-              i >= 0 &&
-              i < resolver.pages.length &&
-              Math.abs(i - currentScrollIdx) <= 3 &&
-              !failedSlots.has(i) &&
-              !slotImgs.has(i) &&
-              !loadingSlots.has(i),
-          )
-          .sort((a, b) => {
-            const aAhead = a >= currentScrollIdx ? 0 : 1;
-            const bAhead = b >= currentScrollIdx ? 0 : 1;
-            if (aAhead !== bAhead) return aAhead - bAhead;
-            return Math.abs(a - currentScrollIdx) - Math.abs(b - currentScrollIdx);
-          });
-        const nextIdx = pending[0];
+        const nextIdx = nextScrollPage({
+          current: currentScrollIdx,
+          count: resolver.pages.length,
+          visible: viewport.visible,
+          safe: getRateLimitProfile() === 'safe',
+          available: (i) => !failedSlots.has(i) && !slotImgs.has(i) && !loadingSlots.has(i),
+        });
         if (nextIdx === undefined) break;
         await loadSlot(nextIdx);
         void resolver.loadMoreThumbPagesIfNeeded(nextIdx).then((added) => {
@@ -795,57 +387,13 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     }
   };
 
-  const visibilityObserver = new IntersectionObserver(
-    (entries) => {
-      for (const obs of entries) {
-        const idx = Number.parseInt(
-          (obs.target as HTMLElement).dataset.ehxIdx || '-1',
-          10,
-        );
-        if (idx < 0) continue;
-        if (obs.isIntersecting) {
-          visibleIndices.add(idx);
-          failedSlots.delete(idx);
-        } else visibleIndices.delete(idx);
-      }
-      if (isScrollMode(viewMode) && visibleIndices.size > 0) {
-        void pumpScrollLoads();
-      }
-    },
-    { root: scrollVp, rootMargin: '250px 250px', threshold: 0.01 },
-  );
-
-  const inViewport = new Set<number>();
-  const currentObserver = new IntersectionObserver(
-    (entries) => {
-      if (!isScrollMode(viewMode)) return;
-      for (const obs of entries) {
-        const idx = Number.parseInt(
-          (obs.target as HTMLElement).dataset.ehxIdx || '-1',
-          10,
-        );
-        if (idx < 0) continue;
-        if (obs.isIntersecting) inViewport.add(idx);
-        else inViewport.delete(idx);
-      }
-      // Tall strips may never hit a 35% intersection ratio. Count visible pixels
-      // so that a sliver of the next page doesn't steal progress or pause playback.
-      const horizontal = viewMode === 'scroll-h';
-      const bounds = scrollVp.getBoundingClientRect();
-      let idx = currentScrollIdx;
-      let best = 0;
-      for (const candidate of inViewport) {
-        const rect = slotNodes[candidate]?.getBoundingClientRect();
-        if (!rect) continue;
-        const visible = horizontal
-          ? Math.min(bounds.right, rect.right) - Math.max(bounds.left, rect.left)
-          : Math.min(bounds.bottom, rect.bottom) - Math.max(bounds.top, rect.top);
-        if (visible > best) {
-          best = visible;
-          idx = candidate;
-        }
-      }
-      if (!best) return;
+  const viewport = createScrollViewport({
+    root: scrollVp,
+    slots: slotNodes,
+    mode: () => viewMode,
+    onEnter: (idx) => failedSlots.delete(idx),
+    onVisible: pumpScrollLoads,
+    onCurrent(idx) {
       currentScrollIdx = idx;
       syncFloatingCounter(idx);
       const entry = resolver.pages[idx];
@@ -853,8 +401,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       if (entry) scheduleProgress(entry.page);
       void pumpScrollLoads();
     },
-    { root: scrollVp, threshold: [0, 0.35, 0.5, 0.65] },
-  );
+  });
 
   const appendScrollSlots = () => {
     for (let i = slotNodes.length; i < resolver.pages.length; i += 1) {
@@ -878,10 +425,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       );
       slotNodes.push(slot);
       scrollCanvas.appendChild(slot);
-      if (scrollObserving) {
-        visibilityObserver.observe(slot);
-        currentObserver.observe(slot);
-      }
+      viewport.observe(slot);
     }
   };
 
@@ -922,13 +466,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     requestAnimationFrame(() => {
       if (disposed || !isScrollMode(viewMode)) return;
       if (target) target.scrollIntoView({ block: 'start', inline: 'center' });
-      if (!scrollObserving) {
-        scrollObserving = true;
-        for (const slot of slotNodes) {
-          visibilityObserver.observe(slot);
-          currentObserver.observe(slot);
-        }
-      }
+      viewport.start();
       if (translateMode) {
         void translateSlotIfNeeded(currentScrollIdx);
         void translateSlotIfNeeded(currentScrollIdx + 1);
@@ -957,7 +495,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       renderToken += 1;
       activateScrollMode(anchorIdx);
     } else {
-      inViewport.clear();
+      viewport.clearCurrent();
       syncModeUI();
       if (box && box.isOpen()) {
         if (prevScroll) {
@@ -1209,6 +747,24 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     if (!isScrollMode(viewMode)) setViewMode('scroll-v', false);
     auto.start();
   };
+  const jump = (idx: number) => {
+    if (disposed || !resolver.pages[idx]) return;
+    if (!isScrollMode(viewMode)) return box?.go(idx);
+    currentScrollIdx = idx;
+    slotNodes[idx]?.scrollIntoView({ block: 'start', inline: 'center' });
+  };
+  const jumpToPage = (page: number) => {
+    if (disposed) return;
+    // A reader opened from a later thumbnail sheet need not begin on page 1.
+    const idx = resolver.pages.findIndex(entry => entry.page === page);
+    if (idx === -1) {
+      toast({ title: ru
+        ? `Страница ${page} пока недоступна в этой сессии чтения`
+        : `Page ${page} is not available in this reading session yet` });
+      return;
+    }
+    jump(idx);
+  };
   const toggleControls = () => {
     if (auto.running()) return auto.stop();
     if (panel) return panel.close();
@@ -1243,11 +799,6 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       const url=getGallerySessionCache(entry.gid).pages.get(entry.page)?.resolvedSrc||entry.resolvedSrc||'';
       if(url||blob)return {url,name:entry.filename,blob};
     },ru);
-    const jump=(idx:number)=>{
-      if (!isScrollMode(viewMode)) return box?.go(idx);
-      currentScrollIdx = idx;
-      slotNodes[idx]?.scrollIntoView({block:'start',inline:'center'});
-    };
     const gifIndex=nextGif(resolver.pages,currentIndex());
     const gif=button({label:(ru?'Следующий GIF':'Next GIF')+' · #'+resolver.pages[gifIndex]?.page,
       variant:'outline',size:'sm',onClick:()=>{panel?.close();jump(gifIndex)}});
@@ -1280,7 +831,12 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     preload: 0,
     loop: false,
     counter: true,
-    labels: { position: oneBased => position(oneBased - 1), slideshow:slideLabel },
+    labels: {
+      position: oneBased => position(oneBased - 1),
+      slideshow: slideLabel, zoomIn: t('reader.zoomIn'), zoomOut: t('reader.zoomOut'),
+      rotate: t('reader.rotate'), fullscreen: t('reader.fullscreen'), retry: t('common.retry'),
+      thumbnails: t('reader.thumbnails'),
+    },
     thumbnails: settings.showThumbnails && items.some((it) => !!it.thumb),
     animate: settings.animations,
     controls: ['zoom', 'rotate', 'fullscreen', 'slideshow'],
@@ -1345,7 +901,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
 
       const editTitle = ru ? 'Правка перевода' : 'Edit translation';
       editBtn = tooltip(button({
-        icon:iconSvg([['path',{d:'M4 20l4-1L21 6l-3-3L5 16zM15 6l3 3'}]]),
+        icon: ICONS.edit(),
         variant:'secondary', size:'icon', ariaLabel:editTitle,
         onClick:() => {
           const root = box?.element();
@@ -1539,7 +1095,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
         root.classList.add('ehx-reader-window');
         root.append(filename);
         if (source && settings.autoCache && settings.cacheImages) {
-          autoCache=mountAutoCache(root,source,settings.cacheAhead);
+          autoCache = mountAutoCache(root, source, settings.cacheAhead, jumpToPage);
           autoCache.go(resolver.pages[clampedStart]!.page);
         }
         holdLoupe(root,handle.view()?.canvas,device,signal);
@@ -1548,16 +1104,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       let anchor={idx:currentScrollIdx,fraction:0.5};
       const capture=()=>{
         if(!isScrollMode(viewMode) || orientationKey()!==orientation) return;
-        const bounds=scrollVp.getBoundingClientRect();
-        const horizontal=viewMode==='scroll-h';
-        const center=horizontal?bounds.left+bounds.width/2:bounds.top+bounds.height/2;
-        for(const idx of inViewport) {
-          const rect=slotNodes[idx]?.getBoundingClientRect();
-          if(!rect) continue;
-          const extent=horizontal?rect.width:rect.height;
-          const fraction=(center-(horizontal?rect.left:rect.top))/extent;
-          if(fraction>=0 && fraction<=1) { anchor={idx,fraction}; break; }
-        }
+        anchor = viewport.centerAnchor() ?? anchor;
       };
       scrollVp.addEventListener('scroll',capture,{signal,passive:true});
       matchMedia('(orientation: portrait)').addEventListener('change',()=>{
@@ -1565,7 +1112,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
         const wasScroll=isScrollMode(viewMode);
         const oldMode=viewMode;
         const prev=anchor;
-        if(wasScroll && inViewport.has(prev.idx)) currentScrollIdx=prev.idx;
+        if(wasScroll && viewport.contains(prev.idx)) currentScrollIdx=prev.idx;
         manualMode=device[orientation]!=='default';
         const next=orientationMode();
         if(next!==viewMode) setViewMode(next,false);
@@ -1636,7 +1183,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
           if (!translateMode || disposed) return;
           if (isScrollMode(viewMode)) {
             if (!draft) {
-              const targets = new Set<number>([currentScrollIdx, ...visibleIndices]);
+              const targets = new Set<number>([currentScrollIdx, ...viewport.visible]);
               for (const idx of targets) void translateSlotIfNeeded(idx, true);
             }
           } else {
@@ -1753,8 +1300,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       lensPanelEl = null;
       lensPanelOpen = false;
       peekingOriginal = false;
-      visibilityObserver.disconnect();
-      currentObserver.disconnect();
+      viewport.disconnect();
       scrollVp.remove();
       if (progressTimer !== null) {
         clearTimeout(progressTimer);

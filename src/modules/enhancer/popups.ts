@@ -376,7 +376,7 @@ function buildTorrentsContent(
   const ettTable = doc.querySelector<HTMLTableElement>('#ett');
   if (ettTable) {
     const titleText =
-      doc.querySelector('#torrentinfo h1')?.textContent?.trim() || 'Torrent';
+      doc.querySelector('#torrentinfo h1')?.textContent?.trim() || t('torrent.title');
 
     const stats = new Map<string, string>();
     for (const row of Array.from(ettTable.querySelectorAll('tr'))) {
@@ -419,12 +419,12 @@ function buildTorrentsContent(
     const cardChildren: Array<Node | null> = [
       el('div', { className: 'ehx-pop-torrent-name', textContent: titleText }),
       el('div', { className: 'ehx-pop-stat-grid' }, [
-        buildStatCell('Size', stats.get('size') ?? '—'),
-        buildStatCell('Seeds', seedsVal, seedsNum > 0 ? 'ok' : 'zero'),
-        buildStatCell('DLers', stats.get('dlers') ?? '0'),
-        buildStatCell('Posted', stats.get('posted') ?? '—'),
-        buildStatCell('Uploader', stats.get('uploader') ?? '—'),
-        buildStatCell('Completes', stats.get('completes') ?? '0'),
+        buildStatCell(t('torrent.size'), stats.get('size') ?? '—'),
+        buildStatCell(t('torrent.seeds'), seedsVal, seedsNum > 0 ? 'ok' : 'zero'),
+        buildStatCell(t('torrent.dlers'), stats.get('dlers') ?? '0'),
+        buildStatCell(t('torrent.posted'), stats.get('posted') ?? '—'),
+        buildStatCell(t('torrent.uploader'), stats.get('uploader') ?? '—'),
+        buildStatCell(t('torrent.completes'), stats.get('completes') ?? '0'),
       ]),
     ];
 
@@ -437,7 +437,7 @@ function buildTorrentsContent(
     if (primaryUrl) {
       actions.appendChild(
         button({
-          label: 'Download .torrent',
+          label: t('torrent.download'),
           href: primaryUrl,
           target: '_blank',
           variant: 'default',
@@ -449,7 +449,7 @@ function buildTorrentsContent(
     if (redistributableUrl && redistributableUrl !== primaryUrl) {
       actions.appendChild(
         button({
-          label: 'Redistributable',
+          label: t('torrent.redistribute'),
           href: redistributableUrl,
           target: '_blank',
           variant: 'outline',
@@ -477,7 +477,7 @@ function buildTorrentsContent(
       cardChildren.push(
         el('p', {
           className: 'ehx-pop-hint',
-          textContent: 'Personalized tracks your stats · Redistributable is shareable',
+          textContent: t('torrent.hint'),
         }),
       );
     }
@@ -487,7 +487,7 @@ function buildTorrentsContent(
       if (gParams.baseUrl && onNavigate) {
         footer.appendChild(
           button({
-            label: 'All gallery torrents',
+            label: t('torrent.all'),
             variant: 'ghost',
             size: 'sm',
             onClick: () => onNavigate(gParams.baseUrl!),
@@ -499,7 +499,7 @@ function buildTorrentsContent(
       if (gParams.gid && gParams.token) {
         footer.appendChild(
           button({
-            label: 'Open gallery ↗',
+            label: t('torrent.gallery'),
             href: `${location.origin}/g/${gParams.gid}/${gParams.token}/`,
             target: '_blank',
             variant: 'ghost',
@@ -535,7 +535,7 @@ function buildTorrentsContent(
     if (!link) continue;
 
     const href = extractPreferredTorrentUrl(link, sourceUrl);
-    const title = link.textContent?.trim() || 'Torrent';
+    const title = link.textContent?.trim() || t('torrent.title');
     const hash = extractMagnetFromUrl(href ?? '')?.split(':').pop() ?? '';
     if (hash && gParams.gid) rememberTorrent(String(gParams.gid),{name:title,hash});
     const gtid =
@@ -551,20 +551,20 @@ function buildTorrentsContent(
     const uploader = pick(/Uploader:\s*(\S+)/i);
 
     const pills = el('div', { className: 'ehx-pop-pills' });
-    if (size) pills.appendChild(buildStatPill('Size', size));
+    if (size) pills.appendChild(buildStatPill(t('torrent.size'), size));
     if (seeds !== null) {
-      pills.appendChild(buildStatPill('Seeds', seeds, (Number.parseInt(seeds, 10) || 0) > 0));
+      pills.appendChild(buildStatPill(t('torrent.seeds'), seeds, (Number.parseInt(seeds, 10) || 0) > 0));
     }
-    if (peers !== null) pills.appendChild(buildStatPill('Peers', peers));
-    if (dls !== null) pills.appendChild(buildStatPill('DLs', dls));
-    if (uploader) pills.appendChild(buildStatPill('By', uploader));
-    if (posted) pills.appendChild(buildStatPill('Posted', posted));
+    if (peers !== null) pills.appendChild(buildStatPill(t('torrent.peers'), peers));
+    if (dls !== null) pills.appendChild(buildStatPill(t('torrent.dls'), dls));
+    if (uploader) pills.appendChild(buildStatPill(t('torrent.by'), uploader));
+    if (posted) pills.appendChild(buildStatPill(t('torrent.posted'), posted));
 
     const actions = el('div', { className: 'ehx-pop-actions' });
     if (href) {
       actions.appendChild(
         button({
-          label: 'Download .torrent',
+          label: t('torrent.download'),
           href,
           target: '_blank',
           variant: 'default',
@@ -597,7 +597,7 @@ function buildTorrentsContent(
       const detailUrl = `${gParams.baseUrl}&gtid=${encodeURIComponent(gtid)}`;
       actions.appendChild(
         button({
-          label: 'Details',
+          label: t('torrent.details'),
           variant: 'ghost',
           size: 'sm',
           onClick: () => onNavigate(detailUrl),
@@ -752,7 +752,7 @@ function buildArchiveContent(
         if (!href) continue;
         actions.appendChild(
           button({
-            label: a.textContent?.trim() || 'Open',
+            label: a.textContent?.trim() || t('common.open'),
             href,
             target: '_blank',
             variant: 'outline',
@@ -894,7 +894,7 @@ export function mountPopups(
     iframe.setAttribute('loading', 'eager');
     const footer = el('div', { className: 'ehx-pop-frame-footer' }, [
       button({
-        label: 'Open in new tab',
+        label: t('common.newTab'),
         href: url,
         target: '_blank',
         variant: 'outline',

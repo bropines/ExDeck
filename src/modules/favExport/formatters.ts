@@ -37,7 +37,7 @@ const CSV_HEADERS = [
   'tags',
 ] as const;
 
-const PAGES_RE = /(\d+)\s+pages?\b/i;
+const PAGES_RE = /(\d+)\s+(?:pages?\b|страниц[аы]?)/i;
 const FAVORITED_DATE_RE =
   /Favorited:\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?)/i;
 const FAVCAT_INDEX_RE = /favcat=(\d)/i;

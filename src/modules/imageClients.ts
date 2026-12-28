@@ -33,7 +33,8 @@ export function imageClients(current:()=>PageImage|undefined,ru:boolean){
     status.setAttribute('role','status');
     const eagle=input({ariaLabel:'Eagle'});
     const aria=input({ariaLabel:'aria2'});
-    const token=input({type:'password',ariaLabel:'RPC secret',placeholder:'RPC secret',autocomplete:'off'});
+    const secretLabel=ru?'Секрет RPC':'RPC secret';
+    const token=input({type:'password',ariaLabel:secretLabel,placeholder:secretLabel,autocomplete:'off'});
     eagle.value=readStored('clients.eagle','http://127.0.0.1:41595');
     aria.value=readStored('clients.aria2','http://127.0.0.1:6800');
     const l=(en:string,r:string)=>ru?r:en;

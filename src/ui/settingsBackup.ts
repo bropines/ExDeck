@@ -1,3 +1,4 @@
+import { SITE_LANGUAGE_KEY, SITE_LOCALE, siteLanguage } from '@/modules/siteLocale/settings';
 import { getRateLimitProfile } from '@/core/queue';
 import { listModules } from '@/core/registry';
 import { deviceSettings } from '@/modules/reader/readerDevice';
@@ -16,7 +17,7 @@ import { ENHANCER_MODULE_ID, loadEnhancerSettings } from '@/modules/enhancer/set
 import { CACHE_DEFAULTS, loadReaderSettings, normalizeReaderSettings, READER_MODULE_ID } from '@/modules/reader/settings';
 import {
   loadShadcnSettings, SHADCN_MODULE_ID, SHADCN_ACCENT_IDS, SHADCN_NAV_MODES,
-  SHADCN_PRESET_IDS, SHADCN_RADIUS_IDS,
+  SHADCN_PRESET_IDS, SHADCN_RADIUS_IDS, SHADCN_BACKDROP_IDS, RANGE_VIEWS,
 } from '@/modules/shadcnSite';
 import { loadTagSuggestSettings, TAG_SUGGEST_MODULE_ID } from '@/modules/tagSuggest/api';
 import { listBookmarks, MAX_BOOKMARKS } from '@/modules/tagSuggest/bookmarks';
@@ -42,7 +43,7 @@ function snapshot() {
       localSets: readSets(),
     },
     format: FORMAT, version: VERSION,
-    language: getLangPref(), dock: getDockPosition(), profile: getRateLimitProfile(),
+    siteLanguage: siteLanguage(), language: getLangPref(), dock: getDockPosition(), profile: getRateLimitProfile(),
     modules: Object.fromEntries(modules.filter(m => !m.locked).map(m => [m.id, m.enabled])),
     hidden: modules.filter(m => Array.isArray(hidden) && hidden.includes(m.id)).map(m => m.id),
     appearance: loadShadcnSettings(), autopager: loadAutopagerSettings(),
@@ -89,7 +90,17 @@ export function parseBackup(text: string): Backup {
   const data = JSON.parse(text) as Backup;
   object(data);
   const sample = snapshot();
+  object(data.modules);
+  if (!Object.hasOwn(data, 'siteLanguage')) {
+    data.siteLanguage = 'follow';
+    if (Object.hasOwn(sample.modules, SITE_LOCALE) && !Object.hasOwn(data.modules, SITE_LOCALE))
+      data.modules[SITE_LOCALE] = false;
+  }
+  check(['follow', 'ru'].includes(data.siteLanguage));
   if (!Object.hasOwn(data,'extras')) Object.assign(data,{extras:sample.extras});
+  object(data.appearance);
+  if (!Object.hasOwn(data.appearance, 'rangeView')) data.appearance.rangeView = 'bars';
+  if (!Object.hasOwn(data.appearance, 'backdrop')) data.appearance.backdrop = 'none';
   // Older exports have no background cache controls. Never opt them in on import.
   object(data.reader);
   if (Object.keys(CACHE_DEFAULTS).every(key => !Object.hasOwn(data.reader, key))) {
@@ -134,6 +145,8 @@ export function parseBackup(text: string): Backup {
   check(SHADCN_PRESET_IDS.includes(ui.preset) && SHADCN_ACCENT_IDS.includes(ui.accent));
   check(SHADCN_RADIUS_IDS.includes(ui.radius) && SHADCN_NAV_MODES.includes(ui.navMode));
   check(SHADCN_NAV_MODES.includes(ui.mobileNavMode));
+  check(RANGE_VIEWS.includes(ui.rangeView));
+  check(SHADCN_BACKDROP_IDS.includes(ui.backdrop));
   unchanged(data.autopager, normalizeAutopagerSettings(data.autopager));
   unchanged(data.reader, normalizeReaderSettings(data.reader));
   const lang = /^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8}){0,2}$/;
@@ -196,7 +209,7 @@ export function exportBackup(): string {
 export function restoreBackup(text: string) {
   const data = parseBackup(text);
   const writes: [string, unknown][] = [
-    ['core.lang', data.language], ['core.dockPosition', data.dock], ['core.queue.profile', data.profile],
+    [SITE_LANGUAGE_KEY, data.siteLanguage], ['core.lang', data.language], ['core.dockPosition', data.dock], ['core.queue.profile', data.profile],
     ['nav.order.desktop',data.extras.desktop], ['nav.order.mobile',data.extras.mobile],
     ['tracker.localFilters',data.extras.filters],
     ['mod.' + READER_MODULE_ID + '.device',data.extras.device],

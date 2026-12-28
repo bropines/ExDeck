@@ -81,7 +81,7 @@ export function archiveQueueButton(selectedKeys:()=>Set<string>){
       if(!keys.length)list.append(el('small',{textContent:t('No pending galleries','Нет галерей в очереди')}));
       for(const id of keys){
         const {gid,token}=parseKey(id)!;
-        const row=el('div'),link=el('a',{textContent:'Gallery #'+gid});
+        const row=el('div'),link=el('a',{textContent:t('Gallery #','Галерея №')+gid});
         link.href='/g/'+gid+'/'+token+'/';link.target='_blank';link.rel='noopener noreferrer';
         row.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--ehx-secondary);border-radius:8px';
         const del=button({label:t('Remove','Убрать'),variant:'ghost',size:'sm',onClick:()=>{remove(id);refresh()}});

@@ -1,3 +1,4 @@
+import { siteLocaleModule } from './siteLocale';
 import type { EhxModule } from '@/core/types';
 import { authModule } from './auth';
 import { shadcnSiteModule } from './shadcnSite';
@@ -19,4 +20,5 @@ export const BUILTIN_MODULES: readonly EhxModule[] = [
   enhancerModule,
   readerModule,
   favExportModule,
+  siteLocaleModule,
 ];

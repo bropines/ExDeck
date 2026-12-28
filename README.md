@@ -17,6 +17,12 @@ Modular Tampermonkey userscript suite & UI overhaul for ExHentai / E-Hentai buil
 3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
 4. Optional: enable **Allow in Incognito** in Tampermonkey settings to sync credentials, visited history, filters, and tag bookmarks across normal and incognito windows.
 
+## What's new in 2.5.2
+
+- Choose the site language separately from the ExDeck interface in General. Keep the original site, follow ExDeck, or select Russian. Category names, gallery titles and tag values stay unchanged. The userscript manager installs the matching Russian JSON dictionary with each release.
+- In Appearance, choose bars, dots, numbers or a combined search range. Bars are the default. Preview tag sizing and choose a page backdrop.
+- Use the floating page number to open or collapse scrolling controls. Gallery history and selection have their own side panel. In selection mode, Ctrl-click individual cards and Shift-click to select a range.
+
 ## What's new in 2.5.1
 
 - Copy any tag on a gallery page, including tags after the first one in a row. Use the star beside a tag on gallery pages and lists to add or remove it from ExDeck bookmarks.

@@ -283,7 +283,7 @@ function buildHero(
       starsWrap = document.createElement('div');
       starsWrap.className = 'ehx-hero-stars';
       starsWrap.setAttribute('role', 'group');
-      starsWrap.setAttribute('aria-label', 'Rate gallery');
+      starsWrap.setAttribute('aria-label', t('hero.rate'));
 
       for (let i = 0; i < 5; i += 1) {
         const star = document.createElement('span');
@@ -370,7 +370,7 @@ function buildHero(
         const badgeEl = document.createElement('span');
         badgeEl.className = `ehx-hero-rating-badge ehx-hero-rating-badge--${result.tier}`;
         badgeEl.textContent = `${tierLabel(result.tier)} · ${ratioStr}x`;
-        badgeEl.title = `Favs / Ratings = ${favCount} / ${ratingCount} (${ratioStr})`;
+        badgeEl.title = `${t('hero.ratio')} = ${favCount} / ${ratingCount} (${ratioStr})`;
         ratingCluster.appendChild(badgeEl);
       }
     }
@@ -583,7 +583,7 @@ function buildHero(
     const searchLink = document.createElement('a');
     searchLink.className = 'ehx-tag-pop-btn';
     searchLink.href = nativeAnchor.href;
-    searchLink.textContent = 'Search';
+    searchLink.textContent = t('kit.search');
     searchLink.addEventListener('click', () => {
       closeTagPopover();
     });
@@ -618,7 +618,7 @@ function buildHero(
 
     proxyTagMenuAction('a[onclick*="tag_vote_up"]', '+1', 'ehx-tag-pop-btn--up');
     proxyTagMenuAction('a[onclick*="tag_vote_down"]', '-1', 'ehx-tag-pop-btn--dn');
-    proxyTagMenuAction('a[onclick*="tag_define"]', 'Define');
+    proxyTagMenuAction('a[onclick*="tag_define"]', t('tag.define'));
 
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
@@ -642,7 +642,7 @@ function buildHero(
     closeBtn.type = 'button';
     closeBtn.className = 'ehx-tag-pop-btn';
     closeBtn.textContent = '×';
-    closeBtn.ariaLabel = 'Close';
+    closeBtn.ariaLabel = t('common.close');
     closeBtn.addEventListener('click', closeTagPopover);
     popover.appendChild(closeBtn);
 
@@ -738,7 +738,7 @@ function buildHero(
     const tagSubmit = document.createElement('button');
     tagSubmit.type = 'submit';
     tagSubmit.className = 'ehx-hero-btn';
-    tagSubmit.textContent = 'Tag';
+    tagSubmit.textContent = t('tag.add');
 
     tagForm.addEventListener('submit', (e) => {
       e.preventDefault();

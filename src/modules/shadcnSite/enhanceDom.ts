@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { enhanceAccountPage } from './accountPages';
 import { enhanceNativeBounty } from './nativeBounty';
 import { enhanceCommentList } from './commentList';
@@ -11,6 +12,7 @@ import { mountEncounters } from './encounters';
 import type { PageType } from '@/core/types';
 import { enhanceReaderPage } from './readerPage';
 import { mountBookmarkMarkers } from './bookmarkMarkers';
+import { enhanceRangeBar } from './rangeBar';
 
 function stripStrayBrackets(): () => void {
   const originals = new Map<Text, string>();
@@ -242,10 +244,10 @@ function enhanceFileSearch(): () => void {
     copy.className = 'ehx-fs-copy';
     const title = document.createElement('div');
     title.className = 'ehx-fs-title';
-    title.textContent = 'Drop image, paste (Ctrl+V), or click to browse';
+    title.textContent = t('fs.drop');
     const sub = document.createElement('div');
     sub.className = 'ehx-fs-sub';
-    sub.textContent = 'Exact & similarity lookup across public galleries';
+    sub.textContent = t('fs.match');
     copy.appendChild(title);
     copy.appendChild(sub);
 
@@ -282,8 +284,8 @@ function enhanceFileSearch(): () => void {
         // Fallback when DataTransfer assignment is restricted
       }
       const sizeKb = Math.max(1, Math.round(file.size / 1024));
-      title.textContent = `${file.name || 'clipboard-image'} (${sizeKb} KB)`;
-      sub.textContent = 'Ready — click File Search or drop another image to replace';
+      title.textContent = `${file.name || t('fs.clipboard')} (${sizeKb} ${t('fs.kb')})`;
+      sub.textContent = t('fs.ready');
       if (file.type.startsWith('image/')) {
         revokePreview();
         previewUrl = URL.createObjectURL(file);
@@ -389,6 +391,7 @@ export function enhanceSiteDom(page: PageType): () => void {
 
   cleanups.push(enhanceNavigation(), installPortal(), enhanceUploads());
   cleanups.push(moreNav(),dateJump());
+  cleanups.push(enhanceRangeBar());
   if(document.querySelector('.itg'))cleanups.push(localBadges());
   cleanups.push(mountEncounters(page === 'galleryDetail'));
   cleanups.push(enhanceAccountPage(document, new URL(location.href)));

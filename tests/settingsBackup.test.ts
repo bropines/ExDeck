@@ -51,7 +51,7 @@ test('all built-in modules survive export, clean restore and next boot', () => {
   settings.dock = 'tl';
   settings.language = 'en';
   settings.profile = 'safe';
-  Object.assign(settings.appearance, {preset:'paper', accent:'cyan', radius:'round', navMode:'icons', mobileNavMode:'both'});
+  Object.assign(settings.appearance, {preset:'paper', accent:'cyan', radius:'round', navMode:'icons', mobileNavMode:'both', backdrop:'ocean'});
   Object.assign(settings.autopager, {maxPages:34,delayMs:1234});
   Object.assign(settings.enhancer, {hoverPreviewDelayMs:750, commentHideUsers:'foo',commentHideKeywords:'word'});
   Object.assign(settings.reader, {
@@ -116,6 +116,16 @@ test('pre-cache backups remain valid without inheriting background downloads', (
   expect(parseBackup(exportBackup()).reader).toMatchObject({ autoCache: false, cacheAhead: 0, cacheSizeMB: 512 });
 });
 
+test('legacy backups restore a plain background and never allow external pictures', () => {
+  const data = JSON.parse(exportBackup());
+  delete data.appearance.backdrop;
+  db.set('mod.ui.shadcn.state', JSON.stringify({backdrop:'aurora'}));
+  restoreBackup(JSON.stringify(data));
+  expect(parseBackup(exportBackup()).appearance.backdrop).toBe('none');
+  data.appearance.backdrop = 'image';
+  expect(() => restoreBackup(JSON.stringify(data))).toThrow();
+});
+
 test('invalid backups fail before writing anything', () => {
   const source = exportBackup();
   for (const patch of [
@@ -173,4 +183,26 @@ test('gallery tag dimensions migrate from 2.5.0 and reject invalid heights', () 
   expect(parseBackup(JSON.stringify(data)).tags).toMatchObject({galleryTagScale:100,galleryTagHeight:208});
   data.tags.galleryTagHeight = -1;
   expect(()=>parseBackup(JSON.stringify(data))).toThrow();
+});
+
+test('site translation preference survives backup and older exports keep the original site', () => {
+  registerModules(BUILTIN_MODULES);
+  const old = JSON.parse(exportBackup());
+  delete old.siteLanguage;
+  delete old.modules['ui.siteLocale'];
+  expect(parseBackup(JSON.stringify(old)).modules['ui.siteLocale']).toBe(false);
+  db.set('mod.ui.siteLocale.language','ru');
+  expect(parseBackup(exportBackup()).siteLanguage).toBe('ru');
+});
+
+test('range views persist, migrate to bars and reject unknown values', () => {
+  const data = JSON.parse(exportBackup());
+  delete data.appearance.rangeView;
+  expect(parseBackup(JSON.stringify(data)).appearance.rangeView).toBe('bars');
+  for (const mode of ['dots','numbers','both','bars'] as const) {
+    data.appearance.rangeView = mode;
+    expect(parseBackup(JSON.stringify(data)).appearance.rangeView).toBe(mode);
+  }
+  data.appearance.rangeView = 'bad';
+  expect(() => parseBackup(JSON.stringify(data))).toThrow();
 });

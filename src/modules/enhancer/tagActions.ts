@@ -89,7 +89,7 @@ export function buildTagSearchUrl(
   return `${origin.replace(/\/+$/, '')}/tag/${slug}`;
 }
 
-function setTagIcon(button: HTMLButtonElement, icon: 'copy'|'check'|'star' = 'copy'): void {
+export function setTagIcon(button: HTMLButtonElement, icon: 'copy'|'check'|'star' = 'copy'): void {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');

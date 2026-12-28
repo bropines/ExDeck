@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { readStored, writeStored } from '@/core/storage';
 import { collectionsPanel, linkText, selection } from './collections';
 import { listOptions, randomVisible } from './listOptions';
@@ -70,12 +71,12 @@ export function createShelf(refresh:()=>void,selected:ReadonlySet<string>) {
       }else if(tab==='view'){
         view.panel(content,row);
       }else if(tab==='filters'){
-        const limit=input({ariaLabel:'Max pages',type:'number'});limit.min='0';limit.max='99999';limit.value=String(filters.limit);limit.style.width='110px';
+        const limit=input({ariaLabel:t('tracker.maxPages'),type:'number'});limit.min='0';limit.max='99999';limit.value=String(filters.limit);limit.style.width='110px';
         const draft={...filters};
         const segment=(k:'ai'|'torrents',labels:string[])=>segmented({value:draft[k],options:(k==='ai'?['all','without','only']:['all','yes','no']).map((value,i)=>({value,label:labels[i]!})),onChange:v=>draft[k]=v});
         content.append(row(el('span',{textContent:ru?'Макс. страниц · 0 без лимита':'Max pages · 0 for unlimited'}),limit),
-          row(el('strong',{textContent:'AI'}),segment('ai',ru?['Все','Без ИИ','Только ИИ']:['All','Exclude','Only AI'])),
-          row(el('strong',{textContent:'Torrents'}),segment('torrents',ru?['Все','Есть','Нет']:['All','Yes','No'])),
+          row(el('strong',{textContent:t('tracker.ai')}),segment('ai',ru?['Все','Без ИИ','Только ИИ']:['All','Exclude','Only AI'])),
+          row(el('strong',{textContent:t('enh.torrents')}),segment('torrents',ru?['Все','Есть','Нет']:['All','Yes','No'])),
           el('small',{textContent:ru?'По видимым тегам и данным карточек. Неизвестные значения остаются в выдаче.':'Uses visible tags and card data. Unknown values stay visible.'}),
           row(button({label:ru?'Применить':'Apply',onClick:()=>{
             filters={...draft,limit:Math.max(0,Math.min(99999,Math.floor(Number(limit.value)||0)))};

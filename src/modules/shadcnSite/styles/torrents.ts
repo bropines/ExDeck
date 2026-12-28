@@ -32,7 +32,7 @@ export const TORRENTS_CSS = `
   font-size: 13px !important;
 }
 
-#torrentform input[value="Search Torrents"] {
+#torrentform input:is([value="Search Torrents"],[value="Поиск торрентов"]) {
   order: 2;
   height: 34px;
   padding: 0 14px;
@@ -41,13 +41,13 @@ export const TORRENTS_CSS = `
   border-color: var(--ehx-primary);
 }
 
-#torrentform input[value="Search Torrents"]:hover {
+#torrentform input:is([value="Search Torrents"],[value="Поиск торрентов"]):hover {
   background-color: color-mix(in srgb, var(--ehx-primary) 88%, var(--ehx-background)) !important;
   color: var(--ehx-primary-foreground) !important;
   border-color: var(--ehx-primary) !important;
 }
 
-#torrentform input[value="Clear"] {
+#torrentform input:is([value="Clear"],[value="Очистить"]) {
   order: 3;
   height: 34px;
   padding: 0 12px;

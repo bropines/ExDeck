@@ -1,3 +1,5 @@
+import { trackerDock, DOCK_CSS } from './dock';
+import { pickCards, selectionEvents } from './cardSelection';
 import {
   extractGidToken,
   fetchGDataBatch,
@@ -19,7 +21,6 @@ import {
   el,
   ensureKit,
   getKitRoot,
-  kitScope,
   toast,
 } from '@/ui/kit';
 import {
@@ -55,67 +56,7 @@ const BATCH_OPEN_INTERVAL_MS = 1800;
 const VIEWPORT_PAD = 12;
 
 const TRACKER_KIT_CSS = `
-.__P__-tr-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin: 6px auto;
-  padding: 4px 10px;
-  width: 100%;
-  max-width: 1220px;
-  border-radius: var(--__P__-radius);
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-card);
-  color: var(--__P__-card-foreground);
-  font-family: var(--__P__-font);
-  font-size: 11px;
-  box-sizing: border-box;
-}
-
-.__P__-tr-bar[hidden] {
-  display: none;
-}
-
-.__P__-tr-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  color: var(--__P__-muted-foreground);
-  margin-right: auto;
-}
-
-.__P__-tr-stat strong {
-  color: var(--__P__-foreground);
-  font-weight: 600;
-}
-
-.__P__-tr-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.__P__-tr-actions [hidden] {
-  display: none !important;
-}
-@media (max-width:760px) {
-  .__P__-tr-bar { padding:8px; }
-  .__P__-tr-stats { width:100%; justify-content:space-between; gap:4px; }
-  .__P__-tr-actions {
-    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:5px;
-  }
-  .__P__-tr-actions button.__P__-ui-btn {
-    min-width:0; height:auto; min-height:34px; padding:4px 3px;
-    white-space:normal; line-height:1.2; overflow-wrap:anywhere; text-align:center;
-  }
-  .__P__-tr-actions button.__P__-ui-btn > span { min-width:0; white-space:normal; }
-}
-@media (max-width:359px) {
-  .__P__-tr-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
-}
+${DOCK_CSS}
 .__P__-tr-shelf .__P__-ui-seg {
   display:flex; flex-wrap:wrap; height:auto; min-width:0; width:100%; overflow:clip;
 }
@@ -300,23 +241,20 @@ const PAGE_CSS = LIST_OPTION_CSS + `
   line-height: 1;
 }
 
-.ehx-tr-sel-cb {
-  width: 14px;
-  height: 14px;
-  margin: 0 2px 0 0;
-  cursor: pointer;
-  accent-color: var(--ehx-primary, #3b82f6);
+html body .itg .ehx-tr-selected {
+  outline: 2px solid var(--ehx-link, #60a5fa) !important;
+  outline-offset: -2px;
+  opacity: 1 !important;
+  filter: none !important;
 }
-
-html[data-ehx-ui] .ehx-tr-meta > input.ehx-tr-sel-cb:checked {
-  background-color:var(--ehx-primary)!important; border-color:var(--ehx-primary)!important;
+html body .itg .ehx-tr-selected { position:relative; }
+html body .itg .ehx-tr-selected::after {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:5;
+  background:color-mix(in srgb,var(--ehx-link,#60a5fa) 18%,transparent);
+  box-shadow:inset 0 0 0 2px var(--ehx-link,#60a5fa);
 }
-@media (max-width:760px) {
-  html[data-ehx-ui] .ehx-tr-meta > input.ehx-tr-sel-cb {
-    min-width:20px; min-height:20px;
-  }
-}
-.ehx-tr-sel-cb[hidden], .ehx-tr-meta:not(:has(> :not([hidden]))) {
+.itg .ehx-tr-picking, .itg .ehx-tr-picking a { cursor: pointer; user-select:none; }
+.ehx-tr-meta:not(:has(> :not([hidden]))) {
   display: none !important;
 }
 
@@ -388,7 +326,7 @@ button.ehx-tr-hide-btn {
 }
 `;
 
-const PAGE_COUNT_RE = /(\d+)\s*pages?/i;
+const PAGE_COUNT_RE = /(\d+)\s*(?:pages?|страниц[аы]?)/i;
 
 function extractKeyFromUrlOrParams(rawUrl: string): string | null {
   const fromPath = extractGidToken(rawUrl);
@@ -617,12 +555,14 @@ function mountListTracker(): () => void {
         toast({ title: t('antiban.toast'), variant: 'destructive' });
         return;
       }
+      const unique = new Set<string>();
       const chosen: Array<{ key: string; href: string; card: HTMLElement }> = [];
       for (const card of getGalleryCards()) {
         const key = card.dataset['ehxKey'];
-        if (!key || !selectedKeys.has(key)) continue;
+        if (!key || !selectedKeys.has(key) || unique.has(key)) continue;
         const anchor = getCardAnchor(card);
         if (!anchor) continue;
+        unique.add(key);
         chosen.push({ key, href: anchor.href, card });
       }
       if (chosen.length === 0) return;
@@ -671,61 +611,48 @@ function mountListTracker(): () => void {
   const collectionBtn=button({label:ru?'+ В коллекцию':'+ Collection',variant:'outline',size:'sm',onClick:()=>shelf.open('collections')});
   const queue=archiveQueueButton(()=>selectedKeys);
   const batchBtn = button({
-    label: t('tracker.batchOpen'),
+    label: ru ? 'Открыть до 5 новых' : 'Open up to 5 unread',
     size: 'sm',
     variant: 'secondary',
     onClick: () => runBatchOpen(),
   });
-  batchBtn.title = 'Open first 5 unvisited galleries on this page';
+  batchBtn.title = ru ? 'Открыть первые пять непросмотренных галерей в новых вкладках'
+    : 'Open the first five unvisited galleries in new tabs';
+  const options = el('div', { className:'ehx-tr-options', hidden:true }, [
+    hideVisitedBtn, showHiddenBtn, filtersBtn,
+    el('span', { className:'ehx-tr-stat' }, [ru ? 'В истории ' : 'History ', statsVisited]),
+    el('span', { className:'ehx-tr-stat' }, [ru ? 'Скрыто всего ' : 'Hidden overall ', statsHidden]),
+    el('span', { className:'ehx-tr-stat' }, [ru ? 'Отфильтровано здесь ' : 'Filtered here ', statsFiltered]),
+  ]);
+  const filtersToggle = button({
+    label: ru ? 'Фильтры' : 'Filters', size:'sm', variant:'outline',
+    onClick: () => {
+      options.hidden = !options.hidden;
+      filtersToggle.setAttribute('aria-expanded', String(!options.hidden));
+    },
+  });
+  filtersToggle.setAttribute('aria-expanded','false');
 
-  const bar = kitScope(
-    [
-      el('div', { className: 'ehx-tr-stats' }, [
-        el('span', { className: 'ehx-tr-stat' }, [
-          `${t('tracker.visited')}: `,
-          statsVisited,
-        ]),
-        el('span', { className: 'ehx-tr-stat' }, [
-          `${t('tracker.hidden')}: `,
-          statsHidden,
-        ]),
-        el('span', { className: 'ehx-tr-stat' }, [
-          `${t('tracker.hiddenCount')}: `,
-          statsFiltered,
-        ]),
-      ]),
-      el('div', { className: 'ehx-tr-actions' }, [
-        hideVisitedBtn,
-        showHiddenBtn,
-        filtersBtn,
-        historyBtn,
-        shelfBtn,
-        queue.button,
-        copyBtn,
-        copyBbBtn,
-        collectionBtn,
-        selectBtn,
-        openSelectedBtn,
-        hideSelectedBtn,
-        batchBtn,
-      ]),
-    ],
-    { theme: 'dark', className: 'ehx-tr-bar' },
-  );
-
-  if (firstItg) {
-    document.querySelectorAll('.ehx-tr-bar').forEach((n) => n.remove());
-    firstItg.insertAdjacentElement('beforebegin', bar);
-  } else {
-    // An empty favorite category still has local names and collection controls.
-    document.querySelector('.ido > .nosel:has(> .fp, > .fps)')?.insertAdjacentElement('afterend', bar);
-  }
+  const dock = trackerDock(ru, [
+    ['filters', filtersToggle], ['history', historyBtn], ['library', shelfBtn],
+    ['archive', queue.button], ['copy', copyBtn], ['code', copyBbBtn],
+    ['add', collectionBtn], ['open', openSelectedBtn], ['hide', hideSelectedBtn],
+    ['batch', batchBtn], ['select', selectBtn],
+  ], options);
+  const { bar } = dock;
+  document.body.append(bar);
 
   const previewPopup = el('div', { className: 'ehx-tr-preview', hidden: true });
   getKitRoot().appendChild(previewPopup);
 
   const updateControlBar = (settings: TrackerSettings) => {
     bar.hidden = !settings.showBar;
+    if (bar.hidden && selectMode) {
+      selectedKeys.clear();
+      lastSelectedKey = null;
+      selectMode = false;
+      for (const card of getGalleryCards()) card.classList.remove('ehx-tr-selected','ehx-tr-picking');
+    }
     statsVisited.textContent = String(countStore('visited'));
     statsHidden.textContent = String(countStore('hidden'));
     statsFiltered.textContent = String(filteredOnPage);
@@ -740,15 +667,20 @@ function mountListTracker(): () => void {
       ? t('tracker.filtersOn')
       : t('tracker.filtersOff');
 
-    selectBtn.textContent = selectMode
-      ? t('common.close')
-      : t('tracker.selectMode');
+    const tracked = document.querySelectorAll<HTMLElement>('[data-ehx-tracked="1"]');
+    if (selectedKeys.size) {
+      const present = new Set(Array.from(tracked, card => card.dataset.ehxKey));
+      for (const key of selectedKeys) if (!present.has(key)) selectedKeys.delete(key);
+    }
     const selCount = selectedKeys.size;
+    const total = tracked.length;
+    const seen = document.querySelectorAll('[data-ehx-tracked="1"].ehx-tr-visited').length;
+    historyBtn.hidden = shelfBtn.hidden = filtersToggle.hidden = selectMode;
+    dock.update(selectMode, selCount, seen, total, filteredOnPage);
+    selectBtn.setAttribute('aria-pressed',String(selectMode));
     openSelectedBtn.hidden = !selectMode || selCount === 0;
     copyBtn.hidden=copyBbBtn.hidden=collectionBtn.hidden=!selectMode || !selCount;
     hideSelectedBtn.hidden = !selectMode || selCount === 0;
-    openSelectedBtn.textContent = `${t('tracker.openSelected')} (${selCount})`;
-    hideSelectedBtn.textContent = `${t('tracker.hideSelected')} (${selCount})`;
     batchBtn.hidden = selectMode;
   };
 
@@ -771,7 +703,7 @@ function mountListTracker(): () => void {
       });
       const downBadge = el('span', {
         className: 'ehx-tr-badge ehx-tr-badge--down',
-        textContent: 'DL',
+        textContent: t('tracker.dlBadge'),
         hidden: true,
       });
       const hideBtn = el('button', {
@@ -790,45 +722,7 @@ function mountListTracker(): () => void {
         <g class="ehx-eye"><path d="M2 12Q6 4.5 12 4.5T22 12Q18 19.5 12 19.5T2 12Z"/><circle cx="12" cy="12" r="3.2"/></g>
         <g class="ehx-eye-off"><path d="M3 3l18 18M9.5 5Q17 3 22 12l-2.5 3.5M6 6.5Q3.5 9 2 12q5 9 14.5 6.5M9.7 9.7a3.25 3.25 0 0 0 4.6 4.6"/></g>
       </svg>`;
-      const selCb = document.createElement('input');
-      selCb.type = 'checkbox';
-      selCb.setAttribute('aria-label', t('tracker.selectMode') + ' · ' + (card.querySelector('.glink')?.textContent?.trim() || key));
-      selCb.className = 'ehx-tr-sel-cb';
-      selCb.dataset.ehxKey = key;
-      selCb.hidden = !selectMode;
-      selCb.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (e.shiftKey && lastSelectedKey && lastSelectedKey !== key) {
-          const all = Array.from(
-            document.querySelectorAll<HTMLInputElement>('.ehx-tr-sel-cb'),
-          ).filter((cb) => !cb.hidden && cb.offsetParent !== null);
-          const a = all.findIndex((cb) => cb.dataset.ehxKey === lastSelectedKey);
-          const b = all.findIndex((cb) => cb.dataset.ehxKey === key);
-          if (a >= 0 && b >= 0) {
-            const [start, end] = a < b ? [a, b] : [b, a];
-            const targetState = selCb.checked;
-            for (let i = start; i <= end; i += 1) {
-              const cb = all[i];
-              if (!cb) continue;
-              cb.checked = targetState;
-              const k = cb.dataset.ehxKey;
-              if (k) {
-                if (targetState) selectedKeys.add(k);
-                else selectedKeys.delete(k);
-              }
-            }
-            updateControlBar(loadTrackerSettings());
-          }
-        }
-        lastSelectedKey = key;
-      });
-      selCb.addEventListener('change', () => {
-        if (selCb.checked) selectedKeys.add(key);
-        else selectedKeys.delete(key);
-        updateControlBar(loadTrackerSettings());
-      });
       metaWrap = el('span', { className: 'ehx-tr-meta' }, [
-        selCb,
         visitedBadge,
         downBadge,
       ]);
@@ -837,11 +731,8 @@ function mountListTracker(): () => void {
       (corner ?? metaWrap).appendChild(hideBtn);
     }
 
-    const selCb = metaWrap.querySelector<HTMLInputElement>('.ehx-tr-sel-cb');
-    if (selCb) {
-      selCb.hidden = !selectMode;
-      selCb.checked = selectedKeys.has(key);
-    }
+    card.classList.toggle('ehx-tr-selected', selectedKeys.has(key));
+    card.classList.toggle('ehx-tr-picking', selectMode);
 
     const visitedBadge = metaWrap.querySelector<HTMLElement>('.ehx-tr-badge--visited');
     const downBadge = metaWrap.querySelector<HTMLElement>('.ehx-tr-badge--down');
@@ -1059,7 +950,7 @@ function mountListTracker(): () => void {
     if (!(target instanceof Element)) return;
     const card = target.closest<HTMLElement>('[data-ehx-tracked="1"]');
     if (!card || card.closest('table.itg.glte')) return;
-    if (card === hoveredCard) return;
+    if (selectMode || card === hoveredCard) return;
 
     const key = card.dataset['ehxKey'];
     const anchor = getCardAnchor(card);
@@ -1189,6 +1080,25 @@ function mountListTracker(): () => void {
     observer.observe(observerTarget, { childList: true, subtree: true });
   }
 
+  const removeSelection = selectionEvents(
+    () => bar.isConnected && !bar.hidden,
+    () => selectMode,
+    (key, range) => {
+      hidePreview();
+      const cards = getGalleryCards();
+      const visible = range ? cards.filter(card => card.getClientRects().length > 0)
+        .flatMap(card => card.dataset.ehxKey ? [card.dataset.ehxKey] : []) : undefined;
+      lastSelectedKey = pickCards(selectedKeys, key, lastSelectedKey, visible);
+      selectMode = true;
+      for (const card of cards) {
+        if (!card.dataset.ehxKey) continue;
+        card.classList.add('ehx-tr-picking');
+        card.classList.toggle('ehx-tr-selected', selectedKeys.has(card.dataset.ehxKey));
+      }
+      updateControlBar(loadTrackerSettings());
+    },
+    () => selectBtn.click(),
+  );
   document.addEventListener('click', onGalleryClick, true);
   document.addEventListener('auxclick', onGalleryClick, true);
   document.addEventListener('pointerover', onPointerOver, true);
@@ -1213,6 +1123,7 @@ function mountListTracker(): () => void {
     }
     batchTimers.clear();
 
+    removeSelection();
     document.removeEventListener('click', onGalleryClick, true);
     document.removeEventListener('auxclick', onGalleryClick, true);
     document.removeEventListener('pointerover', onPointerOver, true);
@@ -1225,7 +1136,7 @@ function mountListTracker(): () => void {
 
     queue.cancel();
     shelf.close();
-    bar.remove();
+    dock.destroy();
     previewPopup.remove();
     pageStyle?.remove();
 
@@ -1234,6 +1145,8 @@ function mountListTracker(): () => void {
       card.removeAttribute('data-ehx-key');
       card.removeAttribute('data-ehx-filter-reason');
       card.classList.remove(
+        'ehx-tr-selected',
+        'ehx-tr-picking',
         'ehx-tr-soft',
         'ehx-tr-hard',
         'ehx-tr-visited',

@@ -1,5 +1,5 @@
 import { EN, type UiKey } from './en';
-import { RU } from './ru';
+import { RU } from './russian';
 
 const normalize = (text: string) => text.trim().toLowerCase()
   .replace(/ё/g, 'е').replace(/кеш/g, 'кэш').replace(/auto[- ]cache/g, 'autocache');

@@ -1,7 +1,7 @@
 import { readStored, writeStored } from '@/core/storage';
 import { localeChanged } from '@/ui/kit';
 import { EN, type UiKey } from './en';
-import { RU } from './ru';
+import { RU } from './russian';
 
 export type LangPref = 'auto' | 'ru' | 'en';
 export type ResolvedLang = 'ru' | 'en';

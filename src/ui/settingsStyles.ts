@@ -284,56 +284,6 @@ export const SETTINGS_CSS = `
   line-height: 1.45;
 }
 
-.__P__-hub-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  width: 100%;
-}
-
-.__P__-hub-swatches {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  width: 100%;
-}
-
-.__P__-hub-swatch-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 5px 8px;
-  border-radius: calc(var(--__P__-radius) - 2px);
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-secondary);
-  color: var(--__P__-foreground);
-  font-family: var(--__P__-font);
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: left;
-  box-sizing: border-box;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.__P__-hub-swatch-btn:hover {
-  border-color: var(--__P__-ring);
-}
-
-.__P__-hub-swatch-btn[data-active="1"] {
-  border-color: var(--__P__-primary);
-  box-shadow: 0 0 0 1px var(--__P__-primary);
-}
-
-.__P__-hub-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-}
-
 .__P__-hub-preview {
   display: flex;
   flex-wrap: wrap;
@@ -431,8 +381,30 @@ export const SETTINGS_CSS = `
   width: 92px;
 }
 
+.__P__-hub-bm-controls:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 180px) auto;
+  align-items: center;
+  gap: 8px;
+}
+.__P__-hub-bm-controls :is(input, select) { min-width: 0; width: 100%; }
+.__P__-hub-bm-controls span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.__P__-hub-bm-copy {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: copy;
+}
+.__P__-hub-bm-copy:is(:hover, :focus-visible) { text-decoration: underline; }
 .__P__-hub-bm-list {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -481,6 +453,9 @@ export const SETTINGS_CSS = `
 }
 
 @container (max-width: 590px) {
+  .__P__-hub-bm-controls:not([hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
+  .__P__-hub-bm-controls input { grid-column: 1 / -1; }
+  .__P__-hub-bm-pill .__P__-hub-bm-del { width: 28px; height: 28px; }
   .__P__-hub-sidetabs .__P__-ui-set:has(.__P__-ui-seg,select,textarea,input[type=text]) {
     grid-template-columns:minmax(0,1fr);
     gap:8px;
@@ -492,10 +467,11 @@ export const SETTINGS_CSS = `
   .__P__-hub-sidetabs :is(.__P__-tag-scale,.__P__-tag-height) {
     display:grid;
     width:100%;
-    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-columns:repeat(12,minmax(0,1fr));
   }
+  .__P__-hub-sidetabs .__P__-tag-scale > .__P__-ui-seg__item { grid-column:span 3; padding-inline:2px; }
+  .__P__-hub-sidetabs .__P__-tag-scale > .__P__-ui-seg__item:nth-child(n+5) { grid-column:span 4; }
   .__P__-hub-sidetabs .__P__-tag-height { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .__P__-hub-grid, .__P__-hub-swatches { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .__P__-hub-mod-row { flex-wrap:wrap; }
   .__P__-hub-mod-info { flex:1 1 180px; }
   .__P__-hub-mod-right { flex-shrink:1; }
@@ -511,9 +487,12 @@ export const SETTINGS_CSS = `
   .__P__-hub-dialog > .__P__-ui-dialog__header { padding:12px; }
   .__P__-hub-dialog > .__P__-ui-dialog__close { top:8px; right:12px; }
   .__P__-hub-dialog .__P__-ui-dialog__title { line-height:26px; padding-right:40px; }
-  .__P__-hub-search { width:100%; }
+  .__P__-hub-search { width:calc(100% - var(--hub-gutter, 0px)); margin-left:0; }
 }
 @container __P__-sidetabs (max-width:600px) {
+  .__P__-hub-sidetabs :is(.__P__-ui-sidetabs__menu, .__P__-ui-sidetabs__nav) {
+    margin-inline-end:calc(12px + var(--hub-gutter, 0px));
+  }
   .__P__-hub-sidetabs .__P__-ui-sidetabs__nav { max-height:min(420px,calc(100dvh - 178px)); }
   .__P__-hub-sidetabs .__P__-ui-sidetabs__body { grid-template-rows:auto minmax(0,1fr); }
   .__P__-hub-sidetabs .__P__-ui-sidetabs__title { display:none; }

@@ -1,3 +1,4 @@
+import { bundledRu } from './src/i18n/bundledRu';
 import path from 'node:path';
 import { readFileSync, realpathSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
@@ -10,6 +11,13 @@ const pkg = JSON.parse(
 const REPO_URL = 'https://github.com/bropines/ExDeck';
 const LATEST_SCRIPT_URL =
   'https://github.com/bropines/ExDeck/releases/latest/download/exdeck.user.js';
+
+// Local betas must also install before a matching release asset exists.
+const splitLocale = !pkg.version.includes('-') || process.env.EXDECK_EXTERNAL_LOCALE === '1';
+const localeHeader = splitLocale
+  ? '// @grant        GM_getResourceText\n// @resource     exdeckRu ' + REPO_URL +
+    '/releases/download/v' + pkg.version + '/exdeck.ru.json\n'
+  : '';
 
 const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExDeck
@@ -33,7 +41,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @grant        GM_unregisterMenuCommand
 // @grant        GM_setClipboard
 // @grant        GM_xmlhttpRequest
-// @grant        GM_cookie
+${localeHeader}// @grant        GM_cookie
 // @connect      hath.network
 // @connect      ehgt.org
 // @connect      forums.e-hentai.org
@@ -56,7 +64,14 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 function userscriptWrapperPlugin(): Plugin {
   return {
     name: 'userscript-wrapper',
+    enforce: 'pre',
+    load(id) {
+      if (splitLocale && id.replaceAll('\\', '/').endsWith('/src/i18n/bundledRu.ts')) {
+        return 'export const bundledRu = null;';
+      }
+    },
     generateBundle(_options, bundle) {
+      this.emitFile({ type:'asset', fileName:'exdeck.ru.json', source:JSON.stringify(bundledRu) });
       for (const file of Object.values(bundle)) {
         if (file.type === 'chunk' && file.isEntry) {
           file.code = [

@@ -333,13 +333,13 @@ export function enhanceReaderPage(): () => void {
     else if (idx === 3) links[links.length - 1]?.click();
   };
 
-  const firstBtn = makeBtn(ICONS.first(), 'First', () => clickNativeNav(0), 'ehx-sp-icon-btn');
-  const prevBtn = makeBtn(ICONS.prev(), 'Prev', () => clickNativeNav(1), 'ehx-sp-icon-btn');
+  const firstBtn = makeBtn(ICONS.first(), t('sp.first'), () => clickNativeNav(0), 'ehx-sp-icon-btn');
+  const prevBtn = makeBtn(ICONS.prev(), t('sp.previous'), () => clickNativeNav(1), 'ehx-sp-icon-btn');
   const counterEl = document.createElement('span');
   counterEl.className = 'ehx-sp-counter';
   counterEl.textContent = '1 / 1';
-  const nextBtn = makeBtn(ICONS.next(), 'Next', () => clickNativeNav(2), 'ehx-sp-icon-btn');
-  const lastBtn = makeBtn(ICONS.last(), 'Last', () => clickNativeNav(3), 'ehx-sp-icon-btn');
+  const nextBtn = makeBtn(ICONS.next(), t('sp.next'), () => clickNativeNav(2), 'ehx-sp-icon-btn');
+  const lastBtn = makeBtn(ICONS.last(), t('sp.last'), () => clickNativeNav(3), 'ehx-sp-icon-btn');
   center.append(firstBtn, prevBtn, counterEl, nextBtn, lastBtn);
 
   // Right: Fit Modes, Zoom, Translate, Lightbox, Reload, Download, Similar, Fullscreen, Strip
@@ -404,19 +404,19 @@ export function enhanceReaderPage(): () => void {
   zoomOutBtn.type = 'button';
   zoomOutBtn.className = 'ehx-sp-seg-btn';
   zoomOutBtn.textContent = '−';
-  zoomOutBtn.title = 'Zoom out';
+  zoomOutBtn.title = t('reader.zoomOut');
   zoomOutBtn.addEventListener('click', () => applyZoom(zoomPct - 15));
   const zoomLabel = document.createElement('button');
   zoomLabel.type = 'button';
   zoomLabel.className = 'ehx-sp-seg-btn ehx-sp-zoom-lbl';
   zoomLabel.textContent = '100%';
-  zoomLabel.title = 'Reset zoom';
+  zoomLabel.title = t('sp.zoomReset');
   zoomLabel.addEventListener('click', () => applyZoom(100));
   const zoomInBtn = document.createElement('button');
   zoomInBtn.type = 'button';
   zoomInBtn.className = 'ehx-sp-seg-btn';
   zoomInBtn.textContent = '+';
-  zoomInBtn.title = 'Zoom in';
+  zoomInBtn.title = t('reader.zoomIn');
   zoomInBtn.addEventListener('click', () => applyZoom(zoomPct + 15));
   zoomGroup.append(zoomOutBtn, zoomLabel, zoomInBtn);
 
@@ -531,7 +531,7 @@ export function enhanceReaderPage(): () => void {
     });
   };
 
-  const lbBtn = makeBtn(ICONS.lightbox(), 'Lightbox (Double / Scroll)', openLightbox, 'ehx-sp-icon-btn');
+  const lbBtn = makeBtn(ICONS.lightbox(), t('sp.lightbox'), openLightbox, 'ehx-sp-icon-btn');
 
   const reloadBtn = makeBtn(
     ICONS.reload(),
@@ -664,7 +664,7 @@ export function enhanceReaderPage(): () => void {
         const retry = document.createElement('button');
         retry.type = 'button';
         retry.className = 'ehx-sp-btn';
-        retry.textContent = 'Retry';
+        retry.textContent = t('common.retry');
         retry.addEventListener('click', () => {
           if (galleryLinkEl?.href) void fetchStripPage(galleryLinkEl.href);
         });
@@ -682,7 +682,7 @@ export function enhanceReaderPage(): () => void {
       a.href = th.pageUrl;
       a.dataset.page = String(th.page);
       a.dataset.active = curParsed?.page === th.page ? '1' : '0';
-      a.title = `Page ${th.page}`;
+      a.title = `${t('ap.page')} ${th.page}`;
 
       if (th.thumbSrc) {
         const img = document.createElement('img');
@@ -760,7 +760,7 @@ export function enhanceReaderPage(): () => void {
       STRIP_CACHE.set(galleryUrl, stripData);
     } catch (err) {
       stripError =
-        err instanceof Error ? err.message : 'Failed to load thumbnails';
+        t('sp.loadError') + (err instanceof Error && err.message ? ' (' + err.message + ')' : '');
     } finally {
       loadingStrip = false;
       if (!disposed) renderStrip();

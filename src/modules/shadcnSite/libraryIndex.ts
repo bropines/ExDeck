@@ -47,7 +47,7 @@ export function libraryIndexPanel(){
     finally{update.disabled=clear.disabled=false}
   };
   const panel=el('div',{},[update,clear,info]);
-  panel.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+  panel.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--ehx-border)';
   return panel;
 }
 export function localBadges(){
