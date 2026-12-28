@@ -1,10 +1,10 @@
 /* ==UserStyle==
 @name         ExDeck: No-Flash Preload
 @namespace    github.com/bropines/exhentai-auth-userscript
-@version      2.1.3
+@version      2.1.4
 @homepageURL  https://github.com/bropines/exhentai-auth-userscript
 @supportURL   https://github.com/bropines/exhentai-auth-userscript/issues
-@updateURL    https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/extras/ehx-preload.user.css
+@updateURL    https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/ehx-preload.user.css
 @description  Prevents unstyled ExHentai / E-Hentai flash on load with a smooth progress bar & spinner until ExDeck marks the page ready (1.2s failsafe).
 @author       bropines
 @license      MIT
@@ -18,10 +18,11 @@
 }
 ==/UserStyle== */
 
-@-moz-document domain("exhentai.org"), domain("e-hentai.org"), domain("upld.exhentai.org"), domain("upld.e-hentai.org") {
+@-moz-document url-prefix("https://exhentai.org/"), url-prefix("https://e-hentai.org/"), url-prefix("https://upld.exhentai.org/"), url-prefix("https://upld.e-hentai.org/") {
   html:not([data-ehx-ready]),
   html:not([data-ehx-ready]) body {
     background-color: ehxBg !important;
+    background-image: none !important;
     color: #fafafa !important;
   }
 

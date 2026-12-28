@@ -8,6 +8,7 @@ export type PageType =
   | 'mpv'
   | 'torrents'
   | 'toplist'
+  | 'ehPage'
   | 'uconfig'
   | 'mytags'
   | 'forumLogin'

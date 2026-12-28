@@ -7,6 +7,7 @@ const CLOAK_CSS = [
   `html[${CLOAK_ATTR}],`,
   `html[${CLOAK_ATTR}] body {`,
   '  background-color: var(--ehx-background, #09090b) !important;',
+  '  background-image: none !important;',
   '}',
   `html[${CLOAK_ATTR}] body > *:not(#ehx-root) {`,
   '  opacity: 0 !important;',
@@ -72,15 +73,10 @@ function applyReveal(): void {
  */
 export function cloakPage(): void {
   if (typeof document === 'undefined') return;
-  if (
-    document.readyState !== 'loading' ||
-    (document.body && document.body.children.length > 0)
-  ) {
+  const root = document.documentElement;
+  if (!root || root.hasAttribute(READY_ATTR) || document.readyState === 'complete') {
     return;
   }
-
-  const root = document.documentElement;
-  if (!root) return;
 
   root.setAttribute(CLOAK_ATTR, '');
 

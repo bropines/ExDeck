@@ -8,6 +8,18 @@ export function detectSite(hostname = location.hostname): SiteId {
   return 'other';
 }
 
+const EH_PAGE_PREFIXES = [
+  '/home.php',
+  '/stats.php',
+  '/hentaiathome.php',
+  '/bitcoin.php',
+  '/hathperks.php',
+  '/exchange.php',
+  '/logs.php',
+  '/bounty.php',
+  '/news.php',
+];
+
 const CATEGORY_PATHS = new Set([
   '/doujinshi',
   '/manga',
@@ -35,6 +47,7 @@ export function detectPage(
     return 'torrents';
   }
   if (path.startsWith('/toplist.php')) return 'toplist';
+  if (EH_PAGE_PREFIXES.some((p) => path.startsWith(p))) return 'ehPage';
 
   if (site === 'forums') {
     if (/[?&]act=Login/i.test(url.search)) return 'forumLogin';

@@ -2,6 +2,7 @@
 // Scoped onto `html[data-ehx-ui~="shadcn"]` via `scopeCss` in `./index.ts`.
 
 import { BASE_CSS } from './styles/base';
+import { EHENTAI_CSS } from './styles/ehentai';
 import { FAVORITES_CSS } from './styles/favorites';
 import { GALLERY_CSS } from './styles/gallery';
 import { LISTS_CSS } from './styles/lists';
@@ -24,5 +25,6 @@ export function buildShadcnSiteCss(): string {
     MYTAGS_CSS,
     TORRENTS_CSS,
     UPLOADS_CSS,
+    EHENTAI_CSS,
   ].join('\n');
 }

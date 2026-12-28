@@ -116,6 +116,21 @@ describe('router, updater, and registry', () => {
     expect(isPopupPage({ pathname: '/archiver.php' })).toBe(true);
     expect(isPopupPage({ pathname: '/torrents.php' })).toBe(false);
     expect(isPopupPage({ pathname: '/g/12345/abcdef1234/' })).toBe(false);
+    expect(
+      detectPage({ hostname: 'e-hentai.org', pathname: '/home.php', search: '' }),
+    ).toBe('ehPage');
+    expect(
+      detectPage({ hostname: 'e-hentai.org', pathname: '/bounty.php', search: '' }),
+    ).toBe('ehPage');
+    expect(
+      detectPage({ hostname: 'e-hentai.org', pathname: '/news.php', search: '' }),
+    ).toBe('ehPage');
+    expect(
+      detectPage({ hostname: 'e-hentai.org', pathname: '/exchange.php', search: '?t=gp' }),
+    ).toBe('ehPage');
+    expect(
+      detectPage({ hostname: 'e-hentai.org', pathname: '/logs.php', search: '?t=credits' }),
+    ).toBe('ehPage');
   });
 
   test('compares semver versions', () => {

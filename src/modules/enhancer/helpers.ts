@@ -162,6 +162,19 @@ export function splitTextWithUrls(text: string): UrlTextToken[] {
   return tokens;
 }
 
+const EH_ONLY_PREFIXES = [
+  '/home.php',
+  '/stats.php',
+  '/hentaiathome.php',
+  '/bitcoin.php',
+  '/hathperks.php',
+  '/exchange.php',
+  '/logs.php',
+  '/bounty.php',
+  '/toplist.php',
+  '/news.php',
+];
+
 /**
  * Rewrites an E-Hentai / ExHentai URL onto the target domain, preserving path, search, and hash.
  */
@@ -172,6 +185,12 @@ export function buildCrossDomainUrl(
   const host = target === 'exhentai' ? 'exhentai.org' : 'e-hentai.org';
   try {
     const url = new URL(href);
+    if (
+      target === 'exhentai' &&
+      EH_ONLY_PREFIXES.some((p) => url.pathname.toLowerCase().startsWith(p))
+    ) {
+      return `https://${host}/`;
+    }
     url.protocol = 'https:';
     url.host = host;
     return url.toString();

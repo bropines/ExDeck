@@ -17,6 +17,7 @@ const ELIGIBLE_PAGES = new Set<PageType>([
   'galleryDetail',
   'torrents',
   'toplist',
+  'ehPage',
   'uconfig',
   'mytags',
 ]);

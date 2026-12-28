@@ -207,7 +207,16 @@ export const shadcnSiteModule: EhxModule = {
     };
     window.addEventListener('ehx:soft-nav', onSoftNav);
 
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted) {
+        activate();
+        revealPage();
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+
     ctx.onCleanup(() => {
+      window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('ehx:soft-nav', onSoftNav);
       cleanupHero();
       cleanupSelects();

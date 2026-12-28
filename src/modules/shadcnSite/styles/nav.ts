@@ -8,12 +8,12 @@ export const NAV_CSS = `
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 6px;
+  gap: 3px 4px;
   width: 100%;
   max-width: none;
-  min-height: 46px;
+  min-height: 42px;
   margin: 0;
-  padding: 6px 16px;
+  padding: 5px 12px;
   box-sizing: border-box;
   background-color: var(--ehx-card);
   border-bottom: 1px solid var(--ehx-border);
@@ -40,13 +40,14 @@ export const NAV_CSS = `
 
 #nb a {
   display: inline-block;
-  padding: 6px 12px;
+  padding: 5px 9px;
   border-radius: calc(var(--ehx-radius) - 1px);
   border: 1px solid transparent;
   color: var(--ehx-muted-foreground);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.35;
+  white-space: nowrap;
   vertical-align: middle;
   text-decoration: none;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
@@ -55,7 +56,7 @@ export const NAV_CSS = `
 #nb div[data-ehx-nav-sep="1"] {
   width: 1px;
   height: 20px;
-  margin: 0 6px;
+  margin: 0 4px;
   background-color: var(--ehx-border);
 }
 

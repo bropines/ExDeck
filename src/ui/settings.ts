@@ -837,7 +837,7 @@ function buildAppearancePanel(): HTMLElement {
   ]);
 
   const stylusUrl =
-    'https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/extras/ehx-preload.user.css';
+    'https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/ehx-preload.user.css';
 
   const stylusCard = card({
     title: t('stylus.title'),

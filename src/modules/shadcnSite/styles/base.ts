@@ -343,8 +343,12 @@ div.dp a:hover {
 :root[data-ehx-fw="1"] #m,
 :root[data-ehx-fw="1"] div.ido > form[action*="favorites.php"],
 :root[data-ehx-fw="1"] #torrentform,
-:root[data-ehx-fw="1"] #outer > div > form:has(h2) {
-  max-width: none;
+:root[data-ehx-fw="1"] #outer > div > form:has(h2),
+:root[data-ehx-fw="1"] .stuffbox,
+:root[data-ehx-fw="1"] .logbox,
+:root[data-ehx-fw="1"] #newsouter,
+:root[data-ehx-fw="1"] div#s.stuffbox {
+  max-width: none !important;
 }
 
 :root[data-ehx-fw="1"] #gdt,

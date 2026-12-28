@@ -152,6 +152,21 @@ describe('buildCrossDomainUrl', () => {
       'https://e-hentai.org/',
     );
   });
+
+  test('redirects E-Hentai-only pages to exhentai root', () => {
+    expect(buildCrossDomainUrl('https://e-hentai.org/home.php', 'exhentai')).toBe(
+      'https://exhentai.org/',
+    );
+    expect(buildCrossDomainUrl('https://e-hentai.org/toplist.php?tl=11', 'exhentai')).toBe(
+      'https://exhentai.org/',
+    );
+    expect(buildCrossDomainUrl('https://e-hentai.org/bounty.php', 'exhentai')).toBe(
+      'https://exhentai.org/',
+    );
+    expect(buildCrossDomainUrl('https://e-hentai.org/news.php', 'exhentai')).toBe(
+      'https://exhentai.org/',
+    );
+  });
 });
 
 describe('torrentTable helpers & defaults', () => {
