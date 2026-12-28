@@ -17,6 +17,10 @@ Modular Tampermonkey userscript suite & UI overhaul for ExHentai / E-Hentai buil
 3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
 4. Optional: enable **Allow in Incognito** in Tampermonkey settings to sync credentials, visited history, filters, and tag bookmarks across normal and incognito windows.
 
+## What's new in 2.5.5
+
+- My Tags now uses consistent input heights, aligned panels and a compact layout on narrow screens.
+
 ## What's new in 2.5.4
 
 - Open Download Center from results, favorites, gallery details, tracker history or a selection. Queue reader images for a folder or ZIP, check site archive prices, or browse torrents.
