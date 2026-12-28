@@ -70,6 +70,7 @@ describe('parseReaderPageUrl', () => {
 describe('extractThumbEntriesFromDoc', () => {
   test('deduplicates, sorts by page, and ignores data: / sprite thumbnails', () => {
     const anchors = [
+      makeAnchor('https://exhentai.org/s/aaaabbbb/1000-1'),
       makeAnchor('https://exhentai.org/s/bbbb2222/999-3', 'https://ehgt.org/t/3.jpg'),
       makeAnchor('https://exhentai.org/s/aaaa1111/999-1', 'data:image/gif;base64,R0lGODlh'),
       makeAnchor('https://exhentai.org/s/cccc3333/999-2'),
@@ -91,6 +92,17 @@ describe('extractThumbEntriesFromDoc', () => {
 });
 
 describe('extractTotalPagesFromDoc & extractNextThumbPageUrl', () => {
+  test('uses the entire gallery count, not the current thumbnail sheet', () => {
+    const doc = {
+      querySelectorAll: () => [],
+      querySelector: () => ({ textContent: 'Showing 1 - 20 of 29 images' }),
+    } as unknown as Document;
+    expect(extractTotalPagesFromDoc(doc)).toBe(29);
+  });
+  test('rejects pagination into another gallery', () => {
+    const doc = { querySelector: () => makeAnchor('/g/555/abcdef/?p=1') } as unknown as Document;
+    expect(extractNextThumbPageUrl(doc, 'https://exhentai.org/g/999/deadbeef/')).toBeNull();
+  });
   test('extracts total page count from #gdd td.gdt2', () => {
     const doc = {
       querySelectorAll: (sel: string) =>

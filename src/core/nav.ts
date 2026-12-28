@@ -85,6 +85,8 @@ export class NavLruCache {
 const navCache = new NavLruCache(NAV_MAX_CACHE_ENTRIES);
 const loadedExternalScripts = new Set<string>();
 let navSeq = 0;
+let displayedUrl: string | null = null;
+const scrollPositions = new Map<string, number>();
 
 export function getNavCacheSize(): number {
   return navCache.size;
@@ -191,8 +193,11 @@ function extractEntryFromDoc(
     const src = s.getAttribute('src');
     if (src) {
       try {
-        const full = new URL(src, url).toString();
-        if (full.includes('/z/')) scripts.push(full);
+        const full = new URL(src, url);
+        if (full.pathname.startsWith('/z/') && !full.username && !full.password &&
+            (full.origin === new URL(url).origin || full.origin === 'https://ehgt.org')) {
+          scripts.push(full.href);
+        }
       } catch {
         // Skip invalid script URL
       }
@@ -328,9 +333,15 @@ export async function softNavigate(
     return false;
   }
 
-  const currentNorm = normalizeNavUrl(location.href);
+  // During popstate location already points at the destination.
+  const currentNorm = opts.restoreScroll ? displayedUrl : normalizeNavUrl(location.href);
   if (currentNorm) {
     navCache.updateScroll(currentNorm, window.scrollY);
+    scrollPositions.delete(currentNorm);
+    scrollPositions.set(currentNorm, window.scrollY);
+    if (scrollPositions.size > NAV_MAX_CACHE_ENTRIES) {
+      scrollPositions.delete(scrollPositions.keys().next().value!);
+    }
   }
 
   const seq = ++navSeq;
@@ -347,7 +358,8 @@ export async function softNavigate(
         timeout: 20000,
       });
       if (seq !== navSeq) return false;
-      if (res.status < 200 || res.status >= 300 || looksLikeErrorHtml(res.text)) {
+      if (res.status < 200 || res.status >= 300 || looksLikeErrorHtml(res.text) ||
+          new URL(res.finalUrl || normUrl).origin !== location.origin) {
         showProgress(false);
         location.href = rawUrl;
         return false;
@@ -383,29 +395,43 @@ export async function softNavigate(
   }
 
   document.title = entry.title;
-  swapBodyPreservingPersistent(entry.bodyHtml);
-  await hydrateScripts(entry);
+  displayedUrl = normUrl;
+  // Hydration may cross multiple paints. Keep the new DOM covered until all
+  // synchronous page enhancements finish, even on a cached history traversal.
+  const root = document.documentElement;
+  const marker = String(seq);
+  const release = () => {
+    if (root.dataset.ehxSwap === marker) delete root.dataset.ehxSwap;
+  };
+  if (root.matches('[data-ehx-ui~="shadcn"]')) root.dataset.ehxSwap = marker;
+  const watchdog = setTimeout(release, 4000);
+  try {
+    swapBodyPreservingPersistent(entry.bodyHtml);
+    await hydrateScripts(entry);
 
-  if (seq !== navSeq) return false;
+    if (seq !== navSeq) return false;
 
-  remountForSoftNav(entry.page);
+    remountForSoftNav(entry.page);
 
-  if (opts.restoreScroll) {
-    window.scrollTo({ top: entry.scrollY, behavior: 'auto' });
-  } else {
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.dispatchEvent(
+      new CustomEvent('ehx:soft-nav', {
+        detail: { url: normUrl, page: entry.page },
+      }),
+    );
+    window.scrollTo({
+      top: opts.restoreScroll ? (scrollPositions.get(normUrl) ?? entry.scrollY) : 0,
+      behavior: 'instant',
+    });
+  } finally {
+    clearTimeout(watchdog);
+    release();
   }
-
-  window.dispatchEvent(
-    new CustomEvent('ehx:soft-nav', {
-      detail: { url: normUrl, page: entry.page },
-    }),
-  );
   return true;
 }
 
 export function installSoftNav(): () => void {
   seedCurrentPageCache();
+  displayedUrl = normalizeNavUrl(location.href);
 
   const onPaginationCapture = (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0) return;
@@ -461,6 +487,11 @@ export function installSoftNav(): () => void {
   };
 
   const onPopState = () => {
+    if (displayedUrl === normalizeNavUrl(location.href)) {
+      ++navSeq;
+      showProgress(false);
+      return;
+    }
     if (isSoftNavEligible(location.href)) {
       void softNavigate(location.href, {
         pushState: false,

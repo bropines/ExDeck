@@ -9,6 +9,7 @@ import {
   saveTagSuggestSettings,
 } from '../src/modules/tagSuggest/api';
 import {
+  bookmarkMatcher,
   exportBookmarksJson,
   importBookmarksJson,
   listBookmarks,
@@ -481,6 +482,25 @@ describe('fetchTagSuggestions error handling, caching & settings', () => {
     });
   });
 
+  test('persists custom color namespaces, folds aliases and rejects unsafe keys and values', () => {
+    setupStorage();
+    saveTagSuggestSettings({ colors: {
+      ' New_2-x: ': '#AaBbCc',
+      mis: '#112233',
+      'invalid.name': '#000000',
+      'injected{}': '#000000',
+      constructor: '#000000',
+      ['__proto__']: '#000000',
+      title: '#000000',
+      'op-or': '#000000',
+      invalid: '#000000;background:red',
+      ['x'.repeat(49)]: '#000000',
+    } });
+    expect(loadTagSuggestSettings().colors).toEqual({ 'new_2-x': '#aabbcc', temp: '#112233' });
+    saveTagSuggestSettings({ colors: { temp: '#112233' } });
+    expect(loadTagSuggestSettings().colors).toEqual({ temp: '#112233' });
+  });
+
   test('throws on non-2xx HTTP status and does not cache the error', async () => {
     (globalThis as Record<string, unknown>).GM_xmlhttpRequest = (details: {
       onload?: (res: { status: number; responseText: string }) => void;
@@ -536,6 +556,19 @@ describe('fetchTagSuggestions error handling, caching & settings', () => {
 });
 
 describe('bookmarks reordering & import/export', () => {
+  test('matches exact tag and namespace independently for bookmark stars', () => {
+    const matches = bookmarkMatcher([
+      { ns: ' Artist ', tn: 'Sample Tag', addedAt: 0 },
+      { ns: 'new_1', tn: 'a:b', addedAt: 0 },
+    ]);
+    expect(matches('artist', 'sample tag')).toBe(true);
+    expect(matches('artist', 'sample')).toBe(false);
+    expect(matches('group', 'sample tag')).toBe(false);
+    expect(matches('', 'sample tag')).toBe(false);
+    expect(matches('new_1', 'A:b')).toBe(true);
+    expect(matches('new_1:a', 'b')).toBe(false);
+  });
+
   const originalGet = (globalThis as Record<string, unknown>).GM_getValue;
   const originalSet = (globalThis as Record<string, unknown>).GM_setValue;
   const store = new Map<string, unknown>();

@@ -1,7 +1,9 @@
 import { extractGidToken } from '@/core/api';
-import { t } from '@/i18n';
+import { isRateLimited } from '@/core/queue';
+import { resolveLang, t } from '@/i18n';
+import { cachePageImage } from '@/modules/reader/cache';
 import { getVisit, markVisited } from '@/modules/tracker/store';
-import { addKitStyles, button, el, getKitRoot } from '@/ui/kit';
+import { addKitStyles, button, el, getKitRoot, toast } from '@/ui/kit';
 
 const LIGHT_STYLE_ID = 'ehx-enh-mpv-light';
 const SHADOW_STYLE_ID = 'ehx-enh-mpv-shadow';
@@ -28,6 +30,7 @@ html[data-ehx-mpv-zoom="custom"] #pane_images img {
   height: auto !important;
 }
 
+@media (hover: hover) and (pointer: fine) {
 #bar3 {
   opacity: 0.14;
   transition: opacity 160ms ease;
@@ -47,17 +50,25 @@ html[data-ehx-mpv-zoom="custom"] #pane_images img {
 #pane_thumbs:focus-within {
   opacity: 1;
 }
+}
 `;
 
 const MPV_SHADOW_CSS = `
 .__P__-mpv-bar {
   position: fixed;
   left: 50%;
-  bottom: 14px;
+  bottom: max(14px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 75;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  max-height: 45dvh;
+  overflow: auto;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 5px 8px;
   border-radius: 999px;
@@ -68,6 +79,26 @@ const MPV_SHADOW_CSS = `
   font-family: var(--__P__-font);
   font-size: 12px;
   user-select: none;
+}
+
+@media (max-width: 760px) {
+  .__P__-mpv-bar {
+    border-radius: 16px;
+    gap: 3px;
+    padding: 5px;
+  }
+  .__P__-mpv-bar > button {
+    padding-inline: 7px;
+    font-size: 11px;
+  }
+}
+
+.__P__-mpv-page,
+.__P__-mpv-zoom-val {
+  font: inherit;
+  background: transparent;
+  border: none;
+  color: inherit;
 }
 
 .__P__-mpv-page {
@@ -121,16 +152,17 @@ function getPageContainers(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('#pane_images img'));
 }
 
-function getCurrentPageIndex(containers: HTMLElement[]): number {
+export function getCurrentPageIndex(containers: HTMLElement[], viewportHeight = window.innerHeight): number {
   if (containers.length === 0) return 0;
-  const targetY = window.innerHeight * 0.35;
+  const targetY = viewportHeight * 0.35;
   let bestIdx = 0;
   let bestDist = Number.POSITIVE_INFINITY;
   for (let i = 0; i < containers.length; i++) {
     const node = containers[i];
     if (!node) continue;
     const rect = node.getBoundingClientRect();
-    const dist = Math.abs(rect.top - targetY);
+    if (rect.bottom <= rect.top) continue;
+    const dist = Math.min(Math.abs(rect.top - targetY), Math.abs(rect.bottom - targetY));
     if (rect.top <= targetY && rect.bottom >= targetY) {
       return i;
     }
@@ -149,8 +181,14 @@ function isEditableTarget(target: EventTarget | null): boolean {
     tag === 'INPUT' ||
     tag === 'TEXTAREA' ||
     tag === 'SELECT' ||
+    tag === 'BUTTON' ||
+    tag === 'A' ||
     target.isContentEditable
   );
+}
+
+export function isMpvPlaceholder(src: string): boolean {
+  return !src || /^data:/i.test(src) || /\/(?:blank|loading)\.(?:png|gif|webp)(?:[?#]|$)/i.test(src);
 }
 
 export function mountMpv(): () => void {
@@ -165,17 +203,19 @@ export function mountMpv(): () => void {
   let fitMode: 'height' | 'width' = 'height';
   let zoomPct = 100;
   let keepLoaded = true;
-  const loadedSrcs = new Map<HTMLElement, string>();
+  const loadedSrcs = new WeakMap<HTMLElement, string>();
+  const ru = resolveLang() === 'ru';
   document.documentElement.setAttribute(FIT_ATTR, fitMode);
 
   const galleryInfo = extractGidToken(location.href);
   const savedVisit = galleryInfo ? getVisit(galleryInfo.key) : null;
   let saveProgressTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const pageLabel = el('span', { className: 'ehx-mpv-page', textContent: '1 / 1' });
+  const pageLabel = el('button', { type: 'button', className: 'ehx-mpv-page', textContent: '1 / 1' });
   pageLabel.title = t('reader.jumpPrompt');
 
-  const zoomLabel = el('span', { className: 'ehx-mpv-zoom-val', textContent: '100%' });
+  const zoomLabel = el('button', { type: 'button', className: 'ehx-mpv-zoom-val', textContent: '100%' });
+  zoomLabel.title = t('reader.panel.reset');
 
   const applyZoom = (next: number) => {
     zoomPct = Math.max(50, Math.min(200, Math.round(next)));
@@ -194,28 +234,31 @@ export function mountMpv(): () => void {
     label: '-',
     variant: 'ghost',
     size: 'sm',
-    ariaLabel: 'Zoom out',
+    ariaLabel: ru ? 'Уменьшить' : 'Zoom out',
     onClick: () => applyZoom(zoomPct - 15),
   });
   const zoomInBtn = button({
     label: '+',
     variant: 'ghost',
     size: 'sm',
-    ariaLabel: 'Zoom in',
+    ariaLabel: ru ? 'Увеличить' : 'Zoom in',
     onClick: () => applyZoom(zoomPct + 15),
   });
 
+  const keepLabel = ru ? 'Хранить' : 'Keep';
   const keepBtn = button({
-    label: 'Keep',
+    label: keepLabel,
     variant: 'outline',
     size: 'sm',
-    ariaLabel: 'Keep loaded images in DOM',
+    ariaLabel: ru ? 'Сохранять загруженные изображения' : 'Keep loaded images in DOM',
     onClick: () => {
       keepLoaded = !keepLoaded;
       const labelSpan = keepBtn.querySelector('span');
-      if (labelSpan) labelSpan.textContent = keepLoaded ? 'Keep' : 'Auto';
+      if (labelSpan) labelSpan.textContent = keepLoaded ? keepLabel : t('common.lang.auto');
+      keepBtn.setAttribute('aria-pressed', String(keepLoaded));
     },
   });
+  keepBtn.setAttribute('aria-pressed', String(keepLoaded));
 
   const fitBtn = button({
     label: t('enh.fitHeight'),
@@ -233,7 +276,34 @@ export function mountMpv(): () => void {
     },
   });
 
+  let disposed = false;
+  let restoring = false;
+  const overrides = new Map<HTMLImageElement, { original: string | null; blob: string; url: string }>();
+
+  const displayImage = async (img: HTMLImageElement, url: string, manual: boolean) => {
+    if (restoring || disposed || isRateLimited()) return;
+    const previous = img.getAttribute('src');
+    restoring = true;
+    try {
+      const key = manual ? `mpv:${url}:${Date.now()}` : `mpv:${url}`;
+      const blob = await cachePageImage(key, url, false);
+      if (disposed || (!manual && !keepLoaded) || !img.isConnected ||
+          img.getAttribute('src') !== previous) return;
+      const prior = overrides.get(img);
+      const original = prior?.blob === previous ? prior.original : previous;
+      overrides.set(img, { original, blob, url });
+      img.src = blob;
+    } catch (error) {
+      if (manual && !disposed && error instanceof Error) {
+        toast({ title: error.message, variant: 'destructive' });
+      }
+    } finally {
+      restoring = false;
+    }
+  };
+
   const reloadCurrentImage = () => {
+    if (restoring || isRateLimited()) return;
     const containers = getPageContainers();
     const idx = getCurrentPageIndex(containers);
     const current = containers[idx];
@@ -249,22 +319,18 @@ export function mountMpv(): () => void {
       current instanceof HTMLImageElement
         ? current
         : current.querySelector<HTMLImageElement>('img');
-    if (img?.src) {
-      try {
-        const u = new URL(img.src);
-        u.searchParams.set('ehx_r', String(Date.now()));
-        img.src = u.toString();
-      } catch {
-        // Ignore invalid src
-      }
+    if (img) {
+      const url = /^https?:/.test(img.src) && !isMpvPlaceholder(img.src)
+        ? img.src : overrides.get(img)?.url ?? loadedSrcs.get(current);
+      if (url) void displayImage(img, url, true);
     }
   };
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) {
-      void document.exitFullscreen?.();
+      void document.exitFullscreen?.().catch(() => {});
     } else {
-      void document.documentElement.requestFullscreen?.();
+      void document.documentElement.requestFullscreen?.().catch(() => {});
     }
   };
 
@@ -307,14 +373,19 @@ export function mountMpv(): () => void {
 
   const updatePageIndicator = () => {
     const containers = getPageContainers();
-    const total = Math.max(1, containers.length);
-    const current = Math.min(total, getCurrentPageIndex(containers) + 1);
+    if (!containers.length) {
+      pageLabel.textContent = '– / –';
+      return;
+    }
+    const total = containers.length;
+    const current = getCurrentPageIndex(containers) + 1;
+    cacheLoadedImages(containers, current - 1);
     pageLabel.textContent = `${current} / ${total}`;
     if (resumeBtn && savedVisit?.lastPage && current >= savedVisit.lastPage) {
       resumeBtn.remove();
       resumeBtn = null;
     }
-    scheduleSaveProgress(current, total);
+    if (!resumeBtn || current > 1) scheduleSaveProgress(current, total);
   };
 
   const jumpToPage = (index: number) => {
@@ -384,8 +455,8 @@ export function mountMpv(): () => void {
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (isEditableTarget(e.target)) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isEditableTarget(e.composedPath()[0] ?? e.target)) return;
 
     const containers = getPageContainers();
     const cur = getCurrentPageIndex(containers);
@@ -419,7 +490,7 @@ export function mountMpv(): () => void {
       case 'r':
       case 'R':
         e.preventDefault();
-        reloadCurrentImage();
+        if (!e.repeat) reloadCurrentImage();
         break;
     }
   };
@@ -433,17 +504,20 @@ export function mountMpv(): () => void {
     });
   };
 
-  const cacheLoadedImages = () => {
-    const containers = getPageContainers();
-    for (const c of containers) {
+  const cacheLoadedImages = (containers: HTMLElement[], index: number) => {
+    for (const [img, entry] of overrides) {
+      if (!img.isConnected || img.src !== entry.blob) overrides.delete(img);
+    }
+    for (const c of containers.slice(Math.max(0, index - 1), index + 2)) {
       const img = c instanceof HTMLImageElement ? c : c.querySelector<HTMLImageElement>('img');
       if (!img) continue;
-      if (img.complete && img.naturalWidth > 0 && img.src && !img.src.startsWith('data:')) {
+      if (img.complete && img.naturalWidth > 0 && /^https?:/.test(img.src) && !isMpvPlaceholder(img.src)) {
         loadedSrcs.set(c, img.src);
-      } else if (keepLoaded) {
+      } else if (keepLoaded && !restoring && isMpvPlaceholder(img.src)) {
         const cached = loadedSrcs.get(c);
-        if (cached && (!img.src || img.src.startsWith('data:') || /blank\.gif|loading/i.test(img.src))) {
-          img.src = cached;
+        if (cached && c === containers[index] && !isRateLimited()) {
+          loadedSrcs.delete(c);
+          void displayImage(img, cached, false);
         }
       }
     }
@@ -451,10 +525,7 @@ export function mountMpv(): () => void {
 
   const pane = document.getElementById('pane_images');
   const observer = pane
-    ? new MutationObserver(() => {
-        cacheLoadedImages();
-        updatePageIndicator();
-      })
+    ? new MutationObserver(onScroll)
     : null;
   if (pane && observer) {
     observer.observe(pane, {
@@ -466,13 +537,19 @@ export function mountMpv(): () => void {
   }
 
   window.addEventListener('scroll', onScroll, { passive: true });
+  pane?.addEventListener('scroll', onScroll, { passive: true });
+  pane?.addEventListener('load', onScroll, true);
+  window.addEventListener('resize', onScroll);
   window.addEventListener('wheel', onWheel, { passive: false });
   document.addEventListener('keydown', onKeyDown);
-  cacheLoadedImages();
   updatePageIndicator();
 
   return () => {
+    disposed = true;
     window.removeEventListener('scroll', onScroll);
+    pane?.removeEventListener('scroll', onScroll);
+    pane?.removeEventListener('load', onScroll, true);
+    window.removeEventListener('resize', onScroll);
     window.removeEventListener('wheel', onWheel);
     document.removeEventListener('keydown', onKeyDown);
     if (scrollRaf !== null) {
@@ -484,6 +561,12 @@ export function mountMpv(): () => void {
       saveProgressTimer = null;
     }
     observer?.disconnect();
+    for (const [img, { original, blob }] of overrides) {
+      if (!img.isConnected || img.src !== blob) continue;
+      if (original === null) img.removeAttribute('src');
+      else img.setAttribute('src', original);
+    }
+    overrides.clear();
     bar.remove();
     styleEl.remove();
     document.documentElement.removeAttribute(FIT_ATTR);

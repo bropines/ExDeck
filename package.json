@@ -1,7 +1,7 @@
 {
   "name": "exdeck",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "type": "module",
   "description": "ExDeck — modular ExHentai / E-Hentai suite & UI overhaul built on pinus-ui-kit.",
   "scripts": {

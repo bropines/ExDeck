@@ -58,12 +58,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: exdeck-userscript
-          path: dist
+          path: release-assets
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/exdeck.user.js
-            dist/extras/ehx-preload.user.css
+            release-assets/dist/exdeck.user.js
+            release-assets/extras/ehx-preload.user.css
           generate_release_notes: true

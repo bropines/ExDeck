@@ -1,11 +1,18 @@
 import { NOT_KIT } from './shared';
 
+const NATIVE_BUTTON = `button${NOT_KIT}:where(:not(.jscolor, .ehx-hero-star-half, .ehx-cmt-btn, .ehx-sp-btn, .ehx-sp-seg-btn, .ehx-sp-more-btn, .ehx-seg-btn, .ehx-tt-btn, .ehx-tt-toggle, .ehx-tag-copy-btn, .ehx-tag-pop-btn, .ehx-hero-btn, .ehx-gtb-page, .ehx-arch-btn, .ehx-select-trigger, .ehx-select-option))`;
+
 export const BASE_CSS = `
 /* ==========================================================================
    Base & Typography
    ========================================================================== */
 
 :root {
+  --ehx-control-border: color-mix(in srgb, var(--ehx-foreground) 25%, var(--ehx-border));
+  --ehx-status-good: #4ade80;
+  --ehx-status-bad: #f87171;
+  --ehx-status-info: #60a5fa;
+  --ehx-status-warn: #fbbf24;
   background-color: var(--ehx-background);
   color: var(--ehx-foreground);
   font-family: var(--ehx-font);
@@ -13,11 +20,22 @@ export const BASE_CSS = `
   scrollbar-width: thin;
 }
 
+@supports (color: light-dark(black, white)) {
+  :root {
+    --ehx-status-good: light-dark(#166534, #4ade80);
+    --ehx-status-bad: light-dark(#991b1b, #f87171);
+    --ehx-status-info: light-dark(#1e40af, #60a5fa);
+    --ehx-status-warn: light-dark(#92400e, #fbbf24);
+  }
+}
+
 [data-ehx-replaced="1"] {
   display: none !important;
 }
 
 body {
+  min-width: 0;
+  background-image: none;
   background-color: var(--ehx-background);
   color: var(--ehx-foreground);
   font-family: var(--ehx-font);
@@ -47,25 +65,47 @@ hr${NOT_KIT} {
   margin: 14px 0;
 }
 
+/* The native PM bitmap embeds the light site's ink color. Keep the link and tooltip. */
+body img:is(.ygm,[src$="/ygm.png"]) {
+  content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'/%3E");
+  width:18px; height:18px; padding:0; vertical-align:middle;
+  background-color:var(--ehx-link);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='2' y='5' width='20' height='14' rx='3'/%3E%3Cpath d='m3 7 9 6 9-6'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+body a:is(:hover,:focus-visible) img.ygm { background-color:var(--ehx-foreground); }
+body :is(.tha,#tagpopup h2):hover { color:var(--ehx-link); }
+body :is(.ths,.tha:hover) { background-color:var(--ehx-accent); }
+/* Outrank the site's bare form selectors even when its stylesheet loads late.
+   Specific control styles below still own their active colors. */
+body :is(input,select,option,optgroup,textarea)${NOT_KIT} {
+  color: var(--ehx-foreground);
+  background-color: var(--ehx-background);
+}
+body input[type="image"]${NOT_KIT} { background-color: transparent; }
+body :is(input,select,textarea,button)${NOT_KIT}:focus-visible {
+  outline: 2px solid var(--ehx-ring);
+  outline-offset: 2px;
+}
+
 input${NOT_KIT}:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="file"]),
 select${NOT_KIT},
 textarea${NOT_KIT} {
   background-color: var(--ehx-background);
   color: var(--ehx-foreground);
-  border: 1px solid var(--ehx-input);
+  border: 1px solid var(--ehx-control-border);
   border-radius: var(--ehx-radius);
   font-family: var(--ehx-font);
   font-size: 13px;
   margin: 0;
   top: 0;
   padding: 6px 10px;
-  outline: none;
   box-sizing: border-box;
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 input[type="file"]${NOT_KIT} {
   color: var(--ehx-foreground);
+  background-color: transparent;
   font-family: var(--ehx-font);
   font-size: 12px;
 }
@@ -73,7 +113,7 @@ input[type="file"]${NOT_KIT} {
 input[type="file"]${NOT_KIT}::file-selector-button {
   background-color: var(--ehx-secondary);
   color: var(--ehx-foreground);
-  border: 1px solid var(--ehx-border);
+  border: 1px solid var(--ehx-control-border);
   border-radius: var(--ehx-radius);
   padding: 5px 12px;
   margin-right: 10px;
@@ -84,9 +124,14 @@ input[type="file"]${NOT_KIT}::file-selector-button {
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-input[type="file"]${NOT_KIT}::file-selector-button:hover {
+input[type="file"]${NOT_KIT}:enabled::file-selector-button:hover {
   background-color: var(--ehx-accent);
+  color: var(--ehx-accent-foreground);
   border-color: var(--ehx-ring);
+}
+input[type="file"]${NOT_KIT}:disabled::file-selector-button {
+  color: var(--ehx-muted-foreground);
+  cursor: not-allowed;
 }
 
 select${NOT_KIT} {
@@ -100,10 +145,12 @@ select${NOT_KIT} {
   cursor: pointer;
 }
 
-select${NOT_KIT} option,
-select${NOT_KIT} optgroup {
+body :is(option,optgroup)${NOT_KIT} {
   background-color: var(--ehx-popover);
   color: var(--ehx-popover-foreground);
+}
+body :is(option,optgroup)${NOT_KIT}:disabled {
+  color: var(--ehx-muted-foreground);
 }
 
 input${NOT_KIT}:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="file"]):hover,
@@ -124,13 +171,22 @@ textarea${NOT_KIT}:focus {
 input${NOT_KIT}:disabled,
 select${NOT_KIT}:disabled,
 textarea${NOT_KIT}:disabled {
-  opacity: 0.5;
+  -webkit-text-fill-color: currentColor !important;
+  opacity: 0.8;
   cursor: not-allowed;
 }
 
-input${NOT_KIT}::placeholder,
-textarea${NOT_KIT}::placeholder {
-  color: var(--ehx-muted-foreground);
+body input${NOT_KIT}::placeholder,
+body textarea${NOT_KIT}::placeholder,
+body .ehx-scope :is(input,textarea)::placeholder {
+  color: var(--ehx-muted-foreground) !important;
+  -webkit-text-fill-color: var(--ehx-muted-foreground) !important;
+  opacity: 1;
+}
+body :is(#searchbox,.searchnav,.ehx-ts-box) input::selection {
+  background-color:var(--ehx-primary);
+  color:var(--ehx-primary-foreground);
+  -webkit-text-fill-color:var(--ehx-primary-foreground);
 }
 
 input[type="checkbox"]${NOT_KIT},
@@ -180,7 +236,6 @@ input[type="radio"]${NOT_KIT}:checked {
 
 input[type="checkbox"]${NOT_KIT}:focus-visible,
 input[type="radio"]${NOT_KIT}:focus-visible {
-  outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ehx-ring) 35%, transparent);
 }
 
@@ -231,13 +286,13 @@ body label.lr > input[type="radio"]:disabled {
   cursor: not-allowed;
 }
 
-button${NOT_KIT}:not(.jscolor):not(.ehx-hero-star-half):not(.ehx-cmt-btn):not(.ehx-sp-btn):not(.ehx-sp-seg-btn):not(.ehx-sp-more-btn):not(.ehx-seg-btn):not(.ehx-tt-btn):not(.ehx-tt-toggle):not(.ehx-tag-copy-btn),
+${NATIVE_BUTTON},
 input[type="submit"]${NOT_KIT},
 input[type="button"]${NOT_KIT},
 input[type="reset"]${NOT_KIT} {
   background-color: var(--ehx-secondary);
   color: var(--ehx-secondary-foreground);
-  border: 1px solid var(--ehx-border);
+  border: 1px solid var(--ehx-control-border);
   border-radius: var(--ehx-radius);
   font-family: var(--ehx-font);
   font-size: 13px;
@@ -249,7 +304,7 @@ input[type="reset"]${NOT_KIT} {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
-button${NOT_KIT}:not(.jscolor):not(.ehx-hero-star-half):not(.ehx-cmt-btn):not(.ehx-sp-btn):not(.ehx-sp-seg-btn):not(.ehx-sp-more-btn):not(.ehx-seg-btn):not(.ehx-tt-btn):not(.ehx-tt-toggle):not(.ehx-tag-copy-btn):enabled:hover,
+${NATIVE_BUTTON}:enabled:hover,
 input[type="submit"]${NOT_KIT}:enabled:hover,
 input[type="button"]${NOT_KIT}:enabled:hover,
 input[type="reset"]${NOT_KIT}:enabled:hover {
@@ -258,7 +313,7 @@ input[type="reset"]${NOT_KIT}:enabled:hover {
   border-color: var(--ehx-ring) !important;
 }
 
-button${NOT_KIT}:not(.jscolor):not(.ehx-hero-star-half):not(.ehx-cmt-btn):not(.ehx-sp-btn):not(.ehx-sp-seg-btn):not(.ehx-sp-more-btn):not(.ehx-seg-btn):not(.ehx-tt-btn):not(.ehx-tt-toggle):not(.ehx-tag-copy-btn):enabled:active,
+${NATIVE_BUTTON}:enabled:active,
 input[type="submit"]${NOT_KIT}:enabled:active,
 input[type="button"]${NOT_KIT}:enabled:active,
 input[type="reset"]${NOT_KIT}:enabled:active {
@@ -266,20 +321,27 @@ input[type="reset"]${NOT_KIT}:enabled:active {
   border-color: var(--ehx-ring) !important;
 }
 
-button${NOT_KIT}:not(.jscolor):not(.ehx-hero-star-half):not(.ehx-cmt-btn):not(.ehx-sp-btn):not(.ehx-sp-seg-btn):not(.ehx-sp-more-btn):not(.ehx-seg-btn):not(.ehx-tt-btn):not(.ehx-tt-toggle):not(.ehx-tag-copy-btn):focus-visible,
+/* Mouse focus also matches the site's !important cream focus background. */
+body input:is([type="submit"],[type="button"])${NOT_KIT}:enabled:focus:not(:active) {
+  background-color:var(--ehx-accent) !important;
+  color:var(--ehx-accent-foreground) !important;
+  border-color:var(--ehx-ring) !important;
+}
+${NATIVE_BUTTON}:focus-visible,
 input[type="submit"]${NOT_KIT}:focus-visible,
+input[type="reset"]${NOT_KIT}:focus-visible,
 input[type="button"]${NOT_KIT}:focus-visible {
-  outline: none;
   background-color: var(--ehx-accent) !important;
+  color: var(--ehx-accent-foreground) !important;
   border-color: var(--ehx-ring) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ehx-ring) 35%, transparent);
 }
 
-button${NOT_KIT}:not(.ehx-hero-star-half):not(.ehx-sp-btn):not(.ehx-sp-seg-btn):not(.ehx-sp-more-btn):not(.ehx-seg-btn):not(.ehx-tt-btn):not(.ehx-tt-toggle):not(.ehx-tag-copy-btn):disabled,
+${NATIVE_BUTTON}:disabled,
 input[type="submit"]${NOT_KIT}:disabled,
 input[type="button"]${NOT_KIT}:disabled,
 input[type="reset"]${NOT_KIT}:disabled {
-  opacity: 0.45 !important;
+  opacity: 1 !important;
   cursor: not-allowed !important;
   background-color: var(--ehx-secondary) !important;
   color: var(--ehx-muted-foreground) !important;
@@ -309,7 +371,25 @@ input[type="reset"]${NOT_KIT}:disabled {
   background: var(--ehx-muted-foreground);
 }
 
+@media (max-width: 1050px) {
+  body > div.ido, body > .outer, body > .s, body > div:has(+ .logbox) {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  div.ido > div:not([id]):has(> table.itg) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
 div.dp {
+  min-width: 0 !important;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--ehx-muted-foreground);
   font-size: 12px;
   margin: 16px auto 8px;
@@ -362,6 +442,7 @@ div.dp a:hover {
    ========================================================================== */
 
 button.ehx-select-trigger {
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
@@ -370,7 +451,7 @@ button.ehx-select-trigger {
   height: 32px;
   padding: 0 10px;
   border-radius: var(--ehx-radius);
-  border: 1px solid var(--ehx-input);
+  border: 1px solid var(--ehx-control-border);
   background-color: var(--ehx-background);
   color: var(--ehx-foreground);
   font-family: var(--ehx-font);
@@ -390,13 +471,13 @@ button.ehx-select-trigger:hover:enabled {
 
 button.ehx-select-trigger:focus-visible,
 button.ehx-select-trigger[aria-expanded="true"] {
-  outline: none;
   border-color: var(--ehx-ring) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ehx-ring) 25%, transparent);
 }
 
 button.ehx-select-trigger:disabled {
-  opacity: 0.5;
+  color: var(--ehx-muted-foreground);
+  border-color: var(--ehx-border);
   cursor: not-allowed;
 }
 
@@ -409,10 +490,12 @@ button.ehx-select-trigger:disabled {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  opacity: 0.7;
+  color:inherit;
 }
 
 .ehx-select-menu {
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
   position: fixed;
   z-index: 2147483000;
   overflow-y: auto;
@@ -428,6 +511,13 @@ button.ehx-select-trigger:disabled {
   box-sizing: border-box;
 }
 
+.ehx-select-menu > [hidden] { display:none !important; }
+.ehx-select-menu > input.ehx-select-search {
+  position:sticky; top:0; z-index:1; width:100%; min-width:0; box-sizing:border-box;
+  margin:0 0 4px; background:var(--ehx-background); font:inherit;
+}
+.ehx-select-menu:has(.ehx-select-search) { scroll-padding-top:42px; }
+.ehx-select-empty { padding:10px; color:var(--ehx-muted-foreground); }
 .ehx-select-group {
   padding: 5px 8px 3px;
   font-size: 10px;
@@ -438,6 +528,8 @@ button.ehx-select-trigger:disabled {
 }
 
 button.ehx-select-option {
+  white-space: normal;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -467,7 +559,7 @@ button.ehx-select-option[data-selected="1"] {
 }
 
 button.ehx-select-option:disabled {
-  opacity: 0.45;
+  color: var(--ehx-muted-foreground) !important;
   cursor: not-allowed;
 }
 

@@ -4,6 +4,7 @@ import {
   scrapeFavCategoriesFromDocument,
 } from '@/core/api';
 import { queuedRequest } from '@/core/queue';
+import { captureEncounter } from '../shadcnSite/encounters';
 import { readModuleSetting, writeModuleSetting } from '@/core/storage';
 import type { EhxModule, ModuleContext } from '@/core/types';
 import { t } from '@/i18n';
@@ -513,7 +514,9 @@ function mountEnhancer(ctx: ModuleContext): () => void {
         priority: 1,
       })
         .then((res) => {
-          if (disposed || res.status < 200 || res.status >= 300) return;
+          if (res.status < 200 || res.status >= 300) return;
+          if (!res.finalUrl || res.finalUrl === 'https://e-hentai.org/news.php') captureEncounter(res.text);
+          if (disposed) return;
           if (/eventpane|It is the dawn of a new day|Hath/i.test(res.text)) {
             toast({ title: t('enh.dawnCollected'), variant: 'success' });
           }

@@ -2,7 +2,9 @@ import { queuedRequest } from '@/core/queue';
 import { detectSite } from '@/core/router';
 import { readModuleSetting, writeModuleSetting } from '@/core/storage';
 import type { SiteId } from '@/core/types';
+import { normalizeColorNamespace } from './namespaceColors';
 
+export const TAG_COLORS_CHANGED = 'ehx:tag-colors-changed';
 export const TAG_SUGGEST_MODULE_ID = 'search.tagSuggest';
 const CACHE_SETTING_KEY = 'cache';
 const SETTINGS_KEY = 'settings';
@@ -25,8 +27,9 @@ function sanitizeColors(raw: unknown): Record<string, string> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim())) {
-      out[k.toLowerCase()] = v.trim();
+    const namespace = normalizeColorNamespace(k);
+    if (namespace && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim())) {
+      out[namespace] = v.trim().toLowerCase();
     }
   }
   return out;
@@ -70,6 +73,9 @@ export function saveTagSuggestSettings(
       patch.colors !== undefined ? sanitizeColors(patch.colors) : current.colors,
   };
   writeModuleSetting(TAG_SUGGEST_MODULE_ID, SETTINGS_KEY, next);
+  if (patch.colors !== undefined && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(TAG_COLORS_CHANGED));
+  }
   return next;
 }
 

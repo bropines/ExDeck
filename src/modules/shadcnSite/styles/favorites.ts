@@ -126,7 +126,7 @@ export const FAVORITES_CSS = `
   line-height: 1;
   color: var(--ehx-foreground);
   background-color: var(--ehx-secondary);
-  border: 1px solid var(--ehx-border);
+  border: 1px solid var(--ehx-control-border);
   border-radius: var(--ehx-radius);
   box-sizing: border-box;
   cursor: pointer;

@@ -610,10 +610,11 @@ export function enhanceReaderPage(): () => void {
     const spans = Array.from(document.querySelectorAll('#i2 .sn div span'));
     const curPage = spans[0]?.textContent?.trim() || '1';
     const totPages = spans[1]?.textContent?.trim() || '?';
-    counterEl.textContent = `${curPage} / ${totPages}`;
+    const count = `${curPage} / ${totPages}`;
+    if (counterEl.textContent !== count) counterEl.textContent = count;
 
     const infoText = document.querySelector('#i4 > div:first-child')?.textContent?.trim() || '';
-    infoEl.textContent = infoText;
+    if (infoEl.textContent !== infoText) infoEl.textContent = infoText;
 
     const fullA = document.querySelector<HTMLAnchorElement>('#i7 a[href*="fullimg"]');
     const imgEl = document.getElementById('img') as HTMLImageElement | null;
@@ -823,7 +824,9 @@ export function enhanceReaderPage(): () => void {
     }
   };
 
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((records) => {
+    // Our header lives inside #i1. Never feed its own updates back into sync.
+    if (records.every(record => header.contains(record.target))) return;
     // Re-hide refreshed legacy bars if ExHentai replaced their inner nodes
     for (const id of ['i2', 'i4', 'i5', 'i6', 'i7']) {
       const node = document.getElementById(id);

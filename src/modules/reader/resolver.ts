@@ -6,6 +6,7 @@ import {
   queuedRequest,
 } from '@/core/queue';
 import {
+  activePageUrl,
   cachePageImage,
   evictCachedPage,
   evictGalleryPageMeta,
@@ -65,23 +66,14 @@ function appendNlParam(url: string, nl: string): string {
 export function createGalleryResolver(init: GalleryResolverInit): GalleryResolver {
   const session = getGallerySessionCache(init.gid);
   const cacheImages = init.cacheImages !== false;
-  const pages: ReaderPageEntry[] = init.pages.map((p) => {
-    const meta = session.pages.get(p.page);
-    if (!meta || p.resolvedSrc) return { ...p };
-    return {
-      ...p,
-      resolvedSrc: meta.resolvedSrc,
-      nl: p.nl ?? meta.nl,
-      fullImgUrl: p.fullImgUrl ?? meta.fullImgUrl,
-    };
-  });
-  let totalPages = init.totalPages || pages.length;
+  const pages = init.pages.map((p) => ({ ...p }));
+  let totalPages = Math.max(init.totalPages || 0, pages.at(-1)?.page ?? 0, pages.length);
   let showkey: string | null = init.initialShowkey || session.showkey || null;
   if (init.initialShowkey) rememberGalleryShowkey(init.gid, init.initialShowkey);
   let nextThumbPageUrl: string | null = init.nextThumbPageUrl;
   let loadingMorePromise: Promise<boolean> | null = null;
   const inFlight = new Map<number, Promise<ReaderPageEntry>>();
-  const prefetchedSrcs = new Set<string>();
+  let prefetching = false;
 
   function persistResolvedMeta(entry: ReaderPageEntry): void {
     if (!entry.resolvedSrc) return;
@@ -90,10 +82,6 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
       nl: entry.nl,
       fullImgUrl: entry.fullImgUrl,
     });
-    if (cacheImages) {
-      const key = makePageCacheKey(entry.gid, entry.page, entry.imgkey);
-      void cachePageImage(key, entry.resolvedSrc);
-    }
   }
 
   async function fetchViaPageHtml(
@@ -131,19 +119,25 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
     const cacheKey = makePageCacheKey(entry.gid, entry.page, entry.imgkey);
 
     if (forceNl) {
+      entry.resolvedSrc = undefined;
       evictGalleryPageMeta(entry.gid, entry.page);
       await evictCachedPage(cacheKey);
     } else {
-      if (cacheImages) {
-        const cachedBlobUrl = await getCachedPageUrl(cacheKey);
-        if (cachedBlobUrl) {
-          entry.resolvedSrc = cachedBlobUrl;
-          return entry;
-        }
+      if (entry.resolvedSrc?.startsWith('blob:') && activePageUrl(cacheKey) !== entry.resolvedSrc) {
+        entry.resolvedSrc = undefined;
       }
-      if (entry.resolvedSrc) {
+      if (entry.resolvedSrc) return entry;
+      const meta = getGallerySessionCache(entry.gid).pages.get(entry.page);
+      if (meta) {
+        entry.nl ??= meta.nl;
+        entry.fullImgUrl ??= meta.fullImgUrl;
+      }
+      const cachedUrl = cacheImages ? await getCachedPageUrl(cacheKey) : activePageUrl(cacheKey);
+      if (cachedUrl) {
+        entry.resolvedSrc = cachedUrl;
         return entry;
       }
+      if (meta) return { ...entry, resolvedSrc: meta.resolvedSrc };
     }
 
     if (forceNl || !showkey) {
@@ -182,12 +176,27 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
     opts?: ResolvePageOptions,
   ): Promise<ReaderPageEntry> {
     const forceNl = !!opts?.forceNl;
-    if (!forceNl) {
-      const existing = inFlight.get(index);
-      if (existing) return existing;
-    }
+    const existing = inFlight.get(index);
+    if (existing) return existing;
 
-    const promise = resolveInternal(index, forceNl).finally(() => {
+    const promise = resolveInternal(index, forceNl).then(async (resolved) => {
+      const entry = pages[index]!;
+      const url = resolved.resolvedSrc;
+      if (!url) throw new Error('Missing gallery image');
+      if (url.startsWith('blob:') || (!forceNl && init.pages[index]?.resolvedSrc === url)) {
+        return entry;
+      }
+      // Never expose a remote src to the lightbox while downloading the blob.
+      entry.resolvedSrc = undefined;
+      const key = makePageCacheKey(entry.gid, entry.page, entry.imgkey);
+      try {
+        entry.resolvedSrc = await cachePageImage(key, url, cacheImages);
+      } catch (error) {
+        evictGalleryPageMeta(entry.gid, entry.page);
+        throw error;
+      }
+      return entry;
+    }).finally(() => {
       if (inFlight.get(index) === promise) {
         inFlight.delete(index);
       }
@@ -209,27 +218,14 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
     const nextEntry = pages[nextIndex];
     if (!nextEntry) return;
 
-    if (nextEntry.resolvedSrc) {
-      if (!prefetchedSrcs.has(nextEntry.resolvedSrc)) {
-        prefetchedSrcs.add(nextEntry.resolvedSrc);
-        const img = new Image();
-        img.src = nextEntry.resolvedSrc;
-      }
-      return;
-    }
-
+    if (nextEntry.resolvedSrc || prefetching) return;
+    prefetching = true;
     void resolvePage(nextIndex)
-      .then((resolved) => {
-        onResolved?.(nextIndex, resolved);
-        if (resolved.resolvedSrc && !prefetchedSrcs.has(resolved.resolvedSrc)) {
-          prefetchedSrcs.add(resolved.resolvedSrc);
-          const img = new Image();
-          img.src = resolved.resolvedSrc;
-        }
-      })
+      .then((resolved) => onResolved?.(nextIndex, resolved))
       .catch(() => {
-        // Ignore background prefetch errors; active navigation will handle/show them.
-      });
+        // Active navigation can display the error and retry.
+      })
+      .finally(() => { prefetching = false; });
   }
 
   async function loadMoreThumbPagesIfNeeded(
@@ -250,18 +246,20 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
         });
         const doc = parseHtmlDoc(res.text);
         const baseUrl = res.finalUrl || targetUrl;
+        if (res.status !== 200 || new URL(baseUrl).pathname !== new URL(targetUrl).pathname ||
+            new URL(baseUrl).origin !== new URL(targetUrl).origin) return false;
         const incoming = extractThumbEntriesFromDoc(doc, baseUrl);
         const existingPages = new Set(pages.map((p) => p.page));
         let added = 0;
 
         for (const item of incoming) {
-          if (existingPages.has(item.page)) continue;
+          if (item.gid !== init.gid || existingPages.has(item.page)) continue;
           existingPages.add(item.page);
           pages.push(item);
           added += 1;
         }
         pages.sort((a, b) => a.page - b.page);
-        if (pages.length > totalPages) totalPages = pages.length;
+        totalPages = Math.max(totalPages, pages.at(-1)?.page ?? 0);
         nextThumbPageUrl = extractNextThumbPageUrl(doc, baseUrl);
         return added > 0;
       } catch {

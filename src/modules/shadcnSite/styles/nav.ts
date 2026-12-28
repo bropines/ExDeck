@@ -1,17 +1,80 @@
 export const NAV_CSS = `
+/* Shared subnavigation for My Home, Bounties and Uploads. */
+body #lb {
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 1220px;
+  margin: 14px auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+body #lb > div {
+  width: auto;
+  float: none;
+  background: none;
+  border: none;
+  height: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+}
+
+body #lb a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: var(--ehx-radius);
+  border: 1px solid var(--ehx-border);
+  background-color: var(--ehx-card);
+  color: var(--ehx-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+body #lb a:hover {
+  background-color: var(--ehx-accent);
+  border-color: var(--ehx-ring);
+  text-decoration: none;
+}
+
+body #lb a[style*="bold"], body #lb a[data-ehx-upload-current] {
+  background-color: var(--ehx-primary);
+  color: var(--ehx-primary-foreground);
+  border-color: var(--ehx-primary);
+}
+
 /* ==========================================================================
    Compact Top Navigation Bar (#nb)
    ========================================================================== */
 
 #nb {
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x:auto;
+  scrollbar-width:thin;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 3px 4px;
   width: 100%;
   max-width: none;
   min-height: 42px;
+  max-height: none !important;
+  height: auto !important;
   margin: 0;
   padding: 5px 12px;
   box-sizing: border-box;
@@ -21,6 +84,7 @@ export const NAV_CSS = `
 
 #nb > div {
   display: inline-flex;
+  flex-shrink:0;
   align-items: center;
   height: auto;
   margin: 0;
@@ -45,7 +109,7 @@ export const NAV_CSS = `
   border: 1px solid transparent;
   color: var(--ehx-muted-foreground);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
   vertical-align: middle;
@@ -53,6 +117,22 @@ export const NAV_CSS = `
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
+#nb .ehx-nav-icon {
+  display:none; width:17px; height:17px; vertical-align:middle; pointer-events:none;
+  fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round;
+}
+:root[data-ehx-nav-mode="both"] #nb .ehx-nav-icon { display:inline-block; margin-right:6px; }
+@media (max-width:1640px) {
+  :root[data-ehx-nav-mode="both"] #nb a { padding-inline:5px; }
+  :root[data-ehx-nav-mode="both"] #nb { column-gap:1px; }
+}
+:root[data-ehx-nav-mode="icons"] #nb .ehx-nav-icon { display:block; width:18px; height:18px; }
+:root[data-ehx-nav-mode="icons"] #nb a:has(.ehx-nav-icon) {
+  display:inline-grid; place-items:center; width:36px; height:32px;
+  padding:0; font-size:0; box-sizing:border-box;
+}
+:root[data-ehx-nav-mode="icons"] #nb a:has(.ehx-nav-icon) :not(svg,svg *),
+:root[data-ehx-nav-mode="icons"] #nb a:has(.ehx-nav-icon)::after { display:none; }
 #nb div[data-ehx-nav-sep="1"] {
   width: 1px;
   height: 20px;
@@ -97,6 +177,7 @@ export const NAV_CSS = `
    ========================================================================== */
 
 div.ido {
+  min-width: 0;
   background-color: var(--ehx-background);
   border: none;
   border-radius: var(--ehx-radius);
@@ -224,6 +305,17 @@ div.ido:has(.nosel) > h1.ih {
   box-sizing: border-box;
 }
 
+#searchbox table.itc .cs[data-disabled="1"] {
+  opacity: 1;
+  background: var(--ehx-secondary);
+  color: var(--ehx-muted-foreground);
+  border-color: var(--ehx-border);
+  text-shadow: none;
+}
+#searchbox table.itc .cs[data-disabled="1"]:hover {
+  color: var(--ehx-foreground);
+  border-color: var(--ehx-primary);
+}
 .cs:hover {
   filter: brightness(1.08);
 }
@@ -232,10 +324,40 @@ div.ido:has(.nosel) > h1.ih {
 #f_search {
   flex: 1 1 auto;
   width: auto;
-  min-width: 200px;
+  min-width: min(200px, 100%);
   max-width: none;
   height: 32px;
   padding: 4px 10px;
+}
+
+@media (max-width: 560px) {
+  #nb {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-inline: 6px;
+  }
+
+  #nb > div {
+    flex-shrink: 0;
+  }
+
+  div.ido {
+    padding-inline: 8px;
+  }
+
+  #searchbox table.itc tbody {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  #searchbox form > div:has(#f_search) {
+    flex-wrap: wrap;
+  }
+
+  #searchbox input[name="f_search"] {
+    flex-basis: 100%;
+  }
 }
 
 #searchbox input[type="submit"],
@@ -605,70 +727,74 @@ p.ip a:hover {
    Pagination (.ptt, .ptb, .searchnav, #rangebar)
    ========================================================================== */
 
-table.ptt,
-table.ptb {
-  margin: 12px auto;
-  border-collapse: separate;
-  border-spacing: 4px;
-  background: transparent;
-  border: none;
+body table:is(.ptt,.ptb) {
+  color:var(--ehx-foreground) !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100%;
+  border-spacing: 0 !important;
+  border-collapse: separate !important;
+  border: none !important;
+  background: transparent !important;
+  margin: 12px auto !important;
+  font-variant-numeric: tabular-nums;
 }
-
-table.ptt td,
-table.ptb td {
-  background-color: var(--ehx-card);
-  border: 1px solid color-mix(in srgb, var(--ehx-foreground) 16%, var(--ehx-border));
-  border-radius: var(--ehx-radius);
-  padding: 0;
-  min-width: 32px;
-  height: 30px;
-  text-align: center;
-  transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-table.ptt td:hover:not(.ptdd):not(.ptds),
-table.ptb td:hover:not(.ptdd):not(.ptds) {
-  background-color: var(--ehx-accent);
-  border-color: var(--ehx-ring);
-}
-
-table.ptt td a,
-table.ptb td a {
-  display: inline-flex;
-  align-items: center;
+body table:is(.ptt,.ptb) > tbody > tr {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  width: 100%;
-  height: 100%;
-  padding: 0 9px;
-  color: var(--ehx-foreground);
-  font-weight: 500;
-  font-size: 12px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--ehx-radius);
+  background: var(--ehx-layer-2);
+}
+body table:is(.ptt,.ptb) > tbody > tr > td {
+  color: var(--ehx-foreground) !important;
+  display: grid;
+  place-items: center;
+  transition: background-color 150ms ease, border-color 150ms ease;
   box-sizing: border-box;
-  text-decoration: none;
+  width: auto !important;
+  height: 32px !important;
+  min-width: 32px;
+  padding: 0 !important;
+  border: 1px solid var(--ehx-border) !important;
+  border-radius: var(--ehx-radius) !important;
+  background: var(--ehx-card) !important;
 }
-
-table.ptt td.ptds,
-table.ptb td.ptds {
-  background-color: var(--ehx-secondary);
-  border-color: var(--ehx-ring);
-  box-shadow: inset 0 -2px 0 var(--ehx-primary);
-  color: var(--ehx-foreground);
-  font-weight: 600;
+body table:is(.ptt,.ptb) td > a {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  font-size: 12px;
+  min-height: 30px;
+  line-height: 1;
+  padding: 0 9px !important;
+  color: var(--ehx-foreground) !important;
+  text-decoration: none !important;
+  border-radius: inherit;
 }
-
-table.ptt td.ptds a,
-table.ptb td.ptds a {
-  color: var(--ehx-foreground);
-  font-weight: 600;
+body table:is(.ptt,.ptb) > tbody > tr > td:is(:hover,:focus-within):not(.ptdd) {
+  border-color: var(--ehx-primary) !important;
+  background: var(--ehx-accent) !important;
 }
-
-table.ptt td.ptdd,
-table.ptb td.ptdd {
-  opacity: 0.55;
-  color: var(--ehx-muted-foreground);
-  cursor: default;
+body table:is(.ptt,.ptb) > tbody > tr > td.ptds {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%) !important;
+  background: var(--ehx-background) !important;
+  border-color: var(--ehx-layer-3) !important;
 }
-
+body table:is(.ptt,.ptb) td.ptds a { font-weight: 700; cursor: default; }
+body table:is(.ptt,.ptb) td[onclick] { cursor:pointer; font-weight:600; }
+body table:is(.ptt,.ptb) td.ptdd { opacity: .6; }
+body table:is(.ptt,.ptb) td:is(:first-child,:last-child) { min-width: 36px; }
+@media (max-width:520px) {
+  body table:is(.ptt,.ptb) { display:block; }
+  body table:is(.ptt,.ptb) > tbody { display:block; }
+  body table:is(.ptt,.ptb) > tbody > tr > td { min-width:28px; }
+  body table:is(.ptt,.ptb) td > a { padding-inline:6px !important; }
+}
 body .searchnav {
   display: flex;
   flex-wrap: wrap;
@@ -762,7 +888,7 @@ body .searchnav > div > span {
 
 body .searchnav a {
   background-color: var(--ehx-background);
-  border: 1px solid var(--ehx-border);
+  border: 1px solid var(--ehx-control-border);
   color: var(--ehx-foreground);
   text-decoration: none;
   transition: background-color 150ms ease, border-color 150ms ease;
@@ -778,7 +904,6 @@ body .searchnav > div > span {
   background-color: var(--ehx-background);
   border: 1px solid var(--ehx-border);
   color: var(--ehx-muted-foreground);
-  opacity: 0.55;
   cursor: default;
 }
 
@@ -836,5 +961,36 @@ body #rangebar a:hover > div {
 body #rangebar a > div[data-inrange="1"] {
   background-color: var(--ehx-primary);
   border-color: var(--ehx-primary);
+}
+@media (max-width:760px) {
+  #nb { scrollbar-width:none; }
+  body .searchnav:has(> div:nth-child(7):last-child) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.42fr) repeat(2,minmax(0,1fr));
+    padding:6px; gap:5px;
+  }
+  body .searchnav > div:first-child:nth-last-child(7) { grid-area:2/1/3/4; }
+  body .searchnav > div:nth-child(7):last-child { grid-area:2/4/3/6; }
+  body .searchnav > div:first-child:nth-last-child(7):empty + div { grid-column:1; }
+  body .searchnav:has(> div:first-child:empty) > div:nth-child(7):last-child { grid-column:1/-1; }
+  body .searchnav:has(> div:nth-child(7)) > div > :is(a,span,.ehx-select-trigger) {
+    width:100%; min-width:0; justify-content:center; padding-inline:2px !important; font-size:11px;
+  }
+  body .searchnav > div:first-child:empty { display:none; }
+  body .searchnav > div:first-child:nth-last-child(7):not(:empty) {
+    flex-wrap:nowrap; gap:4px; font-size:11px;
+  }
+  body .searchnav > div:first-child:nth-last-child(7) .ehx-select-trigger {
+    flex:1; min-width:0;
+  }
+}
+@media (max-width:560px) {
+  #searchbox table.itc .cs { font-size:clamp(10px,2.85vw,12px); padding-inline:0; min-width:0; }
+  #searchbox form > div:has(> a + a):not(#advdiv) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; width:100%;
+  }
+  #searchbox form > div > a { justify-content:center; padding-inline:3px; font-size:11px; }
+}
+@media (max-width:369px) {
+  #searchbox table.itc tbody { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 `;

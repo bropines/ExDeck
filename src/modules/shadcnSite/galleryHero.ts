@@ -9,6 +9,7 @@ import {
   type AlternativeRatingTier,
 } from '@/modules/enhancer/helpers';
 import { loadEnhancerSettings } from '@/modules/enhancer/settings';
+import { mountBookmarkMarkers } from './bookmarkMarkers';
 
 const REPLACED_ATTR = 'data-ehx-replaced';
 
@@ -495,10 +496,12 @@ function buildHero(
       closeTagPopover();
     }
   };
+  window.addEventListener('resize', closeTagPopover);
   document.addEventListener('click', onDocClickForPopover);
   document.addEventListener('keydown', onDocKeyForPopover);
   cleanups.push(() => {
     closeTagPopover();
+    window.removeEventListener('resize', closeTagPopover);
     document.removeEventListener('click', onDocClickForPopover);
     document.removeEventListener('keydown', onDocKeyForPopover);
   });
@@ -553,17 +556,17 @@ function buildHero(
     copyBtn.type = 'button';
     copyBtn.className = 'ehx-tag-pop-btn';
     copyBtn.textContent = t('tag.copy');
-    copyBtn.addEventListener('click', () => {
+    copyBtn.addEventListener('click', async () => {
       const ns = tagLink.getAttribute('data-ehx-ns') ?? '';
       const name = (tagLink.textContent ?? '').replace(/[⧉✓]/g, '').trim();
       const formatted = formatTagCopyText({ ns, name });
-      if (gmCopy(formatted) || navigator.clipboard?.writeText) {
-        if (!gmCopy(formatted)) {
-          void navigator.clipboard.writeText(formatted).catch(() => {});
-        }
-        toast({ title: `${t('tag.copied')}: ${formatted}`, variant: 'success', duration: 1500 });
-      }
       closeTagPopover();
+      try {
+        if (!gmCopy(formatted)) await navigator.clipboard.writeText(formatted);
+        toast({ title: `${t('tag.copied')}: ${formatted}`, variant: 'success', duration: 1500 });
+      } catch {
+        window.prompt(t('tag.copy'), formatted);
+      }
     });
     popover.appendChild(copyBtn);
 
@@ -575,8 +578,10 @@ function buildHero(
     closeBtn.addEventListener('click', closeTagPopover);
     popover.appendChild(closeBtn);
 
-    tagLink.parentElement?.appendChild(popover);
-    const left = Math.max(0, tagLink.offsetLeft);
+    const tagList = tagLink.parentElement;
+    if (!tagList) return;
+    tagList.appendChild(popover);
+    const left = Math.max(0, Math.min(tagLink.offsetLeft, tagList.clientWidth - popover.offsetWidth));
     const top = tagLink.offsetTop + tagLink.offsetHeight + 4;
     popover.style.left = `${left}px`;
     popover.style.top = `${top}px`;
@@ -640,6 +645,7 @@ function buildHero(
   };
 
   renderTags();
+  cleanups.push(mountBookmarkMarkers(tagsSection));
   mainCol.appendChild(tagsSection);
 
   if (nativeTaglist) {

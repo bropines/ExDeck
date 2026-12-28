@@ -16,13 +16,19 @@ import {
   type ShadcnRadiusId,
 } from './palette';
 import { scopeCss } from './scopeCss';
+import { tagPaletteCss } from './styles/lists';
+import { loadTagSuggestSettings, TAG_COLORS_CHANGED } from '../tagSuggest/api';
 
 export { SHADCN_ACCENT_IDS, SHADCN_PRESET_IDS, SHADCN_RADIUS_IDS };
 export type { ShadcnAccentId, ShadcnPresetId, ShadcnRadiusId };
 
 export const SHADCN_MODULE_ID = 'ui.shadcn';
+export const SHADCN_NAV_MODES = ['text', 'icons', 'both'] as const;
+export type ShadcnNavMode = typeof SHADCN_NAV_MODES[number];
 
 const ATTR = 'data-ehx-ui';
+const NAV_MODE_ATTR = 'data-ehx-nav-mode';
+const MOBILE_NAV = '(max-width: 760px)';
 const FLAG = 'shadcn';
 const SCOPE = `html[${ATTR}~="${FLAG}"]`;
 const BASE_STYLE_ID = 'ehx-shadcn-base';
@@ -32,12 +38,16 @@ export interface ShadcnSiteSettings extends Record<string, unknown> {
   preset: ShadcnPresetId;
   accent: ShadcnAccentId;
   radius: ShadcnRadiusId;
+  navMode: ShadcnNavMode;
+  mobileNavMode: ShadcnNavMode;
 }
 
 const DEFAULT_SETTINGS: ShadcnSiteSettings = {
   preset: 'zinc',
   accent: 'theme',
   radius: 'default',
+  navMode: 'text',
+  mobileNavMode: 'icons',
 };
 
 function isOneOf<T extends string>(
@@ -58,6 +68,12 @@ function normalizeSettings(raw: Partial<ShadcnSiteSettings>): ShadcnSiteSettings
     radius: isOneOf(SHADCN_RADIUS_IDS, raw.radius)
       ? raw.radius
       : DEFAULT_SETTINGS.radius,
+    navMode: isOneOf(SHADCN_NAV_MODES, raw.navMode)
+      ? raw.navMode
+      : DEFAULT_SETTINGS.navMode,
+    mobileNavMode: isOneOf(SHADCN_NAV_MODES, raw.mobileNavMode)
+      ? raw.mobileNavMode
+      : DEFAULT_SETTINGS.mobileNavMode,
   };
 }
 
@@ -140,7 +156,10 @@ export function applyShadcnPalette(): void {
   if (!container) return;
 
   const settings = loadShadcnSettings();
-  const key = `${settings.preset}|${settings.accent}|${settings.radius}`;
+  document.documentElement.setAttribute(NAV_MODE_ATTR,
+    window.matchMedia(MOBILE_NAV).matches ? settings.mobileNavMode : settings.navMode);
+  const { colors } = loadTagSuggestSettings();
+  const key = `${settings.preset}|${settings.accent}|${settings.radius}|${JSON.stringify(colors)}`;
 
   let node = document.getElementById(
     PALETTE_STYLE_ID,
@@ -152,7 +171,7 @@ export function applyShadcnPalette(): void {
 
   if (node.dataset.key !== key) {
     node.dataset.key = key;
-    node.textContent = paletteCss(settings, SCOPE);
+    node.textContent = paletteCss(settings, SCOPE) + '\n' + scopeCss(tagPaletteCss(colors), SCOPE);
   }
 
   const base = document.getElementById(BASE_STYLE_ID);
@@ -171,6 +190,7 @@ function activate(): void {
 
 function deactivate(): void {
   setFlag(false);
+  document.documentElement?.removeAttribute(NAV_MODE_ATTR);
   document.getElementById(BASE_STYLE_ID)?.remove();
   document.getElementById(PALETTE_STYLE_ID)?.remove();
 }
@@ -184,11 +204,16 @@ export const shadcnSiteModule: EhxModule = {
   defaultEnabled: true,
   persistent: true,
   early() {
-    activate();
     cloakPage();
+    activate();
   },
   mount(ctx) {
     activate();
+    const mobile = window.matchMedia(MOBILE_NAV);
+    mobile.addEventListener('change', applyShadcnPalette);
+    ctx.onCleanup(() => mobile.removeEventListener('change', applyShadcnPalette));
+    window.addEventListener(TAG_COLORS_CHANGED, applyShadcnPalette);
+    ctx.onCleanup(() => window.removeEventListener(TAG_COLORS_CHANGED, applyShadcnPalette));
     let cleanupDom = enhanceSiteDom(ctx.page);
     let cleanupSelects = enhanceAllSelects();
     let cleanupHero =

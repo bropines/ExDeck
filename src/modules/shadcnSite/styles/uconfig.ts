@@ -445,6 +445,38 @@ input[name="ry"] {
   resize: vertical;
 }
 
+#outer :is(#catsel,#favsel,#xlasel) {
+  box-sizing:border-box !important; min-width:0 !important; padding:0 !important;
+  max-width:100% !important; height:auto !important; margin-inline:0 !important;
+}
+#outer #catsel {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr));
+}
+#outer #catsel > div { min-width:0; height:auto !important; }
+#outer #catsel .cs {
+  white-space:normal; height:auto !important; min-height:32px;
+  opacity:1 !important; cursor:pointer; display:grid; place-items:center;
+  color:white; background-image:none; text-shadow:0 1px 2px #0009;
+}
+#outer #catsel .cs[data-disabled="1"] {
+  background:var(--ehx-background) !important; color:var(--ehx-muted-foreground) !important;
+  text-shadow:none; border-color:var(--ehx-border);
+}
+#outer #catsel .cs:hover { border-color:var(--ehx-primary); color:var(--ehx-foreground) !important; }
+#outer #xlasel td > div {
+  position:static !important; inset:auto !important; float:none !important;
+  height:auto !important; min-width:0 !important; width:100% !important;
+}
+#outer #xlasel table { min-width:0 !important; }
+#outer #xlasel th { white-space:normal !important; overflow-wrap:anywhere; }
+#outer #favsel > div { min-width:0; box-sizing:border-box; }
+#outer .ehx-uconfig-group .optouter { min-width:0; max-width:100%; }
+@media (max-width:640px) {
+  #outer #favsel { grid-template-columns:minmax(0,1fr); }
+  #outer #xlasel th { font-size:10px; padding-inline:1px; }
+  #outer #xlasel td { overflow-wrap:anywhere; }
+  #outer .ehx-uconfig-group {padding:10px;}
+}
 /* Sticky Save bar */
 #apply {
   column-span: all;
@@ -454,8 +486,10 @@ input[name="ry"] {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  padding: 10px 16px;
-  margin-top: 12px;
+  width:fit-content !important;
+  max-width:100%;
+  padding: 4px;
+  margin: 10px 0 0 auto;
   background-color: color-mix(in srgb, var(--ehx-card) 92%, transparent);
   backdrop-filter: blur(8px);
   border: 1px solid var(--ehx-border);

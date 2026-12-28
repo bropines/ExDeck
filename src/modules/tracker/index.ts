@@ -97,6 +97,14 @@ const TRACKER_KIT_CSS = `
 .__P__-tr-actions [hidden] {
   display: none !important;
 }
+@media (max-width:760px) {
+  .__P__-tr-bar { padding:8px; }
+  .__P__-tr-stats { width:100%; justify-content:space-between; gap:4px; }
+  .__P__-tr-actions {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:5px;
+  }
+  .__P__-tr-actions button { min-width:0; padding-inline:3px; white-space:normal; line-height:1.2; }
+}
 
 .__P__-tr-preview {
   position: fixed;
@@ -228,7 +236,7 @@ const PAGE_CSS = `
   transition: opacity 150ms ease;
 }
 
-.ehx-tr-soft:hover {
+.ehx-tr-soft:hover, .ehx-tr-soft:focus-within {
   opacity: 0.85 !important;
 }
 
@@ -260,14 +268,6 @@ const PAGE_CSS = `
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 10px;
   line-height: 1;
-  opacity: 0.42;
-  transition: opacity 140ms ease;
-}
-
-.gl1t:hover .ehx-tr-meta,
-tr:hover .ehx-tr-meta,
-.ehx-tr-meta:focus-within {
-  opacity: 1;
 }
 
 .ehx-tr-sel-cb {
@@ -278,8 +278,8 @@ tr:hover .ehx-tr-meta,
   accent-color: var(--ehx-primary, #3b82f6);
 }
 
-.ehx-tr-sel-cb[hidden] {
-  display: none;
+.ehx-tr-sel-cb[hidden], .ehx-tr-meta:not(:has(> :not([hidden]))) {
+  display: none !important;
 }
 
 .ehx-tr-badge {
@@ -311,9 +311,15 @@ tr:hover .ehx-tr-meta,
   color: var(--ehx-success, #86efac);
 }
 
-.ehx-tr-hide-btn {
-  padding: 2px 6px;
-  border-radius: 3px;
+button.ehx-tr-hide-btn {
+  display:inline-grid;
+  place-items:center;
+  vertical-align:middle;
+  box-sizing:border-box;
+  width:28px;
+  height:28px;
+  padding:0;
+  border-radius:6px;
   border: 1px solid var(--ehx-border, #27272a);
   background: var(--ehx-secondary, #27272a);
   color: var(--ehx-foreground, #fafafa);
@@ -321,6 +327,20 @@ tr:hover .ehx-tr-meta,
   font-size: 10px;
   line-height: 1;
   cursor: pointer;
+}
+.ehx-tr-hide-btn svg { pointer-events:none; display:block; }
+.ehx-tr-hide-btn[aria-pressed="false"] .ehx-eye-off,
+.ehx-tr-hide-btn[aria-pressed="true"] .ehx-eye { display:none; }
+:is(.gl2e,.gl1t):has(> .ehx-tr-hide-btn) { position:relative; }
+:is(.gl2e,.gl1t) > .ehx-tr-hide-btn {
+  position:absolute; top:8px; right:8px; z-index:2;
+}
+@media (min-width:761px) {
+  .gl2e:has(> .ehx-tr-hide-btn) .gl4e { padding-right:44px !important; }
+}
+@media (max-width:760px) {
+  /* The end of an extended row may be outside the horizontal scrollport. */
+  .gl1e + .gl2e > button.ehx-tr-hide-btn { right:calc(100% + 12px); }
 }
 
 .ehx-tr-hide-btn:hover {
@@ -711,8 +731,13 @@ function mountListTracker(): () => void {
           recountFilteredAndBar(curSettings);
         },
       });
+      hideBtn.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <g class="ehx-eye"><path d="M2 12Q6 4.5 12 4.5T22 12Q18 19.5 12 19.5T2 12Z"/><circle cx="12" cy="12" r="3.2"/></g>
+        <g class="ehx-eye-off"><path d="M3 3l18 18M9.5 5Q17 3 22 12l-2.5 3.5M6 6.5Q3.5 9 2 12q5 9 14.5 6.5M9.7 9.7a3.25 3.25 0 0 0 4.6 4.6"/></g>
+      </svg>`;
       const selCb = document.createElement('input');
       selCb.type = 'checkbox';
+      selCb.setAttribute('aria-label', t('tracker.selectMode') + ' · ' + (card.querySelector('.glink')?.textContent?.trim() || key));
       selCb.className = 'ehx-tr-sel-cb';
       selCb.dataset.ehxKey = key;
       selCb.hidden = !selectMode;
@@ -751,9 +776,10 @@ function mountListTracker(): () => void {
         selCb,
         visitedBadge,
         downBadge,
-        hideBtn,
       ]);
       getBadgeMountTarget(card, anchor).appendChild(metaWrap);
+      const corner = card.matches('.gl1t') ? card : card.querySelector(':scope > .gl2e');
+      (corner ?? metaWrap).appendChild(hideBtn);
     }
 
     const selCb = metaWrap.querySelector<HTMLInputElement>('.ehx-tr-sel-cb');
@@ -764,7 +790,7 @@ function mountListTracker(): () => void {
 
     const visitedBadge = metaWrap.querySelector<HTMLElement>('.ehx-tr-badge--visited');
     const downBadge = metaWrap.querySelector<HTMLElement>('.ehx-tr-badge--down');
-    const hideBtn = metaWrap.querySelector<HTMLButtonElement>('.ehx-tr-hide-btn');
+    const hideBtn = card.querySelector<HTMLButtonElement>('.ehx-tr-hide-btn');
 
     const visit = getVisit(key);
     const visited = visit !== null;
@@ -783,7 +809,8 @@ function mountListTracker(): () => void {
       downBadge.hidden = !downloaded;
     }
     if (hideBtn) {
-      hideBtn.textContent = hidden ? t('tracker.unhide') : t('tracker.hide');
+      hideBtn.title = hidden ? t('tracker.unhide') : t('tracker.hide');
+      hideBtn.setAttribute('aria-label', hideBtn.title);
       hideBtn.setAttribute('aria-pressed', String(hidden));
     }
 
@@ -1120,7 +1147,7 @@ function mountListTracker(): () => void {
         'ehx-tr-down',
       );
     }
-    for (const node of document.querySelectorAll('.ehx-tr-meta')) {
+    for (const node of document.querySelectorAll('.ehx-tr-meta,.ehx-tr-hide-btn')) {
       node.remove();
     }
 
@@ -1204,7 +1231,7 @@ export const trackerModule: EhxModule = {
 
     if (ctx.page === 'galleryDetail') {
       const parsed = extractGidToken(location.href);
-      if (parsed) {
+      if (parsed && !document.querySelector('body > div > p > a[href*="nw=session"]')) {
         markVisited(parsed.key);
       }
     } else if (isTorrents || isArchiver) {

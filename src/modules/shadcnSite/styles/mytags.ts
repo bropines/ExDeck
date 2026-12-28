@@ -2,6 +2,9 @@ export const MYTAGS_CSS = `
 /* My Tags (/mytags) */
 #tagset_outer,
 #usertags_outer {
+  min-width: 0 !important;
+  max-width: 100%;
+  overflow-x: auto;
   width: 100%;
   background-color: var(--ehx-card);
   border: 1px solid var(--ehx-border);
@@ -87,9 +90,10 @@ button.jscolor {
   padding: 0;
   margin: 0;
   border-radius: var(--ehx-radius);
-  border: 1px solid var(--ehx-border);
+  border: 1px solid var(--ehx-control-border);
   cursor: pointer;
 }
+button.jscolor:is(:hover,:focus-visible) { border-color:var(--ehx-ring); }
 
 body #usertags_outer > div + div {
   margin-top: 8px;

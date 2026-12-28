@@ -24,6 +24,7 @@ import {
   renderTranslationCanvas,
   translateImageToUrl,
 } from './lens';
+import { activePageUrl, makePageCacheKey } from './cache';
 import { createLensPanel } from './lensPanel';
 import type { ReaderPageEntry } from './parser';
 import type { GalleryResolver } from './resolver';
@@ -490,6 +491,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   const slotImgs = new Map<number, HTMLImageElement>();
   const slotOrigSrc = new Map<number, string>();
   const loadingSlots = new Set<number>();
+  const failedSlots = new Set<number>();
   const translatingSlots = new Set<number>();
   const visibleIndices = new Set<number>();
   let scrollPumping = false;
@@ -521,10 +523,12 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     }
   };
 
+  const position = (idx: number): string =>
+    `${resolver.pages[idx]?.page ?? idx + 1} / ${resolver.getTotalPages()}`;
   const syncFloatingCounter = (idx: number): void => {
     const counterEl = box?.element()?.querySelector<HTMLElement>('.ehx-ui-lightbox__counter');
     if (counterEl) {
-      counterEl.textContent = `${idx + 1} / ${resolver.getTotalPages()}`;
+      counterEl.textContent = position(idx);
       counterEl.hidden = resolver.getTotalPages() < 2;
     }
   };
@@ -595,9 +599,9 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       const img = document.createElement('img');
       img.alt = `Page ${resolved.page}`;
       img.loading = 'eager';
-      const loaded = new Promise<void>((res) => {
+      const loaded = new Promise<void>((res, reject) => {
         img.addEventListener('load', () => res(), { once: true });
-        img.addEventListener('error', () => res(), { once: true });
+        img.addEventListener('error', () => reject(new Error('Invalid image')), { once: true });
       });
       img.src = resolved.resolvedSrc;
       slot.replaceChildren(img);
@@ -605,9 +609,15 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       slotImgs.set(idx, img);
       slotOrigSrc.set(idx, resolved.resolvedSrc);
       await loaded;
+      failedSlots.delete(idx);
       if (translateMode) void translateSlotIfNeeded(idx);
     } catch (err) {
       if (disposed) return;
+      // Do not immediately retry a failed page forever while it remains visible.
+      failedSlots.add(idx);
+      slotImgs.delete(idx);
+      slotOrigSrc.delete(idx);
+      slot.classList.remove('ehx-lb-slot--loaded');
       const msg =
         err instanceof RateLimitError
           ? err.message
@@ -636,6 +646,8 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
             (i) =>
               i >= 0 &&
               i < resolver.pages.length &&
+              Math.abs(i - currentScrollIdx) <= 3 &&
+              !failedSlots.has(i) &&
               !slotImgs.has(i) &&
               !loadingSlots.has(i),
           )
@@ -668,8 +680,10 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
           10,
         );
         if (idx < 0) continue;
-        if (obs.isIntersecting) visibleIndices.add(idx);
-        else visibleIndices.delete(idx);
+        if (obs.isIntersecting) {
+          visibleIndices.add(idx);
+          failedSlots.delete(idx);
+        } else visibleIndices.delete(idx);
       }
       if (isScrollMode(viewMode) && visibleIndices.size > 0) {
         void pumpScrollLoads();
@@ -1039,6 +1053,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     preload: 0,
     loop: false,
     counter: true,
+    labels: { position: oneBased => position(oneBased - 1) },
     thumbnails: settings.showThumbnails && items.some((it) => !!it.thumb),
     animate: settings.animations,
     controls: ['zoom', 'rotate', 'fullscreen', 'slideshow'],
@@ -1330,6 +1345,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     },
     onChange: (idx, item, handle) => {
       if (isScrollMode(viewMode)) return;
+      syncFloatingCounter(idx);
       renderToken += 1;
       currentHasPartner = false;
       showingSpread = false;
@@ -1346,6 +1362,10 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
         }
       });
 
+      if (entry.resolvedSrc?.startsWith('blob:') &&
+          activePageUrl(makePageCacheKey(entry.gid, entry.page, entry.imgkey)) !== entry.resolvedSrc) {
+        entry.resolvedSrc = undefined;
+      }
       if (!entry.resolvedSrc) {
         showStatus(`${t('reader.loadingPage')} ${entry.page}...`);
         void resolver

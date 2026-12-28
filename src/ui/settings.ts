@@ -1,3 +1,4 @@
+import { SETTINGS_CSS } from './settingsStyles';
 import {
   addKitStyles,
   badge,
@@ -6,6 +7,7 @@ import {
   dialog,
   el,
   input,
+  kitIcon,
   paletteSwatch,
   segmented,
   settingRow,
@@ -18,6 +20,8 @@ import {
   type SideTabsHandle,
 } from '@/ui/kit';
 import { notifySurfaceOpen, registerSurface } from '@/ui/surfaces';
+import { colorPicker } from '@/ui/colorPicker';
+import { settingsMatcher } from '@/i18n/settingsSearch';
 import { gmCopy } from '@/core/gm';
 import { clearNavCache, getNavCacheSize } from '@/core/nav';
 import {
@@ -40,6 +44,7 @@ import { checkForUpdates } from '@/core/updater';
 import {
   getLangPref,
   onLanguageChange,
+  resolveLang,
   setLangPref,
   t,
   type LangPref,
@@ -89,11 +94,13 @@ import {
 import {
   SHADCN_ACCENT_IDS,
   SHADCN_MODULE_ID,
+  SHADCN_NAV_MODES,
   SHADCN_PRESET_IDS,
   SHADCN_RADIUS_IDS,
   loadShadcnSettings,
   saveShadcnSettings,
   type ShadcnAccentId,
+  type ShadcnNavMode,
   type ShadcnPresetId,
   type ShadcnRadiusId,
 } from '@/modules/shadcnSite';
@@ -111,6 +118,7 @@ import {
   refreshTagSuggestUI,
   saveTagSuggestSettings,
 } from '@/modules/tagSuggest';
+import { DEFAULT_NS_COLORS, normalizeColorNamespace } from '@/modules/tagSuggest/namespaceColors';
 import {
   importBookmarksJson,
   listBookmarks,
@@ -124,347 +132,6 @@ import {
   refreshTrackerUI,
   saveTrackerSettings,
 } from '@/modules/tracker';
-
-const SETTINGS_CSS = `
-.__P__-hub-dialog {
-  width: min(1060px, 95vw) !important;
-  max-width: 1060px !important;
-}
-
-.__P__-hub-sidetabs {
-  height: min(680px, 76vh) !important;
-  min-height: min(680px, 76vh) !important;
-  max-height: min(680px, 76vh) !important;
-}
-
-.__P__-hub-sidetabs > * {
-  min-height: 0;
-}
-
-.__P__-hub-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.__P__-hub-two-col {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 14px;
-}
-
-@media (max-width: 720px) {
-  .__P__-hub-two-col {
-    grid-template-columns: 1fr;
-  }
-}
-
-.__P__-hub-select {
-  height: 30px;
-  min-width: 128px;
-  padding: 0 26px 0 10px;
-  border-radius: calc(var(--__P__-radius) - 1px);
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-background);
-  color: var(--__P__-foreground);
-  font-family: var(--__P__-font);
-  font-size: 12px;
-  cursor: pointer;
-  outline: none;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-  background-size: 12px 12px;
-}
-
-.__P__-hub-select:hover,
-.__P__-hub-select:focus {
-  border-color: var(--__P__-ring);
-}
-
-.__P__-hub-example {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--__P__-radius);
-  border: 1px dashed var(--__P__-border);
-  background: color-mix(in srgb, var(--__P__-background) 80%, var(--__P__-card));
-}
-
-.__P__-hub-example-k {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--__P__-muted-foreground);
-}
-
-.__P__-hub-manga-bubble {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 76px;
-  padding: 12px 18px;
-  border-radius: 999px;
-  border: 2px solid #27272a;
-  background: #ffffff;
-  color: #09090b;
-  font-size: 14px;
-  line-height: 1.25;
-  text-align: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  transition: all 140ms ease;
-}
-
-.__P__-hub-swatch-row {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.__P__-hub-color-chip {
-  height: 24px;
-  min-width: 24px;
-  padding: 0 6px;
-  border-radius: 6px;
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-secondary);
-  color: var(--__P__-foreground);
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.__P__-hub-color-chip[data-active="1"] {
-  border-color: var(--__P__-primary);
-  box-shadow: 0 0 0 1px var(--__P__-primary);
-}
-
-.__P__-hub-preset-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-.__P__-hub-preset-chip {
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-secondary);
-  color: var(--__P__-foreground);
-  font-size: 11px;
-  cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.__P__-hub-preset-chip:hover {
-  border-color: var(--__P__-ring);
-  background: var(--__P__-accent);
-}
-
-.__P__-hub-block {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-}
-
-.__P__-hub-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--__P__-foreground);
-}
-
-.__P__-hub-muted {
-  font-size: 12px;
-  color: var(--__P__-muted-foreground);
-  margin: 0;
-  line-height: 1.45;
-}
-
-.__P__-hub-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  width: 100%;
-}
-
-.__P__-hub-swatches {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  width: 100%;
-}
-
-.__P__-hub-swatch-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 5px 8px;
-  border-radius: calc(var(--__P__-radius) - 2px);
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-secondary);
-  color: var(--__P__-foreground);
-  font-family: var(--__P__-font);
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: left;
-  box-sizing: border-box;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.__P__-hub-swatch-btn:hover {
-  border-color: var(--__P__-ring);
-}
-
-.__P__-hub-swatch-btn[data-active="1"] {
-  border-color: var(--__P__-primary);
-  box-shadow: 0 0 0 1px var(--__P__-primary);
-}
-
-.__P__-hub-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.__P__-hub-preview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--__P__-radius);
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-background);
-}
-
-.__P__-hub-mod-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--__P__-border);
-}
-
-.__P__-hub-mod-row:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.__P__-hub-mod-hint-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 6px;
-  margin-bottom: 2px;
-  border-bottom: 1px dashed var(--__P__-border);
-  font-size: 11px;
-  color: var(--__P__-muted-foreground);
-}
-
-.__P__-hub-mod-row[data-hidden="1"] {
-  display: none;
-}
-
-.__P__-hub-ctrl-mode .__P__-hub-mod-row {
-  cursor: pointer;
-  border-radius: 6px;
-  transition: background-color 120ms ease;
-}
-
-.__P__-hub-ctrl-mode .__P__-hub-mod-row:hover {
-  background: color-mix(in srgb, var(--__P__-accent) 45%, transparent);
-}
-
-.__P__-hub-ctrl-mode .__P__-hub-mod-row[data-hidden="1"] {
-  display: flex;
-  opacity: 0.6;
-  border-bottom-style: dashed;
-}
-
-.__P__-hub-mod-hide-btn {
-  display: none !important;
-}
-
-.__P__-hub-ctrl-mode .__P__-hub-mod-hide-btn {
-  display: inline-flex !important;
-}
-
-.__P__-hub-mod-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.__P__-hub-mod-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--__P__-foreground);
-}
-
-.__P__-hub-mod-desc {
-  font-size: 11px;
-  color: var(--__P__-muted-foreground);
-}
-
-.__P__-hub-mod-right {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.__P__-hub-num {
-  width: 92px;
-}
-
-.__P__-hub-bm-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.__P__-hub-bm-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 9999px;
-  border: 1px solid var(--__P__-border);
-  background: var(--__P__-secondary);
-  color: var(--__P__-foreground);
-  font-size: 11px;
-}
-
-.__P__-hub-bm-del {
-  border: none;
-  background: transparent;
-  color: var(--__P__-muted-foreground);
-  cursor: pointer;
-  padding: 0 2px;
-  font-size: 13px;
-  line-height: 1;
-}
-
-.__P__-hub-bm-del:hover {
-  color: var(--__P__-destructive);
-}
-`;
 
 export type SettingsTab =
   | 'general'
@@ -749,6 +416,16 @@ function buildGeneralPanel(refs: SyncRefs): HTMLElement {
 
 function buildAppearancePanel(): HTMLElement {
   const settings = loadShadcnSettings();
+  const navModeControl = (key: 'navMode' | 'mobileNavMode') => segmented({
+    value: settings[key],
+    options: SHADCN_NAV_MODES.map((id) => ({
+      value: id,
+      label: t(`settings.navMode.${id}`),
+    })),
+    onChange: (next) => {
+      saveShadcnSettings({ [key]: next as ShadcnNavMode });
+    },
+  });
 
   const presetWrap = el('div', { className: 'ehx-hub-grid' });
   const presetBtns = new Map<ShadcnPresetId, HTMLButtonElement>();
@@ -877,6 +554,8 @@ function buildAppearancePanel(): HTMLElement {
         el('div', { className: 'ehx-hub-stack' }, [
           accentWrap,
           settingRow({ label: t('settings.shadcn.radius'), control: radiusControl }),
+          settingRow({ label: t('settings.shadcn.navMode'), control: navModeControl('navMode') }),
+          settingRow({ label: t('settings.shadcn.mobileNavMode'), control: navModeControl('mobileNavMode') }),
           previewStrip,
         ]),
       ],
@@ -955,66 +634,83 @@ function buildTagSuggestPanel(): HTMLElement {
     },
   });
 
-  const DEFAULT_NS_COLORS: Record<string, string> = {
-    female: '#f472b6',
-    male: '#60a5fa',
-    artist: '#fbbf24',
-    group: '#fbbf24',
-    parody: '#a78bfa',
-    character: '#a78bfa',
-    language: '#34d399',
-    mixed: '#fb923c',
-    other: '#a1a1aa',
-  };
-
-  const colorPickers = new Map<string, HTMLInputElement>();
-  const colorGrid = el('div', {
-    style: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
-      gap: '6px',
-    },
+  const ru = resolveLang() === 'ru';
+  const customDefault = '#818cf8';
+  const colorGrid = el('div', { className: 'ehx-color-grid' });
+  const namespaceInput = input({
+    ariaLabel: ru ? 'Пространство имён тегов' : 'Tag namespace',
+    placeholder: ru ? 'Имя категории тегов' : 'New namespace',
+    autocomplete: 'off',
   });
-
-  for (const [ns, fallback] of Object.entries(DEFAULT_NS_COLORS)) {
-    const picker = document.createElement('input');
-    picker.type = 'color';
-    picker.value = ts.colors[ns] ?? fallback;
-    picker.style.cssText =
-      'width:24px;height:24px;padding:0;border:1px solid var(--ehx-border);border-radius:4px;background:transparent;cursor:pointer;';
-    picker.addEventListener('change', () => {
+  namespaceInput.spellcheck = false;
+  const colorError = el('small', { className: 'ehx-color-error' });
+  colorError.setAttribute('role', 'status');
+  const saveColors = (colors: Record<string, string>) => {
+    saveTagSuggestSettings({ colors });
+    renderBookmarks();
+  };
+  const addColor = (ns: string, value: string) => {
+    const builtin = Object.hasOwn(DEFAULT_NS_COLORS, ns);
+    const picker = colorPicker(ns, value, DEFAULT_NS_COLORS[ns] ?? customDefault, (next) => {
       const cur = loadTagSuggestSettings().colors;
-      saveTagSuggestSettings({ colors: { ...cur, [ns]: picker.value } });
-      refreshTagSuggestUI();
+      saveColors({ ...cur, [ns]: next });
     });
-    colorPickers.set(ns, picker);
-    colorGrid.appendChild(
-      el(
-        'label',
-        {
-          style: {
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '12px',
-            cursor: 'pointer',
-          },
+    const item = el('div', { className: 'ehx-color-item' }, [picker.trigger]);
+    if (!builtin) {
+      const remove = (ru ? 'Удалить ' : 'Remove ') + ns;
+      item.append(button({
+        label: '×', title: remove, ariaLabel: remove, size: 'sm', variant: 'ghost',
+        onClick: () => {
+          const colors = { ...loadTagSuggestSettings().colors };
+          delete colors[ns];
+          saveColors(colors);
+          item.remove();
+          namespaceInput.focus();
         },
-        [picker, el('span', { textContent: ns })],
-      ),
-    );
-  }
+      }));
+    }
+    colorGrid.append(item);
+    return picker.trigger;
+  };
+  for (const [ns, color] of Object.entries({ ...DEFAULT_NS_COLORS, ...ts.colors })) addColor(ns, color);
+
+  const addNamespace = () => {
+    const ns = normalizeColorNamespace(namespaceInput.value);
+    const colors = loadTagSuggestSettings().colors;
+    if (!ns || Object.hasOwn(colors, ns) || Object.hasOwn(DEFAULT_NS_COLORS, ns)) {
+      colorError.textContent = ns
+        ? (ru ? 'Такая категория уже есть.' : 'This namespace already exists.')
+        : (ru ? 'Начните с латинской буквы. Допустимы цифры, дефис и подчёркивание, до 48 знаков. Служебные имена заняты.'
+          : 'Start with a letter. Use a–z, 0–9, - or _ (max 48). Reserved names are unavailable.');
+      namespaceInput.setAttribute('aria-invalid', 'true');
+      namespaceInput.focus();
+      return;
+    }
+    saveColors({ ...colors, [ns]: customDefault });
+    namespaceInput.value = '';
+    colorError.textContent = '';
+    namespaceInput.removeAttribute('aria-invalid');
+    const trigger = addColor(ns, customDefault);
+    trigger.focus();
+    trigger.click();
+  };
+  namespaceInput.addEventListener('input', () => {
+    colorError.textContent = '';
+    namespaceInput.removeAttribute('aria-invalid');
+  });
+  namespaceInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addNamespace(); }
+  });
+  const addColorBtn = button({ label: ru ? 'Добавить' : 'Add', size: 'sm', onClick: addNamespace });
 
   const resetColorsBtn = button({
-    label: 'Reset colors',
+    label: ru ? 'Сбросить цвета' : 'Reset colors',
     variant: 'outline',
     size: 'sm',
     onClick: () => {
-      saveTagSuggestSettings({ colors: {} });
-      for (const [ns, picker] of colorPickers) {
-        picker.value = DEFAULT_NS_COLORS[ns] ?? '#a1a1aa';
-      }
-      refreshTagSuggestUI();
+      saveColors({});
+      colorGrid.replaceChildren();
+      for (const [ns, color] of Object.entries(DEFAULT_NS_COLORS)) addColor(ns, color);
     },
   });
 
@@ -1028,6 +724,7 @@ function buildTagSuggestPanel(): HTMLElement {
       );
       return;
     }
+    const palette = { ...DEFAULT_NS_COLORS, ...loadTagSuggestSettings().colors };
     for (const bm of items) {
       const label = bm.ns ? `${bm.ns}:${bm.tn}` : bm.tn;
       const delBtn = el('button', {
@@ -1035,17 +732,19 @@ function buildTagSuggestPanel(): HTMLElement {
         className: 'ehx-hub-bm-del',
         textContent: '×',
         title: t('ts.unpin'),
+        ariaLabel: t('ts.unpin') + ' ' + label,
         onClick: () => {
           toggleBookmark(bm.ns, bm.tn);
           renderBookmarks();
         },
       });
-      bmListWrap.appendChild(
-        el('span', { className: 'ehx-hub-bm-pill' }, [
-          el('span', { textContent: label }),
-          delBtn,
-        ]),
-      );
+      const pill = el('span', { className: 'ehx-hub-bm-pill' }, [
+        el('span', { textContent: label }),
+        delBtn,
+      ]);
+      const ns = normalizeColorNamespace(bm.ns);
+      if (ns && palette[ns]) pill.style.setProperty('--bm-tint', palette[ns]);
+      bmListWrap.append(pill);
     }
   };
   renderBookmarks();
@@ -1091,11 +790,12 @@ function buildTagSuggestPanel(): HTMLElement {
       ],
     }),
     card({
-      title: 'Tag colors',
+      title: ru ? 'Цвета тегов' : 'Tag colors',
       content: [
         el('div', { className: 'ehx-hub-stack' }, [
           colorGrid,
-          el('div', { className: 'ehx-hub-mod-right' }, [resetColorsBtn]),
+          el('div', { className: 'ehx-color-add' }, [namespaceInput, addColorBtn, resetColorsBtn]),
+          colorError,
         ]),
       ],
     }),
@@ -2189,6 +1889,7 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   const items: SideNavNode[] = [
     {
       value: 'general',
+      icon: 'settings',
       label: t('settings.tab.general'),
       content: () => buildGeneralPanel(refs),
     },
@@ -2197,6 +1898,7 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   if (isModuleEnabled(SHADCN_MODULE_ID)) {
     items.push({
       value: 'appearance',
+      icon: 'pipette',
       label: t('settings.tab.appearance'),
       content: () => buildAppearancePanel(),
     });
@@ -2204,6 +1906,7 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   if (isModuleEnabled(SHELL_MODULE_ID)) {
     items.push({
       value: 'shell',
+      icon: 'panel-left',
       label: t('settings.tab.shell'),
       content: () => buildShellPanel(),
     });
@@ -2211,6 +1914,7 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   if (isModuleEnabled('search.tagSuggest')) {
     items.push({
       value: 'tagSuggest',
+      icon: 'search',
       label: t('settings.tab.tagSuggest'),
       content: () => buildTagSuggestPanel(),
     });
@@ -2218,6 +1922,7 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   if (isModuleEnabled('gallery.tracker')) {
     items.push({
       value: 'tracker',
+      icon: 'eye',
       label: t('settings.tab.tracker'),
       content: () => buildTrackerPanel(),
     });
@@ -2225,6 +1930,7 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   if (isModuleEnabled('gallery.autopager')) {
     items.push({
       value: 'autopager',
+      icon: 'chevrons-up-down',
       label: t('settings.tab.autopager'),
       content: () => buildAutopagerPanel(),
     });
@@ -2232,6 +1938,7 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   if (isModuleEnabled('gallery.enhancer')) {
     items.push({
       value: 'enhancer',
+      icon: 'plus',
       label: t('settings.tab.enhancer'),
       content: () => buildEnhancerPanel(),
     });
@@ -2239,6 +1946,7 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   if (isModuleEnabled(READER_MODULE_ID)) {
     items.push({
       value: 'reader',
+      icon: 'image',
       label: t('settings.tab.reader'),
       content: () => buildReaderPanel(),
     });
@@ -2246,12 +1954,95 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
   if (isModuleEnabled('favorites.export')) {
     items.push({
       value: 'favExport',
+      icon: 'copy',
       label: t('settings.tab.favExport'),
       content: () => buildFavExportPanel(),
     });
   }
 
   return items;
+}
+
+function installSettingsSearch(dialog: DialogHandle, getItems: () => SideNavNode[]) {
+  const field = input({ type: 'search', autocomplete: 'off' });
+  const count = el('output', {});
+  count.setAttribute('aria-live', 'polite');
+  const prev = button({ label: '↑', variant: 'ghost', onClick: () => move(-1) });
+  const next = button({ label: '↓', variant: 'ghost', onClick: () => move(1) });
+  field.setAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+  const bar = el('div', { className: 'ehx-hub-search' }, [kitIcon('search'), field, count, prev, next]);
+  const title = dialog.element.querySelector<HTMLElement>('.ehx-ui-dialog__title')!;
+  title.after(bar);
+  let matches: { tab: string; target: HTMLElement }[] = [];
+  let current = -1;
+
+  function move(delta: number) {
+    matches[current]?.target.classList.remove('ehx-hub-match');
+    prev.disabled = next.disabled = matches.length < 2;
+    if (!matches.length) {
+      count.textContent = field.value.trim() ? '0' : '';
+      count.title = field.value.trim() ? t('settings.noMatch') : '';
+      return;
+    }
+    current = (current + delta + matches.length) % matches.length;
+    const { tab, target } = matches[current]!;
+    activeTabs?.select(tab);
+    count.textContent = `${current + 1}/${matches.length}`;
+    count.title = target.textContent ?? '';
+    target.classList.add('ehx-hub-match');
+    target.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+
+  function search() {
+    matches[current]?.target.classList.remove('ehx-hub-match');
+    current = -1;
+    matches = [];
+    if (field.value.trim() && activeTabs) {
+      const match = settingsMatcher(field.value);
+      // Only index captions, never input values, credentials or user-entered lists.
+      for (const item of getItems()) {
+        if (item.type === 'group' || item.type === 'separator' || !item.value) continue;
+        const panel = activeTabs.panel(item.value);
+        if (!panel) continue;
+        const captions = panel.querySelectorAll<HTMLElement>(
+          '.ehx-ui-sidetabs__title, .ehx-ui-card__title, .ehx-ui-set__label, .ehx-hub-mod-name, .ehx-ui-btn',
+        );
+        for (const node of captions) {
+          if (node.closest('[data-hidden="1"], .ehx-hub-mod-hide-btn') || node.hidden) continue;
+          let parent = node.parentElement;
+          while (parent && parent !== panel && !parent.hidden && parent.style.display !== 'none') {
+            parent = parent.parentElement;
+          }
+          if (parent !== panel) continue;
+          const label = (node.textContent ?? '').replace(/ \(\d[^)]*\)$/, '');
+          if (match(label)) matches.push({ tab: item.value, target: node });
+        }
+      }
+    }
+    move(1);
+  }
+
+  field.addEventListener('input', search);
+  field.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      move(e.key === 'ArrowUp' || e.shiftKey ? -1 : 1);
+    }
+  });
+
+  function refresh() {
+    title.textContent = t('settings.title');
+    field.placeholder = t('settings.search');
+    field.setAttribute('aria-label', field.placeholder);
+    prev.title = t('settings.previousMatch');
+    next.title = t('settings.nextMatch');
+    prev.setAttribute('aria-label', prev.title);
+    next.setAttribute('aria-label', next.title);
+    search();
+  }
+  refresh();
+  return { refresh, field };
 }
 
 export function closeSettingsHub(): void {
@@ -2283,26 +2074,33 @@ export function openSettingsHub(initialTab?: SettingsTab): void {
   notifySurfaceOpen('settings-hub');
 
   const refs: SyncRefs = {};
+  let items: SideNavNode[] = [];
   const mountTabs = (selected: string, container: HTMLElement) => {
     activeTabs?.destroy();
-    const items = buildNavItems(refs);
+    items = buildNavItems(refs);
     const hasSelected = items.some((n) => n.type !== 'group' && n.type !== 'separator' && n.value === selected);
     const nextVal = hasSelected ? selected : 'general';
     const handle = sideTabs({
       items,
       value: nextVal,
       className: 'ehx-hub-sidetabs',
+      ariaLabel: t('settings.title'),
+      variant: 'line',
+      collapsible: true,
       titles: true,
+      onChange: () => container.querySelector('.ehx-ui-sidetabs__panels')?.scrollTo(0, 0),
     });
     activeTabs = handle;
     container.replaceChildren(handle.element);
   };
 
-  const bodyWrap = el('div', {});
+  const bodyWrap = el('div', { className: 'ehx-hub-body' });
+  bodyWrap.tabIndex = -1;
   mountTabs(targetTab, bodyWrap);
 
   const handle = dialog({
     title: t('settings.title'),
+    initialFocus: bodyWrap,
     className: 'ehx-hub-dialog',
     content: bodyWrap,
     onClose: () => {
@@ -2320,8 +2118,24 @@ export function openSettingsHub(initialTab?: SettingsTab): void {
     },
   });
   activeDialog = handle;
+  const search = installSettingsSearch(handle, () => items);
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyK' &&
+        e.composedPath().includes(handle.element)) {
+      e.preventDefault();
+      search.field.focus();
+      search.field.select();
+      return;
+    }
+    // The kit dismisses dialogs at document capture, before the input sees Escape.
+    if (e.key === 'Escape' && !e.isComposing && search.field.value &&
+        e.composedPath().includes(search.field)) {
+      e.preventDefault();
+      search.field.value = '';
+      search.refresh();
+      return;
+    }
     if (e.key === 'Control' || e.ctrlKey) {
       bodyWrap.classList.add('ehx-hub-ctrl-mode');
     }
@@ -2334,11 +2148,11 @@ export function openSettingsHub(initialTab?: SettingsTab): void {
   const onBlur = () => {
     bodyWrap.classList.remove('ehx-hub-ctrl-mode');
   };
-  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   unsubCtrl = () => {
-    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);
     bodyWrap.classList.remove('ehx-hub-ctrl-mode');
@@ -2352,6 +2166,7 @@ export function openSettingsHub(initialTab?: SettingsTab): void {
       if (!activeDialog) return;
       const cur = activeTabs?.value() || 'general';
       mountTabs(cur, bodyWrap);
+      search.refresh();
     });
   };
 

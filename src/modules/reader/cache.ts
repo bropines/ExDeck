@@ -1,3 +1,5 @@
+import { queuedRequest, triggerRateLimitCooldown, RateLimitError } from '@/core/queue';
+
 const DB_NAME = 'ehx-reader-cache';
 const DB_VERSION = 1;
 const STORE_NAME = 'pages';
@@ -33,8 +35,8 @@ export interface ReaderCacheStats {
 }
 
 const sessionCache = new Map<number, GallerySessionCache>();
-const objectUrls = new Map<string, string>();
-const inFlightCacheWrites = new Map<string, Promise<void>>();
+const objectUrls = new Map<string, { url: string; size: number; cachedAt: number }>();
+const inFlightCacheWrites = new Map<string, Promise<string>>();
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
 export function makePageCacheKey(
@@ -49,6 +51,9 @@ export function getGallerySessionCache(gid: number): GallerySessionCache {
   const existing = sessionCache.get(gid);
   const now = Date.now();
   if (existing && now - existing.updatedAt <= SESSION_META_TTL_MS) {
+    for (const [page, meta] of existing.pages) {
+      if (now - meta.cachedAt > SESSION_META_TTL_MS) existing.pages.delete(page);
+    }
     return existing;
   }
   const fresh: GallerySessionCache = {
@@ -125,7 +130,7 @@ function revokeObjectUrl(key: string): void {
   const existing = objectUrls.get(key);
   if (existing && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
     try {
-      URL.revokeObjectURL(existing);
+      URL.revokeObjectURL(existing.url);
     } catch {
       // Ignore revoke errors
     }
@@ -133,15 +138,34 @@ function revokeObjectUrl(key: string): void {
   objectUrls.delete(key);
 }
 
-function registerObjectUrl(key: string, blob: Blob): string | null {
-  const existing = objectUrls.get(key);
+export function activePageUrl(key: string): string | null {
+  const entry = objectUrls.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.cachedAt > BLOB_TTL_MS) {
+    revokeObjectUrl(key);
+    return null;
+  }
+  objectUrls.delete(key);
+  objectUrls.set(key, entry);
+  return entry.url;
+}
+
+function registerObjectUrl(key: string, blob: Blob, cachedAt: number): string | null {
+  const existing = activePageUrl(key);
   if (existing) return existing;
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
     return null;
   }
   try {
     const url = URL.createObjectURL(blob);
-    objectUrls.set(key, url);
+    let bytes = blob.size;
+    for (const entry of objectUrls.values()) bytes += entry.size;
+    for (const [oldKey, entry] of objectUrls) {
+      if (objectUrls.size < MAX_CACHE_ENTRIES && bytes <= MAX_CACHE_BYTES) break;
+      bytes -= entry.size;
+      revokeObjectUrl(oldKey);
+    }
+    objectUrls.set(key, { url, size: blob.size, cachedAt });
     return url;
   } catch {
     return null;
@@ -149,7 +173,7 @@ function registerObjectUrl(key: string, blob: Blob): string | null {
 }
 
 export async function getCachedPageUrl(key: string): Promise<string | null> {
-  const memUrl = objectUrls.get(key);
+  const memUrl = activePageUrl(key);
   if (memUrl) return memUrl;
 
   const db = await openDb();
@@ -162,7 +186,7 @@ export async function getCachedPageUrl(key: string): Promise<string | null> {
       const getReq = store.get(key);
       getReq.onsuccess = () => {
         const rec = getReq.result as CachedBlobRecord | undefined;
-        if (!rec || !rec.blob) {
+        if (!rec || !isImageBlob(rec.blob)) {
           resolve(null);
           return;
         }
@@ -173,7 +197,7 @@ export async function getCachedPageUrl(key: string): Promise<string | null> {
         }
         rec.lastUsed = Date.now();
         store.put(rec);
-        resolve(registerObjectUrl(key, rec.blob));
+        resolve(registerObjectUrl(key, rec.blob, rec.cachedAt));
       };
       getReq.onerror = () => resolve(null);
     } catch {
@@ -182,36 +206,28 @@ export async function getCachedPageUrl(key: string): Promise<string | null> {
   });
 }
 
-function fetchImageAsBlob(url: string): Promise<Blob | null> {
-  if (!url || url.startsWith('blob:') || url.startsWith('data:')) {
-    return Promise.resolve(null);
+function isImageBlob(blob: unknown): blob is Blob {
+  return blob instanceof Blob && blob.size > 0 &&
+    /^(?:image\/(?:jpeg|jpg|gif|png|webp|avif|bmp)|application\/octet-stream)(?:;|$)/i.test(blob.type);
+}
+
+async function fetchImageAsBlob(url: string): Promise<Blob> {
+  const parsed = new URL(url);
+  if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password ||
+      !/(^|\.)(?:hath\.network|ehgt\.org|e-hentai\.org|exhentai\.org)$/i.test(parsed.hostname)) {
+    throw new Error('Unsupported gallery image URL');
   }
-  if (typeof GM_xmlhttpRequest === 'function') {
-    return new Promise<Blob | null>((resolve) => {
-      try {
-        GM_xmlhttpRequest({
-          method: 'GET',
-          url,
-          responseType: 'blob',
-          timeout: 25000,
-          onload: (res) => {
-            if (res.status >= 200 && res.status < 300 && res.response instanceof Blob) {
-              if (res.response.size > 0) {
-                resolve(res.response);
-                return;
-              }
-            }
-            resolve(null);
-          },
-          onerror: () => resolve(null),
-          ontimeout: () => resolve(null),
-        });
-      } catch {
-        resolve(null);
-      }
-    });
+  if (/\/509\.gif$/i.test(parsed.pathname)) {
+    throw new RateLimitError(triggerRateLimitCooldown());
   }
-  return Promise.resolve(null);
+  const { status, blob } = await queuedRequest({
+    url, responseType: 'blob', timeout: 25000, priority: 8,
+    withCredentials: /(^|\.)(?:e-hentai\.org|exhentai\.org)$/i.test(parsed.hostname),
+  });
+  if (status !== 200 || !isImageBlob(blob)) {
+    throw new Error('Invalid gallery image (HTTP ' + status + ')');
+  }
+  return blob;
 }
 
 async function pruneDb(db: IDBDatabase): Promise<void> {
@@ -254,26 +270,21 @@ async function pruneDb(db: IDBDatabase): Promise<void> {
   });
 }
 
-export async function cachePageImage(key: string, url: string): Promise<void> {
-  if (!url || url.startsWith('blob:') || url.startsWith('data:')) return;
-  if (objectUrls.has(key)) return;
+// Render and persist a single queued download. Memory URLs are bounded even
+// when the user has disabled the persistent cache.
+export function cachePageImage(key: string, url: string, persist: boolean): Promise<string> {
+  const active = activePageUrl(key);
+  if (active) return Promise.resolve(active);
   const existing = inFlightCacheWrites.get(key);
   if (existing) return existing;
 
-  const task = (async () => {
-    const db = await openDb();
-    if (!db) return;
-
-    const already = await getCachedPageUrl(key);
-    if (already) return;
-
-    const blob = await fetchImageAsBlob(url);
-    if (!blob) return;
-
-    // Skip abnormally huge files (>15 MB) so a single scan doesn't evict the cache.
-    if (blob.size > 15 * 1024 * 1024) return;
-
+  const task = fetchImageAsBlob(url).then(async (blob): Promise<string> => {
+    const db = persist && blob.size <= 15 * 1024 * 1024 ? await openDb() : null;
+    if (inFlightCacheWrites.get(key) !== task) throw new Error('Page cache invalidated');
     const now = Date.now();
+    const src = registerObjectUrl(key, blob, now);
+    if (!src) throw new Error('Could not create image URL');
+    if (!db) return src;
     const record: CachedBlobRecord = {
       key,
       blob,
@@ -295,8 +306,9 @@ export async function cachePageImage(key: string, url: string): Promise<void> {
     });
 
     await pruneDb(db);
-  })().finally(() => {
-    inFlightCacheWrites.delete(key);
+    return src;
+  }).finally(() => {
+    if (inFlightCacheWrites.get(key) === task) inFlightCacheWrites.delete(key);
   });
 
   inFlightCacheWrites.set(key, task);
@@ -304,6 +316,7 @@ export async function cachePageImage(key: string, url: string): Promise<void> {
 }
 
 export async function evictCachedPage(key: string): Promise<void> {
+  inFlightCacheWrites.delete(key);
   revokeObjectUrl(key);
   const db = await openDb();
   if (!db) return;
@@ -343,6 +356,7 @@ export async function getReaderCacheStats(): Promise<ReaderCacheStats> {
 }
 
 export async function clearReaderImageCache(): Promise<void> {
+  inFlightCacheWrites.clear();
   for (const key of Array.from(objectUrls.keys())) {
     revokeObjectUrl(key);
   }

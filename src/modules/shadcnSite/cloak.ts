@@ -1,7 +1,7 @@
 const CLOAK_ATTR = 'data-ehx-cloak';
 const READY_ATTR = 'data-ehx-ready';
 const CLOAK_STYLE_ID = 'ehx-cloak-style';
-const FAILSAFE_MS = 2500;
+const FAILSAFE_MS = 4500;
 
 const CLOAK_CSS = [
   `html[${CLOAK_ATTR}],`,
@@ -27,8 +27,10 @@ const CLOAK_CSS = [
   '  background-size: 200% 100%;',
   '  animation: ehx-cloak-shimmer 1s linear infinite;',
   '}',
-  `html[${READY_ATTR}] body > *:not(#ehx-root) {`,
-  '  transition: opacity 150ms ease-out;',
+  // Avoid animating from the site's default ink during the first themed paint.
+  `html:is([${CLOAK_ATTR}], [${READY_ATTR}]) body > *:not(#ehx-root),`,
+  `html:is([${CLOAK_ATTR}], [${READY_ATTR}]) body :is(a,button,input,textarea,select,td,.gt,.gtl,.gtw) {`,
+  '  transition: none !important;',
   '}',
   '@keyframes ehx-cloak-shimmer {',
   '  from { background-position: 200% 0; }',
@@ -69,12 +71,12 @@ function applyReveal(): void {
 
 /**
  * Hides native page content before first paint when injected early at document-start.
- * No-ops if the document is already parsed or a body exists so late injections never blank a page.
+ * Also cover cached documents that are already parsed when the userscript starts.
  */
 export function cloakPage(): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  if (!root || root.hasAttribute(READY_ATTR) || document.readyState === 'complete') {
+  if (!root || root.hasAttribute(READY_ATTR)) {
     return;
   }
 

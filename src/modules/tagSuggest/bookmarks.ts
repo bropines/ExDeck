@@ -2,6 +2,7 @@ import { readModuleSetting, writeModuleSetting } from '@/core/storage';
 import { TAG_SUGGEST_MODULE_ID } from './api';
 
 const BOOKMARKS_SETTING_KEY = 'bookmarks';
+export const TAG_BOOKMARKS_CHANGED = 'ehx:tag-bookmarks-changed';
 export const MAX_BOOKMARKS = 50;
 
 export interface TagBookmark {
@@ -25,7 +26,18 @@ function normalizeOp(op: unknown): '' | '-' | '~' {
 }
 
 function bookmarkKey(ns: string, tn: string): string {
-  return `${normalizeNs(ns)}:${normalizeTn(tn)}`;
+  return JSON.stringify([normalizeNs(ns), normalizeTn(tn)]);
+}
+
+function saveBookmarks(next: TagBookmark[]): void {
+  writeModuleSetting(TAG_SUGGEST_MODULE_ID, BOOKMARKS_SETTING_KEY, next);
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(TAG_BOOKMARKS_CHANGED));
+}
+
+/** Match both fields independently. A colon in an imported name is not a namespace separator. */
+export function bookmarkMatcher(items: readonly TagBookmark[]) {
+  const keys = new Set(items.map(item => bookmarkKey(item.ns, item.tn)));
+  return (ns: string, tn: string) => keys.has(bookmarkKey(ns, tn));
 }
 
 export function listBookmarks(): TagBookmark[] {
@@ -90,7 +102,7 @@ export function toggleBookmark(
 
   if (idx >= 0) {
     const next = [...existing.slice(0, idx), ...existing.slice(idx + 1)];
-    writeModuleSetting(TAG_SUGGEST_MODULE_ID, BOOKMARKS_SETTING_KEY, next);
+    saveBookmarks(next);
     return false;
   }
 
@@ -107,7 +119,7 @@ export function toggleBookmark(
     ...existing,
   ].slice(0, MAX_BOOKMARKS);
 
-  writeModuleSetting(TAG_SUGGEST_MODULE_ID, BOOKMARKS_SETTING_KEY, next);
+  saveBookmarks(next);
   return true;
 }
 
@@ -130,7 +142,7 @@ export function moveBookmark(index: number, delta: -1 | 1): TagBookmark[] {
 
   next[index] = other;
   next[target] = current;
-  writeModuleSetting(TAG_SUGGEST_MODULE_ID, BOOKMARKS_SETTING_KEY, next);
+  saveBookmarks(next);
   return next;
 }
 
@@ -195,11 +207,7 @@ export function importBookmarksJson(raw: string): number {
   }
 
   if (added > 0) {
-    writeModuleSetting(
-      TAG_SUGGEST_MODULE_ID,
-      BOOKMARKS_SETTING_KEY,
-      merged.slice(0, MAX_BOOKMARKS),
-    );
+    saveBookmarks(merged.slice(0, MAX_BOOKMARKS));
   }
 
   return added;

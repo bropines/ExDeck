@@ -167,6 +167,9 @@ export function paletteTokens(
   const muted = theme.muted ?? mixHex(theme.text, theme.bg, 0.38);
   const accent = resolveAccent(theme, options.accent);
   const primary = accent ?? theme.text;
+  // A small tint on a neutral ramp keeps elevation visible even with a
+  // low-contrast accent or a monochrome preset.
+  const raised = mixHex(theme.text, primary, .18);
   const onPrimary = accent ? readableOn(accent) : theme.surface;
   const radius = SHADCN_RADII[options.radius] ?? SHADCN_RADII.default;
 
@@ -177,6 +180,9 @@ export function paletteTokens(
     ...base,
     '--ehx-background': theme.bg,
     '--ehx-foreground': theme.text,
+    '--ehx-layer-1': mixHex(theme.surface, theme.bg, .28),
+    '--ehx-layer-2': mixHex(theme.surface, raised, dark ? .065 : .055),
+    '--ehx-layer-3': mixHex(theme.surface, raised, dark ? .14 : .105),
     '--ehx-card': theme.surface,
     '--ehx-card-foreground': theme.text,
     '--ehx-popover': theme.surface,

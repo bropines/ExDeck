@@ -88,6 +88,24 @@ export function buildTagSearchUrl(
   return `${origin.replace(/\/+$/, '')}/tag/${slug}`;
 }
 
+function setCopyIcon(button: HTMLButtonElement, copied = false): void {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.6');
+  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('d', copied ? 'M2 8l4 4 8-8' : 'M6 6h8v8H6z M3 10H2V2h8v1');
+  svg.append(path);
+  button.replaceChildren(svg);
+}
+
 function copyTagString(value: string, btn?: HTMLButtonElement): void {
   const done = () => {
     toast({
@@ -96,12 +114,11 @@ function copyTagString(value: string, btn?: HTMLButtonElement): void {
       duration: 1600,
     });
     if (btn) {
-      const prev = btn.textContent;
-      btn.textContent = '✓';
+      setCopyIcon(btn, true);
       btn.classList.add('ehx-tag-copy-btn--ok');
       setTimeout(() => {
         if (btn.isConnected) {
-          btn.textContent = prev;
+          setCopyIcon(btn);
           btn.classList.remove('ehx-tag-copy-btn--ok');
         }
       }, 900);
@@ -149,7 +166,7 @@ export function mountTagActions(page: PageType): TagActionsHandle {
       btn.setAttribute(COPY_BTN_ATTR, '1');
       btn.title = `${t('tag.copy')}: ${copyText}`;
       btn.setAttribute('aria-label', `${t('tag.copy')}: ${copyText}`);
-      btn.textContent = '⧉';
+      setCopyIcon(btn);
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();

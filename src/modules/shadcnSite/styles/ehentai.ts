@@ -1,6 +1,6 @@
 export const EHENTAI_CSS = `
 /* ==========================================================================
-   E-Hentai Specific Pages (home, stats, hath, bitcoin, perks, exchange,
+   E-Hentai Specific Pages (home, stats, hath, perks, exchange,
    logs, bounty, toplist, news)
    ========================================================================== */
 
@@ -10,7 +10,7 @@ body > ins {
 }
 
 /* Shared card containers (.stuffbox, .logbox) */
-.stuffbox,
+.stuffbox:not(.jumppop),
 .logbox {
   background-color: var(--ehx-card) !important;
   border: 1px solid var(--ehx-border) !important;
@@ -20,10 +20,32 @@ body > ins {
   width: auto !important;
   min-width: 0 !important;
   margin: 14px auto !important;
-  padding: 18px 22px !important;
+  padding: clamp(10px, 2vw, 18px) clamp(10px, 2.5vw, 22px) !important;
   box-sizing: border-box;
   font-size: 13px !important;
   line-height: 1.5;
+}
+
+/* Limit scrolling to the wide report instead of the entire page. */
+.logbox,
+.homebox,
+#graphs > div,
+.stuffbox:has(#hathstats, #hct, .infot, #historytable, table.itg),
+.stuffbox .outer > div {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.logbox table,
+.homebox table,
+#graphs table,
+#hathstats,
+#hct,
+#historytable,
+div.tdo table {
+  font-variant-numeric: tabular-nums;
+  border-color: var(--ehx-border) !important;
 }
 
 .stuffbox h1,
@@ -65,7 +87,7 @@ body > ins {
   color: var(--ehx-foreground);
 }
 
-.stuffbox table,
+.stuffbox table:not(.itg),
 .logbox table {
   border-collapse: collapse;
   color: var(--ehx-foreground);
@@ -84,19 +106,32 @@ body > ins {
   color: var(--ehx-foreground);
 }
 
+.homebox :is(.c1, .c2) {
+  background-color: transparent !important;
+  border-color: var(--ehx-border) !important;
+  padding: 5px 8px !important;
+  overflow-wrap: anywhere;
+}
+
 .homebox .c1 {
-  color: var(--ehx-foreground);
+  color: var(--ehx-foreground) !important;
   font-weight: 600;
-  padding: 4px 8px;
 }
 
 .homebox .c2 {
-  color: var(--ehx-muted-foreground);
-  padding: 4px 8px;
+  color: var(--ehx-muted-foreground) !important;
+}
+
+.homebox tr:has(.c1):hover,
+.logbox tr:has(td):hover,
+#historytable tr:has(td):hover {
+  background-color: var(--ehx-accent);
 }
 
 /* My Stats (/stats.php) */
 #graphs {
+  width: auto !important;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -105,6 +140,8 @@ body > ins {
 }
 
 #graphs > div > table {
+  border-collapse: separate;
+  border-spacing: 0;
   background-color: var(--ehx-background) !important;
   border: 1px solid var(--ehx-border) !important;
   border-radius: var(--ehx-radius) !important;
@@ -168,84 +205,17 @@ body > ins {
   color: var(--ehx-foreground);
 }
 
-/* Donations (/bitcoin.php) */
-#coinselector {
-  gap: 6px;
-  margin: 14px auto !important;
-  border-bottom: 1px solid var(--ehx-border);
-}
-
-#coinselector a > div {
-  height: auto !important;
-  padding: 8px 14px;
-  border-radius: calc(var(--ehx-radius) - 2px) calc(var(--ehx-radius) - 2px) 0 0;
-  color: var(--ehx-muted-foreground);
-  border: 1px solid transparent !important;
-  border-bottom: none !important;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-#coinselector a > div[data-selected] {
-  background-color: var(--ehx-secondary) !important;
-  color: var(--ehx-foreground) !important;
-  border-color: var(--ehx-border) !important;
-  box-shadow: inset 0 -2px 0 var(--ehx-primary);
-}
-
-#coinselector a > div:not([data-selected]):hover {
-  background-color: var(--ehx-accent) !important;
-  color: var(--ehx-foreground) !important;
-}
-
-#tdon {
-  width: 100%;
-  max-width: 960px;
-}
-
-#tdon th {
-  color: var(--ehx-muted-foreground);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  padding: 8px 10px !important;
-  border-bottom: 1px solid var(--ehx-border);
-}
-
-#tdon td {
-  border-top: 1px solid color-mix(in srgb, var(--ehx-border) 55%, transparent) !important;
-  padding: 8px 10px;
-  color: var(--ehx-foreground);
-}
-
-#dlvl {
-  background-color: color-mix(in srgb, var(--ehx-primary) 14%, var(--ehx-card)) !important;
-  border-left: 2px solid var(--ehx-primary) !important;
-  border-right: 2px solid var(--ehx-primary) !important;
-}
-
-#dlvl > td {
-  border-top: 2px solid var(--ehx-primary) !important;
-  border-bottom: 2px solid var(--ehx-primary) !important;
-}
-
-.dwarning {
-  color: var(--ehx-danger, #f87171) !important;
-}
-
 /* Hath Perks (/hathperks.php) */
-.stuffbox table td,
-.stuffbox table th {
-  color: var(--ehx-foreground);
-}
-
-.stuffbox form + table td,
-.stuffbox > div > table td {
+.stuffbox form + table:not(.itg) > tbody > tr > td,
+.stuffbox > div:not(.homebox, #graphs, #torrentinfo) > table:not(.itg) > tbody > tr > td {
   padding: 7px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--ehx-border) 50%, transparent);
 }
 
 /* GP & Hath Exchange (/exchange.php) */
 .stuffbox .outer {
+  display: flex;
+  flex-wrap: wrap;
   gap: 14px;
   max-width: 100% !important;
 }
@@ -301,12 +271,12 @@ body > ins {
 
 .logbox span[style*="color:red"],
 .logbox span[style*="color: red"] {
-  color: #f87171 !important;
+  color: var(--ehx-status-bad) !important;
 }
 
 .logbox span[style*="color:green"],
 .logbox span[style*="color: green"] {
-  color: #4ade80 !important;
+  color: var(--ehx-status-good) !important;
 }
 
 /* Bounties (/bounty.php) */
@@ -321,25 +291,27 @@ input#s {
 }
 
 span.scr {
-  color: #f87171 !important;
+  color: var(--ehx-status-bad) !important;
 }
 
 span.scb {
-  color: #60a5fa !important;
+  color: var(--ehx-status-info) !important;
 }
 
 span.scg {
-  color: #4ade80 !important;
+  color: var(--ehx-status-good) !important;
 }
 
 span.sco {
-  color: #fbbf24 !important;
+  color: var(--ehx-status-warn) !important;
 }
 
 /* Toplists (/toplist.php) */
-.dc {
+.dc:has(.tdo) {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  width: auto !important;
+  max-width: 100%;
   gap: 12px;
   margin: 12px auto 0 !important;
 }
@@ -355,6 +327,8 @@ span.sco {
 }
 
 div.tdo {
+  min-width: 0;
+  height: auto !important;
   float: none !important;
   width: auto !important;
   margin: 0 !important;
@@ -392,9 +366,8 @@ div.tun {
   width: auto !important;
   max-width: 100%;
   height: auto !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 td.pso {
@@ -405,17 +378,25 @@ td.pso {
   padding-right: 6px !important;
 }
 
-table.itg th {
-  background-color: var(--ehx-secondary) !important;
-  color: var(--ehx-muted-foreground) !important;
-}
-
-table.itg td {
-  border-right-color: color-mix(in srgb, var(--ehx-border) 55%, transparent) !important;
-}
-
 /* News (/news.php) */
+#newsouter,
+#newsinner,
+#botm,
+div.newstable,
+div.nwo {
+  width: auto !important;
+  min-width: 0 !important;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+#newsinner img {
+  max-width: 100%;
+  height: auto;
+}
+
 #newsouter {
+  overflow-x: auto;
   border: none !important;
   background: transparent !important;
   max-width: 1220px;
@@ -509,6 +490,7 @@ div.nwo {
 
 table#nt {
   width: 100% !important;
+  table-layout: fixed;
   border-spacing: 12px;
   border-collapse: separate;
 }

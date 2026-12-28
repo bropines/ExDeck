@@ -1,3 +1,5 @@
+import { resolveLang } from '@/i18n';
+
 const BOUND_ATTR = 'data-ehx-select-bound';
 const MENU_ATTR = 'data-ehx-select-menu';
 
@@ -106,7 +108,7 @@ export function enhanceAllSelects(): () => void {
     const vh = window.innerHeight;
     const pad = 8;
     const gap = 4;
-    const minW = Math.max(rect.width, 160);
+    const minW = Math.min(vw - pad * 2, Math.max(rect.width, menu.querySelector('input') ? 220 : 160));
 
     menu.style.minWidth = `${Math.round(minW)}px`;
     menu.style.maxWidth = `${Math.min(360, vw - pad * 2)}px`;
@@ -131,7 +133,7 @@ export function enhanceAllSelects(): () => void {
 
   const updateHighlight = (menu: HTMLDivElement) => {
     const opts = Array.from(
-      menu.querySelectorAll<HTMLButtonElement>('.ehx-select-option:not(:disabled)'),
+      menu.querySelectorAll<HTMLButtonElement>('.ehx-select-option:not(:disabled):not([hidden])'),
     );
     opts.forEach((btn, idx) => {
       const active = idx === activeFocusIdx;
@@ -228,6 +230,53 @@ export function enhanceAllSelects(): () => void {
       }
     }
 
+    if (entry.select.id === 'langtag') {
+      const ru = resolveLang() === 'ru';
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.className = 'ehx-select-search';
+      search.placeholder = ru ? 'Поиск языка' : 'Search languages';
+      search.setAttribute('aria-label', search.placeholder);
+      const empty = document.createElement('div');
+      empty.className = 'ehx-select-empty';
+      empty.setAttribute('role', 'status');
+      empty.textContent = ru ? 'Язык не найден' : 'No languages found';
+      empty.hidden = true;
+      const items = Array.from(menu.children) as HTMLElement[];
+      search.addEventListener('input', () => {
+        const query = search.value.trim().toLowerCase();
+        let group: HTMLElement | null = null;
+        let count = 0;
+        for (const item of items) {
+          if (item.classList.contains('ehx-select-group')) {
+            group = item;
+            group.hidden = true;
+          } else {
+            item.hidden = !item.textContent?.toLowerCase().includes(query);
+            if (!item.hidden) {
+              if (group) group.hidden = false;
+              if (!item.matches(':disabled')) count++;
+            }
+          }
+        }
+        empty.hidden = count > 0;
+        menu.scrollTop = 0;
+        activeFocusIdx = count ? 0 : -1;
+        updateHighlight(menu);
+      });
+      search.addEventListener('keydown', e => {
+        if (e.isComposing) return;
+        if (e.key === 'Tab') {
+          closeMenu();
+          entry.trigger.focus();
+        } else if (['Escape', 'ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
+          e.preventDefault();
+          handleNavigation(e, entry.trigger);
+        }
+      });
+      menu.prepend(search);
+      menu.append(empty);
+    }
     document.body.appendChild(menu);
     activeMenu = menu;
     activeSelect = entry.select;
@@ -240,6 +289,7 @@ export function enhanceAllSelects(): () => void {
     );
     activeFocusIdx = enabledOpts.findIndex((b) => b.dataset.selected === '1');
     updateHighlight(menu);
+    menu.querySelector('input')?.focus({ preventScroll: true });
   };
 
   const upgradeSelect = (select: HTMLSelectElement) => {
@@ -303,15 +353,24 @@ export function enhanceAllSelects(): () => void {
         }
       }
       if (activeSelect !== select || !activeMenu) return;
+      handleNavigation(e, trigger);
+    });
 
+    select.addEventListener('change', () => syncLabel(entry));
+    bound.set(select, entry);
+  };
+
+  function handleNavigation(e: KeyboardEvent, trigger: HTMLButtonElement) {
+      if (!activeMenu) return;
       const enabledOpts = Array.from(
-        activeMenu.querySelectorAll<HTMLButtonElement>('.ehx-select-option:not(:disabled)'),
+        activeMenu.querySelectorAll<HTMLButtonElement>('.ehx-select-option:not(:disabled):not([hidden])'),
       );
       if (e.key === 'Escape') {
         e.preventDefault();
         closeMenu();
         trigger.focus();
-      } else if (e.key === 'ArrowDown') {
+      } else if (!enabledOpts.length) return;
+      else if (e.key === 'ArrowDown') {
         e.preventDefault();
         activeFocusIdx = (activeFocusIdx + 1) % enabledOpts.length;
         updateHighlight(activeMenu);
@@ -324,11 +383,7 @@ export function enhanceAllSelects(): () => void {
         e.preventDefault();
         enabledOpts[activeFocusIdx]?.click();
       }
-    });
-
-    select.addEventListener('change', () => syncLabel(entry));
-    bound.set(select, entry);
-  };
+  }
 
   const scan = (root: ParentNode = document) => {
     const selects = root.querySelectorAll<HTMLSelectElement>('select');

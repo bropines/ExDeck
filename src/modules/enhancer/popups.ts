@@ -29,6 +29,8 @@ const POPUPS_SHADOW_CSS = `
 }
 
 .__P__-pop-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -85,7 +87,7 @@ const POPUPS_SHADOW_CSS = `
 
 .__P__-pop-arch-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -98,7 +100,7 @@ const POPUPS_SHADOW_CSS = `
 
 .__P__-pop-iframe {
   width: 100%;
-  height: 480px;
+  height: min(480px, 62vh);
   border: 1px solid var(--__P__-border);
   border-radius: var(--__P__-radius);
   background: var(--__P__-background);
@@ -130,7 +132,7 @@ const POPUPS_SHADOW_CSS = `
 
 .__P__-pop-stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(30%, min(112px, 100%)), 1fr));
   gap: 6px;
   margin: 4px 0 2px;
 }
@@ -158,13 +160,11 @@ const POPUPS_SHADOW_CSS = `
   font-weight: 600;
   color: var(--__P__-foreground);
   font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .__P__-pop-seed--ok {
-  color: #4ade80;
+  color: color-mix(in srgb, var(--__P__-success) 63%, var(--__P__-foreground));
 }
 
 .__P__-pop-seed--zero {
@@ -197,7 +197,7 @@ const POPUPS_SHADOW_CSS = `
 }
 
 .__P__-pop-pill.--ok strong {
-  color: #4ade80;
+  color: color-mix(in srgb, var(--__P__-success) 63%, var(--__P__-foreground));
 }
 
 .__P__-pop-note {
@@ -268,9 +268,12 @@ function extractPopUpUrl(onclick: string | null): string | null {
   return match?.[1] ?? null;
 }
 
-function resolveSameOriginUrl(raw: string): string | null {
+// Download links may use a CDN. Requests made by the script have a narrower scope.
+function resolveLink(raw: string, base: string): string | null {
+  if (!raw.trim() || raw.trim().startsWith('#')) return null;
   try {
-    const resolved = new URL(raw, location.href);
+    const resolved = new URL(raw, base);
+    if (resolved.username || resolved.password) return null;
     if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') {
       return null;
     }
@@ -278,6 +281,11 @@ function resolveSameOriginUrl(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+function isPopupOrigin(url: string): boolean {
+  const { origin } = new URL(url);
+  return origin === 'https://exhentai.org' || origin === 'https://e-hentai.org';
 }
 
 function copyText(value: string): Promise<void> {
@@ -299,14 +307,14 @@ function triggerDownload(url: string): void {
   a.remove();
 }
 
-function extractPreferredTorrentUrl(anchor: HTMLAnchorElement): string | null {
+function extractPreferredTorrentUrl(anchor: HTMLAnchorElement, base: string): string | null {
   const onclick = anchor.getAttribute('onclick') ?? '';
   const match = onclick.match(/document\.location\s*=\s*['"]([^'"]+)['"]/);
   if (match?.[1]) {
-    const fromOnclick = resolveSameOriginUrl(match[1]);
+    const fromOnclick = resolveLink(match[1], base);
     if (fromOnclick) return fromOnclick;
   }
-  return resolveSameOriginUrl(anchor.getAttribute('href') ?? '');
+  return resolveLink(anchor.getAttribute('href') ?? '', base);
 }
 
 function parseGalleryParams(sourceUrl: string): { gid: string | null; token: string | null; baseUrl: string | null } {
@@ -384,8 +392,8 @@ function buildTorrentsContent(
     let redistributableUrl: string | null = null;
     for (const a of dlAnchors) {
       const text = (a.textContent ?? '').toLowerCase();
-      const rawHref = resolveSameOriginUrl(a.getAttribute('href') ?? '');
-      const prefUrl = extractPreferredTorrentUrl(a);
+      const rawHref = resolveLink(a.getAttribute('href') ?? '', sourceUrl);
+      const prefUrl = extractPreferredTorrentUrl(a, sourceUrl);
       if (text.includes('redistributable')) {
         if (!redistributableUrl) redistributableUrl = rawHref || prefUrl;
       } else if (text.includes('personalized')) {
@@ -522,7 +530,7 @@ function buildTorrentsContent(
       block.querySelector<HTMLAnchorElement>('a[href]');
     if (!link) continue;
 
-    const href = extractPreferredTorrentUrl(link);
+    const href = extractPreferredTorrentUrl(link, sourceUrl);
     const title = link.textContent?.trim() || 'Torrent';
     const gtid =
       block.querySelector<HTMLInputElement>('input[name="gtid"]')?.value?.trim() ?? '';
@@ -639,11 +647,14 @@ function buildArchiveContent(
     /click here to start downloading|already|free|continue/i.test(txt);
 
   const submitForm = async (form: HTMLFormElement, submitName: string, submitValue: string) => {
-    markArchiveDl();
-    const action = resolveSameOriginUrl(form.getAttribute('action') || sourceUrl) ?? sourceUrl;
+    const action = resolveLink(form.getAttribute('action') || sourceUrl, sourceUrl);
+    if (!action || !isPopupOrigin(action) || new URL(action).origin !== new URL(sourceUrl).origin) {
+      setBody(el('p', { className: 'ehx-pop-muted', textContent: t('auth.msg.networkError') }));
+      return;
+    }
     const data = new URLSearchParams();
     for (const inputEl of Array.from(form.querySelectorAll<HTMLInputElement>('input'))) {
-      if (!inputEl.name) continue;
+      if (!inputEl.name || inputEl.disabled) continue;
       if ((inputEl.type === 'radio' || inputEl.type === 'checkbox') && !inputEl.checked) {
         continue;
       }
@@ -661,7 +672,9 @@ function buildArchiveContent(
         data: data.toString(),
         priority: 10,
       });
+      if (!isPopupOrigin(res.finalUrl || action)) throw new Error('Unexpected archive origin');
       const nextDoc = parseHtmlDoc(res.text);
+      if (res.status >= 200 && res.status < 300) markArchiveDl();
       setBody(buildArchiveContent(nextDoc, res.finalUrl || action, setBody));
     } catch {
       setBody(el('p', { className: 'ehx-pop-muted', textContent: t('auth.msg.networkError') }));
@@ -674,7 +687,7 @@ function buildArchiveContent(
     if (!text) continue;
     const link = p.querySelector<HTMLAnchorElement>('a[href]');
     if (link) {
-      const href = resolveSameOriginUrl(link.getAttribute('href') ?? '');
+      const href = resolveLink(link.getAttribute('href') ?? '', sourceUrl);
       if (href) {
         container.appendChild(
           button({
@@ -709,6 +722,7 @@ function buildArchiveContent(
       const actions = el('div', { className: 'ehx-pop-actions' });
       const submits = Array.from(form.querySelectorAll<HTMLInputElement>('input[type="submit"]'));
       for (const sub of submits) {
+        if (sub.disabled) continue;
         actions.appendChild(
           button({
             label: sub.value || t('enh.archive'),
@@ -723,7 +737,7 @@ function buildArchiveContent(
 
       const hLinks = Array.from(form.querySelectorAll<HTMLAnchorElement>('a[href]'));
       for (const a of hLinks) {
-        const href = resolveSameOriginUrl(a.getAttribute('href') ?? '');
+        const href = resolveLink(a.getAttribute('href') ?? '', sourceUrl);
         if (!href) continue;
         actions.appendChild(
           button({
@@ -751,7 +765,7 @@ function buildArchiveContent(
     (a) => !a.closest('form') && !a.closest('p'),
   );
   for (const a of extraLinks) {
-    const href = resolveSameOriginUrl(a.getAttribute('href') ?? '');
+    const href = resolveLink(a.getAttribute('href') ?? '', sourceUrl);
     if (!href) continue;
     const label = a.textContent?.trim() || href;
     if (/window\.close/i.test(a.getAttribute('onclick') ?? '')) continue;
@@ -805,6 +819,7 @@ export function mountPopups(
     title: string,
     url: string,
     kind: 'archive' | 'torrents',
+    initialDoc?: Document,
   ) => {
     openDialog?.close();
     const loading = el('div', {
@@ -823,7 +838,7 @@ export function mountPopups(
       handle.body.replaceChildren(node);
     };
 
-    const loadUrl = async (targetUrl: string) => {
+    const loadUrl = async (targetUrl: string, existing?: Document) => {
       setBody(
         el('div', {
           className: 'ehx-pop-loading',
@@ -831,10 +846,12 @@ export function mountPopups(
         }),
       );
       try {
-        const res = await queuedRequest({ url: targetUrl, priority: 10 });
+        if (!isPopupOrigin(targetUrl)) throw new Error('Unexpected popup origin');
+        const res = existing ? null : await queuedRequest({ url: targetUrl, priority: 10 });
         if (!handle.isOpen()) return;
-        const doc = parseHtmlDoc(res.text);
-        const finalUrl = res.finalUrl || targetUrl;
+        const finalUrl = res?.finalUrl || targetUrl;
+        if (!isPopupOrigin(finalUrl)) throw new Error('Unexpected popup origin');
+        const doc = existing ?? parseHtmlDoc(res?.text ?? '');
         if (kind === 'torrents') {
           setBody(
             buildTorrentsContent(doc, settings.copyMagnet, finalUrl, (nextUrl) => {
@@ -855,7 +872,7 @@ export function mountPopups(
       }
     };
 
-    await loadUrl(url);
+    await loadUrl(url, initialDoc);
   };
 
   const openIframeModal = (title: string, url: string) => {
@@ -898,12 +915,13 @@ export function mountPopups(
       extractPopUpUrl(anchor.getAttribute('onclick')) ||
       anchor.getAttribute('href');
     if (!rawUrl || rawUrl === '#') return;
-    const resolved = resolveSameOriginUrl(rawUrl);
-    if (!resolved) return;
+    const resolved = resolveLink(rawUrl, location.href);
+    if (!resolved || !isPopupOrigin(resolved)) return;
 
-    const isArchive = /archiver\.php/i.test(resolved);
-    const isTorrents = /gallerytorrents\.php/i.test(resolved);
-    const isAddFav = /gallerypopups\.php/i.test(resolved) && /act=addfav/i.test(resolved);
+    const popup = new URL(resolved);
+    const isArchive = popup.pathname === '/archiver.php';
+    const isTorrents = popup.pathname === '/gallerytorrents.php';
+    const isAddFav = popup.pathname === '/gallerypopups.php' && popup.searchParams.get('act') === 'addfav';
 
     if (isTorrents) {
       const label = anchor.textContent?.trim() ?? '';
@@ -916,16 +934,18 @@ export function mountPopups(
         e.stopImmediatePropagation();
         void queuedRequest({ url: resolved, priority: 10 })
           .then((res) => {
+            const base = res.finalUrl || resolved;
+            if (!isPopupOrigin(base)) throw new Error('Unexpected torrent origin');
             const doc = parseHtmlDoc(res.text);
             const firstLink = doc.querySelector<HTMLAnchorElement>(
-              '#torrentinfo table a[href]',
+              '#torrentinfo a[href*=".torrent"]',
             );
-            const dlUrl = resolveSameOriginUrl(firstLink?.getAttribute('href') ?? '');
-            if (dlUrl) {
+            const dlUrl = firstLink && extractPreferredTorrentUrl(firstLink, base);
+            if (dlUrl && /\.torrent$/i.test(new URL(dlUrl).pathname)) {
               triggerDownload(dlUrl);
               return;
             }
-            void openModalWithUrl(t('enh.torrents'), resolved, 'torrents');
+            void openModalWithUrl(t('enh.torrents'), base, 'torrents', doc);
           })
           .catch(() => {
             toast({ title: t('auth.msg.networkError'), variant: 'destructive' });

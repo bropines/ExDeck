@@ -82,13 +82,14 @@ export function extractThumbEntriesFromDoc(
     doc.querySelectorAll('#gdt a[href*="/s/"]'),
   ) as HTMLAnchorElement[];
   const byPage = new Map<number, ReaderPageEntry>();
+  const expected = baseUrl.match(/\/g\/(\d+)\//)?.[1];
 
   for (const anchor of anchors) {
     const rawHref = anchor.getAttribute('href') || '';
     if (!rawHref) continue;
     const absHref = resolveAbsUrl(rawHref, baseUrl);
     const parsed = parseReaderPageUrl(absHref);
-    if (!parsed || byPage.has(parsed.page)) continue;
+    if (!parsed || (expected && parsed.gid !== Number(expected)) || byPage.has(parsed.page)) continue;
 
     let thumbSrc: string | undefined;
     const img = anchor.querySelector('img');
@@ -121,7 +122,8 @@ export function extractTotalPagesFromDoc(doc: Document): number {
       if (Number.isFinite(count) && count > 0) return count;
     }
   }
-  return 0;
+  const summary = doc.querySelector('.gpc')?.textContent ?? '';
+  return Number(summary.match(/\bof\s+([\d,]+)\s+images?\b/i)?.[1]?.replaceAll(',', '')) || 0;
 }
 
 export function extractNextThumbPageUrl(
@@ -135,7 +137,12 @@ export function extractNextThumbPageUrl(
     return null;
   }
   const abs = resolveAbsUrl(rawHref, currentUrl);
-  if (abs === currentUrl) return null;
+  try {
+    const here = new URL(currentUrl);
+    const next = new URL(abs);
+    if (next.origin !== here.origin || next.pathname !== here.pathname ||
+        !(Number(next.searchParams.get('p')) > Number(here.searchParams.get('p')))) return null;
+  } catch { return null; }
   return abs;
 }
 

@@ -1,126 +1,19 @@
+import { enhanceAccountPage } from './accountPages';
+import { enhanceNativeBounty } from './nativeBounty';
+import { enhanceCommentList } from './commentList';
+import { enhanceCommentEditor } from './commentEditor';
+import { enhanceUploads } from './uploads';
+import { enhanceNavigation } from './navigation';
+import { installPortal } from './portal';
+import { mountEncounters } from './encounters';
 import type { PageType } from '@/core/types';
 import { enhanceReaderPage } from './readerPage';
-
-const GALLERY_ROOT_EXACT = new Set([
-  '/',
-  '/doujinshi',
-  '/manga',
-  '/artistcg',
-  '/gamecg',
-  '/western',
-  '/non-h',
-  '/imageset',
-  '/cosplay',
-  '/asianporn',
-  '/misc',
-]);
-
-const NAV_PREFIXES = [
-  '/watched',
-  '/popular',
-  '/torrents.php',
-  '/favorites.php',
-  '/home.php',
-  '/toplist.php',
-  '/bounty.php',
-  '/news.php',
-  '/uconfig.php',
-  '/upld/',
-  '/mytags',
-];
-
-const HOME_SUBPATHS = [
-  '/home.php',
-  '/stats.php',
-  '/hentaiathome.php',
-  '/bitcoin.php',
-  '/hathperks.php',
-  '/exchange.php',
-  '/logs.php',
-];
-
-function isGalleryListRootPath(pathname: string): boolean {
-  const normalized = pathname.toLowerCase();
-  if (GALLERY_ROOT_EXACT.has(normalized)) return true;
-  if (normalized.startsWith('/tag/') || normalized.startsWith('/uploader/')) {
-    return true;
-  }
-  return false;
-}
-
-function matchActiveNavHref(currentPath: string, linkPath: string): boolean {
-  const cur = currentPath.toLowerCase();
-  const target = linkPath.toLowerCase();
-
-  if (isGalleryListRootPath(cur)) {
-    return target === '/';
-  }
-
-  if (HOME_SUBPATHS.some((p) => cur.startsWith(p))) {
-    return target === '/home.php';
-  }
-
-  for (const prefix of NAV_PREFIXES) {
-    if (cur === prefix || cur.startsWith(`${prefix}/`)) {
-      return target === prefix || target.startsWith(`${prefix}/`);
-    }
-  }
-
-  return false;
-}
-
-function highlightActiveNav(): () => void {
-  const restored: Array<{
-    el: HTMLAnchorElement;
-    prevActive: string | null;
-    prevCurrent: string | null;
-  }> = [];
-
-  const links = document.querySelectorAll<HTMLAnchorElement>('#nb a[href]');
-  const currentHost = window.location.hostname;
-  const currentPath = window.location.pathname || '/';
-
-  for (const link of links) {
-    let parsed: URL;
-    try {
-      parsed = new URL(link.href, window.location.href);
-    } catch {
-      continue;
-    }
-
-    if (parsed.hostname !== currentHost) continue;
-    if (!matchActiveNavHref(currentPath, parsed.pathname || '/')) continue;
-
-    restored.push({
-      el: link,
-      prevActive: link.getAttribute('data-ehx-nav-active'),
-      prevCurrent: link.getAttribute('aria-current'),
-    });
-    link.setAttribute('data-ehx-nav-active', '1');
-    link.setAttribute('aria-current', 'page');
-    break;
-  }
-
-  return () => {
-    for (const item of restored) {
-      if (item.prevActive === null) {
-        item.el.removeAttribute('data-ehx-nav-active');
-      } else {
-        item.el.setAttribute('data-ehx-nav-active', item.prevActive);
-      }
-      if (item.prevCurrent === null) {
-        item.el.removeAttribute('aria-current');
-      } else {
-        item.el.setAttribute('aria-current', item.prevCurrent);
-      }
-    }
-  };
-}
+import { mountBookmarkMarkers } from './bookmarkMarkers';
 
 function stripStrayBrackets(): () => void {
   const originals = new Map<Text, string>();
   const containers = document.querySelectorAll<HTMLElement>(
-    '#searchbox form > div, #searchbox .nopm, .searchtext p, p.ip, #postnewcomment, .c4, #torrentform p, #lb > div, #m .h .r, #m table.mt td',
+    '#searchbox form > div, #searchbox .nopm, .searchtext p, p.ip, #postnewcomment, .c4, #torrentform p, #lb > div, #m .h .r, #m table.mt td, #uploadform #d td.n, .ehx-content-warning > p:has(a)',
   );
 
   for (const container of containers) {
@@ -294,375 +187,6 @@ function normalizeFavoritesBar(): () => void {
       rec.el.style.float = rec.float;
       rec.el.style.padding = rec.padding;
       rec.el.style.height = rec.height;
-    }
-  };
-}
-
-function enhanceCommentEditor(): () => void {
-  const textarea = document.querySelector<HTMLTextAreaElement>(
-    '#formdiv textarea[name="commenttext_new"], #formdiv textarea',
-  );
-  if (!textarea || !textarea.parentNode) return () => {};
-  if (document.querySelector('.ehx-comment-toolbar')) return () => {};
-
-  const toolbar = document.createElement('div');
-  toolbar.className = 'ehx-comment-toolbar';
-
-  const tools: Array<{ label: string; open: string; close: string; cls?: string; title: string }> = [
-    { label: 'B', open: '[b]', close: '[/b]', cls: 'ehx-cmt-b', title: 'Bold' },
-    { label: 'I', open: '[i]', close: '[/i]', cls: 'ehx-cmt-i', title: 'Italic' },
-    { label: 'U', open: '[u]', close: '[/u]', cls: 'ehx-cmt-u', title: 'Underline' },
-    { label: 'S', open: '[s]', close: '[/s]', cls: 'ehx-cmt-s', title: 'Strikethrough' },
-    { label: 'Link', open: '[url=]', close: '[/url]', title: 'Link' },
-    { label: 'Quote', open: '[quote]', close: '[/quote]', title: 'Quote' },
-    { label: 'Spoiler', open: '[spoiler]', close: '[/spoiler]', title: 'Spoiler' },
-    { label: 'Code', open: '[code]', close: '[/code]', title: 'Code' },
-  ];
-
-  for (let i = 0; i < tools.length; i += 1) {
-    const tool = tools[i]!;
-    if (i === 4) {
-      const sep = document.createElement('span');
-      sep.className = 'ehx-cmt-sep';
-      toolbar.appendChild(sep);
-    }
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = tool.cls ? `ehx-cmt-btn ${tool.cls}` : 'ehx-cmt-btn';
-    btn.textContent = tool.label;
-    btn.title = tool.title;
-    btn.addEventListener('click', () => {
-      const start = textarea.selectionStart ?? textarea.value.length;
-      const end = textarea.selectionEnd ?? textarea.value.length;
-      const selected = textarea.value.slice(start, end);
-      const inserted = `${tool.open}${selected}${tool.close}`;
-      textarea.value =
-        textarea.value.slice(0, start) + inserted + textarea.value.slice(end);
-      const cursor =
-        selected.length > 0
-          ? start + inserted.length
-          : start + tool.open.length;
-      textarea.focus();
-      textarea.setSelectionRange(cursor, cursor);
-      textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    toolbar.appendChild(btn);
-  }
-
-  const footerMeta = document.createElement('span');
-  footerMeta.className = 'ehx-cmt-footer-meta';
-  const charCount = document.createElement('span');
-  charCount.textContent = `${textarea.value.length} chars`;
-  const hint = document.createElement('span');
-  hint.className = 'ehx-cmt-hint';
-  const kbdCtrl = document.createElement('kbd');
-  kbdCtrl.textContent = 'Ctrl';
-  const plus = document.createTextNode('+');
-  const kbdEnter = document.createElement('kbd');
-  kbdEnter.textContent = 'Enter';
-  hint.append(kbdCtrl, plus, kbdEnter);
-  footerMeta.append(charCount, hint);
-
-  const footer = textarea.form?.querySelector<HTMLParagraphElement>('p');
-  if (footer) {
-    footer.insertBefore(footerMeta, footer.firstChild);
-  }
-
-  const onInput = () => {
-    charCount.textContent = `${textarea.value.length} chars`;
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      textarea.form?.requestSubmit?.() ?? textarea.form?.submit();
-    }
-  };
-  textarea.addEventListener('input', onInput);
-  textarea.addEventListener('keydown', onKeyDown);
-
-  textarea.parentNode.insertBefore(toolbar, textarea);
-
-  return () => {
-    textarea.removeEventListener('input', onInput);
-    textarea.removeEventListener('keydown', onKeyDown);
-    toolbar.remove();
-    footerMeta.remove();
-  };
-}
-
-const DEFAULT_EX_ONION =
-  'http://exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion';
-const ONION_SESSION_KEY = 'ehx:onion-origin';
-
-function moveTorMirrorToNav(): () => void {
-  const nb = document.getElementById('nb');
-  const heading = document.querySelector<HTMLElement>('h1.ih');
-  const onionLink = heading?.querySelector<HTMLAnchorElement>('a[href*=".onion"]');
-
-  let prevDisplay = '';
-  let prevReplaced: string | null = null;
-  let hidHeading = false;
-
-  if (onionLink?.href) {
-    try {
-      const origin = new URL(onionLink.href).origin;
-      sessionStorage.setItem(ONION_SESSION_KEY, origin);
-    } catch {
-      // Ignore invalid URL
-    }
-    if (heading) {
-      prevDisplay = heading.style.display;
-      prevReplaced = heading.getAttribute('data-ehx-replaced');
-      heading.setAttribute('data-ehx-replaced', '1');
-      heading.style.display = 'none';
-      hidHeading = true;
-    }
-  }
-
-  let wrap: HTMLDivElement | null = null;
-  const isEx = location.hostname.endsWith('exhentai.org');
-  if (nb && isEx && !nb.querySelector('[data-ehx-tor-btn="1"]')) {
-    let onionOrigin = DEFAULT_EX_ONION;
-    try {
-      const saved = sessionStorage.getItem(ONION_SESSION_KEY);
-      if (saved && saved.includes('.onion')) onionOrigin = saved;
-    } catch {
-      // Ignore storage errors
-    }
-
-    wrap = document.createElement('div');
-    wrap.setAttribute('data-ehx-tor-btn', '1');
-    wrap.setAttribute('data-ehx-nav-ext', '1');
-    const a = document.createElement('a');
-    a.href = `${onionOrigin}${location.pathname}${location.search}`;
-    a.textContent = 'TOR mirror';
-    a.title = 'ExHentai Onion / TOR Mirror';
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    wrap.appendChild(a);
-    nb.appendChild(wrap);
-  }
-
-  return () => {
-    wrap?.remove();
-    if (hidHeading && heading) {
-      if (prevReplaced === null) {
-        heading.removeAttribute('data-ehx-replaced');
-      } else {
-        heading.setAttribute('data-ehx-replaced', prevReplaced);
-      }
-      heading.style.display = prevDisplay;
-    }
-  };
-}
-
-function hoistNewsNavBar(): () => void {
-  const nb = document.getElementById('nb');
-  const newsOuter = document.getElementById('newsouter');
-  if (!nb || !newsOuter || !newsOuter.contains(nb) || !newsOuter.parentNode) {
-    return () => {};
-  }
-
-  const origParent = nb.parentNode;
-  const origNext = nb.nextSibling;
-  newsOuter.parentNode.insertBefore(nb, newsOuter);
-
-  return () => {
-    if (!origParent) return;
-    if (origNext && origNext.parentNode === origParent) {
-      origParent.insertBefore(nb, origNext);
-    } else {
-      origParent.appendChild(nb);
-    }
-  };
-}
-
-function unifyNavBar(): () => void {
-  const nb = document.getElementById('nb');
-  if (!nb) return () => {};
-
-  const added: HTMLElement[] = [];
-  const host = location.hostname.toLowerCase();
-  const isEh = host === 'e-hentai.org' || host === 'upld.e-hentai.org';
-  const isEx = host === 'exhentai.org' || host === 'upld.exhentai.org';
-
-  const hasHref = (needle: string) =>
-    Array.from(nb.querySelectorAll<HTMLAnchorElement>('a[href]')).some((a) =>
-      (a.getAttribute('href') ?? '').toLowerCase().includes(needle),
-    );
-
-  const makeItem = (label: string, href: string, external: boolean) => {
-    const wrap = document.createElement('div');
-    wrap.setAttribute('data-ehx-unified-nav', '1');
-    if (external) wrap.setAttribute('data-ehx-nav-ext', '1');
-    const a = document.createElement('a');
-    a.href = href;
-    a.textContent = label;
-    if (external) {
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-    }
-    wrap.appendChild(a);
-    added.push(wrap);
-    return wrap;
-  };
-
-  if (isEh) {
-    const favLink = nb.querySelector<HTMLAnchorElement>('a[href*="/favorites.php"]');
-    let anchorAfter: Element | null = favLink?.closest('#nb > div') ?? null;
-    if (!hasHref('/uconfig.php')) {
-      const item = makeItem('Settings', 'https://e-hentai.org/uconfig.php', false);
-      if (anchorAfter && anchorAfter.parentNode === nb) {
-        anchorAfter.after(item);
-        anchorAfter = item;
-      } else {
-        nb.appendChild(item);
-        anchorAfter = item;
-      }
-    }
-    if (!hasHref('/mytags')) {
-      const item = makeItem('My Tags', 'https://e-hentai.org/mytags', false);
-      if (anchorAfter && anchorAfter.parentNode === nb) {
-        anchorAfter.after(item);
-      } else {
-        nb.appendChild(item);
-      }
-    }
-  } else if (isEx) {
-    const ehItems: Array<[string, string]> = [
-      ['My Home', 'https://e-hentai.org/home.php'],
-      ['Toplists', 'https://e-hentai.org/toplist.php'],
-      ['Bounties', 'https://e-hentai.org/bounty.php'],
-      ['News', 'https://e-hentai.org/news.php'],
-      ['HentaiVerse', 'https://hentaiverse.org/'],
-    ];
-    for (const [label, href] of ehItems) {
-      if (hasHref(href.replace(/^https?:\/\//i, '').toLowerCase())) continue;
-      nb.appendChild(makeItem(label, href, true));
-    }
-  }
-
-  return () => {
-    for (const node of added) node.remove();
-  };
-}
-
-function organizeNavBar(): () => void {
-  const nb = document.getElementById('nb');
-  if (!nb) return () => {};
-
-  const movedNodes: Array<{
-    el: HTMLElement;
-    parent: Node;
-    next: ChildNode | null;
-  }> = [];
-  const markedExt: Array<{ el: HTMLElement; prev: string | null }> = [];
-  const hiddenDupes: Array<{ el: HTMLElement; prev: string | null }> = [];
-  const seenHrefs = new Set<string>();
-
-  const markExt = (node: HTMLElement) => {
-    markedExt.push({ el: node, prev: node.getAttribute('data-ehx-nav-ext') });
-    node.setAttribute('data-ehx-nav-ext', '1');
-  };
-
-  // Mark external / full-reload links and deduplicate identical URLs
-  const children = Array.from(nb.children).filter(
-    (c): c is HTMLElement => c instanceof HTMLElement,
-  );
-
-  for (const child of children) {
-    if (child.hasAttribute('data-ehx-nav-sep')) {
-      child.remove();
-      continue;
-    }
-    const link = child.querySelector<HTMLAnchorElement>('a[href]');
-    if (!link) continue;
-    const href = link.getAttribute('href') ?? '';
-
-    try {
-      const parsed = new URL(href, location.href);
-      const norm = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}${parsed.search}`.toLowerCase();
-      if (seenHrefs.has(norm)) {
-        hiddenDupes.push({ el: child, prev: child.getAttribute('data-ehx-replaced') });
-        child.setAttribute('data-ehx-replaced', '1');
-        continue;
-      }
-      seenHrefs.add(norm);
-    } catch {
-      // Ignore malformed URLs
-    }
-
-    const isUploads = /(?:^|\/\/)upld\./i.test(href) || href.includes('/upld/');
-    const isExtHost =
-      /^https?:/i.test(href) &&
-      (() => {
-        try {
-          return new URL(href, location.href).hostname !== location.hostname;
-        } catch {
-          return false;
-        }
-      })();
-    const isTor = child.hasAttribute('data-ehx-tor-btn');
-    const isEnhNav = child.hasAttribute('data-ehx-nav');
-
-    if (isUploads || isExtHost || isTor || isEnhNav) {
-      markExt(child);
-      if (isUploads && child.parentNode === nb) {
-        movedNodes.push({
-          el: child,
-          parent: nb,
-          next: child.nextSibling,
-        });
-      }
-    }
-  }
-
-  // Reorder: append external/reload items after all in-app items
-  const extItems = Array.from(nb.children).filter(
-    (c): c is HTMLElement =>
-      c instanceof HTMLElement &&
-      c.getAttribute('data-ehx-nav-ext') === '1' &&
-      c.getAttribute('data-ehx-replaced') !== '1',
-  );
-  if (extItems.length === 0) {
-    return () => {
-      for (const d of hiddenDupes) {
-        if (d.prev === null) d.el.removeAttribute('data-ehx-replaced');
-        else d.el.setAttribute('data-ehx-replaced', d.prev);
-      }
-      for (const m of markedExt) {
-        if (m.prev === null) m.el.removeAttribute('data-ehx-nav-ext');
-        else m.el.setAttribute('data-ehx-nav-ext', m.prev);
-      }
-    };
-  }
-
-  const sep = document.createElement('div');
-  sep.setAttribute('data-ehx-nav-sep', '1');
-  sep.setAttribute('aria-hidden', 'true');
-  nb.appendChild(sep);
-  for (const item of extItems) {
-    nb.appendChild(item);
-  }
-
-  return () => {
-    sep.remove();
-    for (const d of hiddenDupes) {
-      if (d.prev === null) d.el.removeAttribute('data-ehx-replaced');
-      else d.el.setAttribute('data-ehx-replaced', d.prev);
-    }
-    for (let i = movedNodes.length - 1; i >= 0; i -= 1) {
-      const m = movedNodes[i];
-      if (!m) continue;
-      if (m.next && m.next.parentNode === m.parent) {
-        m.parent.insertBefore(m.el, m.next);
-      } else {
-        m.parent.appendChild(m.el);
-      }
-    }
-    for (const m of markedExt) {
-      if (m.prev === null) m.el.removeAttribute('data-ehx-nav-ext');
-      else m.el.setAttribute('data-ehx-nav-ext', m.prev);
     }
   };
 }
@@ -860,12 +384,19 @@ function enhanceFileSearch(): () => void {
 export function enhanceSiteDom(page: PageType): () => void {
   const cleanups: Array<() => void> = [];
 
-  cleanups.push(hoistNewsNavBar());
-  cleanups.push(unifyNavBar());
-  cleanups.push(highlightActiveNav());
+  cleanups.push(enhanceNavigation(), installPortal(), enhanceUploads());
+  cleanups.push(mountEncounters(page === 'galleryDetail'));
+  cleanups.push(enhanceAccountPage(document, new URL(location.href)));
+  if (location.pathname === '/bounty_post.php') cleanups.push(enhanceNativeBounty());
+  if (page === 'galleryDetail') {
+    const warning = document.querySelector('body > div:has(> h1):has(> p > a[href*="nw=session"])');
+    if (warning) {
+      warning.classList.add('ehx-content-warning');
+      cleanups.push(() => warning.classList.remove('ehx-content-warning'));
+    }
+  }
   cleanups.push(stripStrayBrackets());
-  cleanups.push(moveTorMirrorToNav());
-  cleanups.push(organizeNavBar());
+  for (const list of document.querySelectorAll('.itg')) cleanups.push(mountBookmarkMarkers(list));
 
   if (page === 'galleryList') {
     cleanups.push(enhanceFileSearch());
@@ -876,7 +407,7 @@ export function enhanceSiteDom(page: PageType): () => void {
   }
 
   if (page === 'galleryDetail') {
-    cleanups.push(enhanceCommentEditor());
+    cleanups.push(enhanceCommentEditor(), enhanceCommentList());
   }
 
   if (page === 'favorites') {

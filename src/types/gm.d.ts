@@ -34,6 +34,7 @@ export interface GMXhrResponse {
 }
 
 export interface GMXhrDetails {
+  redirect?: 'error' | 'follow' | 'manual';
   method: 'GET' | 'POST';
   url: string;
   headers?: Record<string, string>;

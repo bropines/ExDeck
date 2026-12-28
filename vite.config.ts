@@ -9,7 +9,7 @@ const pkg = JSON.parse(
 
 const REPO_URL = 'https://github.com/bropines/exhentai-auth-userscript';
 const LATEST_SCRIPT_URL =
-  'https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/exdeck.user.js';
+  'https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/exdeck.user.js';
 
 const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExDeck
@@ -37,6 +37,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @connect      forums.e-hentai.org
 // @connect      exhentai.org
 // @connect      e-hentai.org
+// @connect      upld.e-hentai.org
 // @connect      api.e-hentai.org
 // @connect      api.github.com
 // @connect      lensfrontend-pa.googleapis.com

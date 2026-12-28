@@ -14,9 +14,11 @@ import {
   fetchTagSuggestions,
   hasCachedTagSuggestions,
   loadTagSuggestSettings,
+  TAG_COLORS_CHANGED,
   TAG_SUGGEST_MODULE_ID,
   type TagSuggestion,
 } from './api';
+import { DEFAULT_NS_COLORS, normalizeColorNamespace } from './namespaceColors';
 import { isBookmarked, listBookmarks, toggleBookmark } from './bookmarks';
 import {
   cycleTagOperator,
@@ -304,6 +306,8 @@ const TAG_SUGGEST_CSS = `
 
 .__P__-ts-inline-input::placeholder {
   color: var(--ehx-muted-foreground, #71717a);
+  -webkit-text-fill-color: var(--ehx-muted-foreground, #71717a) !important;
+  opacity:1;
 }
 
 .__P__-ts-chip {
@@ -353,15 +357,13 @@ const TAG_SUGGEST_CSS = `
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  opacity: 0.7;
 }
 
-.__P__-ts-chip-op:hover {
-  opacity: 1;
+.__P__-ts-chip-op:is(:hover,:focus-visible) {
   background: rgba(255, 255, 255, 0.18);
 }
 
@@ -391,11 +393,9 @@ const TAG_SUGGEST_CSS = `
   font-size: 13px;
   line-height: 1;
   cursor: pointer;
-  opacity: 0.6;
 }
 
-.__P__-ts-chip-rm:hover {
-  opacity: 1;
+.__P__-ts-chip-rm:is(:hover,:focus-visible) {
   background: rgba(239, 68, 68, 0.25);
   color: #fca5a5;
 }
@@ -468,13 +468,17 @@ interface DisplayItem {
 const CUSTOM_COLORS_STYLE_ID = 'ehx-tagsuggest-colors';
 
 function applyCustomTagColors(): void {
-  const colors = loadTagSuggestSettings().colors;
+  const { cosplayer, reclass, temp, other } = DEFAULT_NS_COLORS;
+  const colors = { cosplayer, reclass, temp, other, ...loadTagSuggestSettings().colors };
   const rules: string[] = [];
   for (const [ns, hex] of Object.entries(colors)) {
-    if (!/^[a-z]+$/i.test(ns) || !/^#[0-9a-f]{6}$/i.test(hex)) continue;
+    if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) continue;
     rules.push(
-      `.ehx-ts-badge--${ns} { border-color: color-mix(in srgb, ${hex} 45%, transparent) !important; background: color-mix(in srgb, ${hex} 18%, transparent) !important; color: ${hex} !important; }`,
-      `.ehx-ts-chip--${ns} { border-color: color-mix(in srgb, ${hex} 45%, transparent) !important; color: ${hex} !important; }`,
+      `.ehx-ts-badge--${ns}, .ehx-ts-chip--${ns} {
+        border-color: color-mix(in srgb, ${hex} 45%, transparent) !important;
+        background: color-mix(in srgb, ${hex} 16%, transparent) !important;
+        color: color-mix(in srgb, ${hex} 70%, var(--ehx-foreground)) !important;
+      }`,
     );
   }
   addKitStyles(CUSTOM_COLORS_STYLE_ID, rules.join('\n'));
@@ -730,8 +734,11 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
       classes.push('ehx-ts-chip--op-exclude');
     } else if (token.operator === '~') {
       classes.push('ehx-ts-chip--op-or');
-    } else if (token.namespace) {
-      classes.push(`ehx-ts-chip--${token.namespace}`);
+    } else {
+      // Future namespaces can receive a tint without changing how queries are serialized.
+      const prefix = token.term.match(/^([^:]+):/)?.[1];
+      const ns = token.namespace || (!token.qualifier && prefix && normalizeColorNamespace(prefix));
+      if (ns) classes.push(`ehx-ts-chip--${ns}`);
     }
 
     const chipEl = el('span', {
@@ -836,6 +843,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
   };
   activeRefresh = onRefresh;
   applyCustomTagColors();
+  window.addEventListener(TAG_COLORS_CHANGED, applyCustomTagColors);
 
   function positionMenu(): void {
     const anchor = inlineMode ? inlineBox : nativeInput;
@@ -1434,6 +1442,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     requestSeq += 1;
     unsubLang();
     unregisterSurface();
+    window.removeEventListener(TAG_COLORS_CHANGED, applyCustomTagColors);
     if (activeClose === closeMenu) {
       activeClose = null;
     }

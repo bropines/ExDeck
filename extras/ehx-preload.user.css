@@ -1,11 +1,11 @@
 /* ==UserStyle==
 @name         ExDeck: No-Flash Preload
 @namespace    github.com/bropines/exhentai-auth-userscript
-@version      2.1.4
+@version      2.1.6
 @homepageURL  https://github.com/bropines/exhentai-auth-userscript
 @supportURL   https://github.com/bropines/exhentai-auth-userscript/issues
 @updateURL    https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/ehx-preload.user.css
-@description  Prevents unstyled ExHentai / E-Hentai flash on load with a smooth progress bar & spinner until ExDeck marks the page ready (1.2s failsafe).
+@description  Prevents unstyled ExHentai / E-Hentai flash on load with a smooth progress bar & spinner until ExDeck marks the page ready (4s failsafe).
 @author       bropines
 @license      MIT
 @preprocessor stylus
@@ -19,26 +19,19 @@
 ==/UserStyle== */
 
 @-moz-document url-prefix("https://exhentai.org/"), url-prefix("https://e-hentai.org/"), url-prefix("https://upld.exhentai.org/"), url-prefix("https://upld.e-hentai.org/") {
-  html:not([data-ehx-ready]),
+  /* Backwards fill expires even if the script never starts. Keep the
+     animation on body so newly inserted children never restart the timer. */
+  html:not([data-ehx-ready]) {
+    animation: ehx-preload-bg 0s linear 4s backwards !important;
+  }
+
   html:not([data-ehx-ready]) body {
-    background-color: ehxBg !important;
-    background-image: none !important;
-    color: #fafafa !important;
-  }
-
-  html:not([data-ehx-ready]) body > *:not(#ehx-root) {
-    opacity: 0 !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-    animation: ehx-preload-reveal 160ms ease-out 2.2s forwards;
-  }
-
-  html[data-ehx-ready] body > *:not(#ehx-root) {
-    transition: opacity 150ms ease-out;
+    transition: none !important;
+    animation: ehx-preload-reveal 0s linear 4s backwards !important;
   }
 
   /* Top glowing shimmer progress bar */
-  html:not([data-ehx-ready]) body::before {
+  html:not([data-ehx-ready])::before {
     content: "";
     position: fixed;
     top: 0;
@@ -60,7 +53,7 @@
     box-shadow: 0 0 10px rgba(59, 130, 246, 0.45);
     animation:
       ehx-preload-shimmer 1s linear infinite,
-      ehx-preload-hide 0s linear 2.2s forwards;
+      ehx-preload-hide 0s linear 4s forwards;
   }
 
   if ehxLoader == 1 {
@@ -82,7 +75,7 @@
       box-shadow: 0 0 16px rgba(59, 130, 246, 0.2);
       animation:
         ehx-preload-spin 0.75s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite,
-        ehx-preload-hide 0s linear 2.2s forwards;
+        ehx-preload-hide 0s linear 4s forwards;
     }
   } else if ehxLoader == 3 {
     /* Minimal centered pulsing ring */
@@ -101,21 +94,22 @@
       box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.55);
       animation:
         ehx-preload-pulse 1.1s ease-in-out infinite,
-        ehx-preload-hide 0s linear 2.2s forwards;
+        ehx-preload-hide 0s linear 4s forwards;
     }
   }
 
-  html[data-ehx-ready] body::before,
-  html[data-ehx-ready]::after {
-    content: none !important;
-    animation: none !important;
+  @keyframes ehx-preload-bg {
+    from {
+      background-color: ehxBg;
+      background-image: none;
+    }
   }
 
   @keyframes ehx-preload-reveal {
-    to {
-      opacity: 1 !important;
-      visibility: visible !important;
-      pointer-events: auto !important;
+    from {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
     }
   }
 
@@ -163,14 +157,14 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html:not([data-ehx-ready]) body::before {
+    html:not([data-ehx-ready])::before {
       background-image: none;
       background-color: ehxAccent;
       box-shadow: none;
-      animation: ehx-preload-hide 0s linear 1.2s forwards;
+      animation: ehx-preload-hide 0s linear 4s forwards;
     }
     html:not([data-ehx-ready])::after {
-      animation: ehx-preload-hide 0s linear 1.2s forwards;
+      animation: ehx-preload-hide 0s linear 4s forwards;
     }
   }
 }

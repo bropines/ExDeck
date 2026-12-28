@@ -66,14 +66,23 @@ export class RateLimitError extends Error {
 }
 
 export interface QueuedRequestOptions {
+  redirect?: 'error' | 'follow' | 'manual';
   method?: 'GET' | 'POST';
   url: string;
   headers?: Record<string, string>;
-  data?: string;
+  data?: string | FormData;
   withCredentials?: boolean;
   timeout?: number;
   priority?: number;
   kind?: RequestKind;
+  responseType?: 'blob';
+}
+
+export interface QueuedResponse {
+  status: number;
+  text: string;
+  finalUrl: string;
+  blob?: Blob;
 }
 
 interface QueueEntry {
@@ -81,7 +90,7 @@ interface QueueEntry {
   priority: number;
   seq: number;
   jitterMs: number;
-  resolve: (value: { status: number; text: string; finalUrl: string }) => void;
+  resolve: (value: QueuedResponse) => void;
   reject: (err: Error) => void;
 }
 
@@ -333,11 +342,19 @@ function pump(): void {
     headers: next.opts.headers,
     data: next.opts.data,
     withCredentials: next.opts.withCredentials ?? true,
+    ...(next.opts.redirect ? { redirect: next.opts.redirect } : {}),
+    ...(next.opts.responseType ? { responseType: next.opts.responseType } : {}),
     timeout: next.opts.timeout ?? 15000,
   })
-    .then((res) => {
-      const text = res.responseText || '';
-      if (isRateLimitResponse(res.status, text)) {
+    .then(async (res) => {
+      // Binary responses can throw on responseText. Decode short ban notices only.
+      const binary = next.opts.responseType === 'blob';
+      const blob = binary && res.response instanceof Blob ? res.response : undefined;
+      const text = binary
+        ? blob && blob.size <= 24_000 ? await blob.text().catch(() => '') : ''
+        : res.responseText || '';
+      const finalUrl = res.finalUrl || next.opts.url;
+      if (isRateLimitResponse(res.status, text) || (binary && /\/509\.gif(?:[?#]|$)/i.test(finalUrl))) {
         const backoffMs = triggerRateLimitCooldown();
         const secs = Math.max(1, Math.ceil(backoffMs / 1000));
         const detail =
@@ -350,7 +367,8 @@ function pump(): void {
       next.resolve({
         status: res.status,
         text,
-        finalUrl: res.finalUrl || next.opts.url,
+        finalUrl,
+        ...(blob ? { blob } : {}),
       });
     })
     .catch((err) => {
@@ -364,7 +382,7 @@ function pump(): void {
 
 export function queuedRequest(
   opts: QueuedRequestOptions,
-): Promise<{ status: number; text: string; finalUrl: string }> {
+): Promise<QueuedResponse> {
   const cooldownMs = getCooldownRemainingMs();
   if (cooldownMs > 0) {
     return Promise.reject(new RateLimitError(cooldownMs));
