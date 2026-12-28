@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         ExDeck: No-Flash Preload
 @namespace    github.com/bropines/exhentai-auth-userscript
-@version      2.1.1
+@version      2.1.2
 @homepageURL  https://github.com/bropines/exhentai-auth-userscript
 @supportURL   https://github.com/bropines/exhentai-auth-userscript/issues
 @updateURL    https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/extras/ehx-preload.user.css
@@ -12,9 +12,9 @@
 @var color  ehxBg     "Preload background" #09090b
 @var color  ehxAccent "Loading bar accent" #3b82f6
 @var select ehxLoader "Loading animation" {
-  "Spinner + Progress bar": "spinner-bar",
-  "Progress bar only": "bar",
-  "Minimal pulse": "pulse"
+  "Spinner + Progress bar": "1",
+  "Progress bar only": "2",
+  "Minimal pulse": "3"
 }
 ==/UserStyle== */
 
@@ -61,7 +61,7 @@
       ehx-preload-hide 0s linear 1.2s forwards;
   }
 
-  if ehxLoader == "spinner-bar" {
+  if ehxLoader == 1 {
     /* Centered dual-ring spinner */
     html:not([data-ehx-ready])::after {
       content: "";
@@ -82,7 +82,7 @@
         ehx-preload-spin 0.75s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite,
         ehx-preload-hide 0s linear 1.2s forwards;
     }
-  } else if ehxLoader == "pulse" {
+  } else if ehxLoader == 3 {
     /* Minimal centered pulsing ring */
     html:not([data-ehx-ready])::after {
       content: "";
