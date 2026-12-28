@@ -1,6 +1,6 @@
 import { openCenter } from '../downloadCenter/modal';
 import { centerEnabled, centerName } from '../downloadCenter/settings';
-import { ICONS } from '../reader/viewerIcons';
+import { ICONS } from '@/ui/icons';
 import { fetchGDataBatch, getCachedGData, type GDataItem } from '@/core/api';
 import { gmCopy } from '@/core/gm';
 import { resolveLang, t } from '@/i18n';

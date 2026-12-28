@@ -1,4 +1,4 @@
-import { ICONS } from '../reader/viewerIcons';
+import { ICONS } from '@/ui/icons';
 import { svgEl } from '@/ui/kit';
 import { translateText } from '@/core/translate';
 import { t } from '@/i18n';

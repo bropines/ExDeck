@@ -2,7 +2,7 @@ import type { EhxModule } from '@/core/types';
 import { onStoredChange } from '@/core/storage';
 import { isModuleEnabled } from '@/core/registry';
 import { resolveLang } from '@/i18n';
-import { ICONS } from '../reader/viewerIcons';
+import { ICONS } from '@/ui/icons';
 import { closeCenter, openCenter } from './modal';
 import { CENTER, centerName, centerSettings } from './settings';
 import { stopFree } from './free';
@@ -14,7 +14,7 @@ html body .itg .gldown:has(> .ehx-center-launch) {
   width:auto!important;height:auto!important;border:none!important;background:transparent!important;
 }
 html body .itg .gldown:has(> .ehx-center-launch)::before,
-html body .itg .gldown:has(> .ehx-center-launch) > :not(.ehx-center-launch){display:none!important}
+html body .itg .gldown:has(> .ehx-center-launch) > :not(.ehx-center-launch,.ehx-list-fav){display:none!important}
 html body .itg button.ehx-center-launch {
   display:inline-grid!important;place-items:center;vertical-align:middle;box-sizing:border-box;
   width:28px!important;min-width:28px!important;height:28px!important;padding:0!important;

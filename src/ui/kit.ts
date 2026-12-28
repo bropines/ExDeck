@@ -1,3 +1,4 @@
+import { ICONS } from './icons';
 import { configureKit, setKitTheme } from 'pinus-ui-kit';
 import { t } from '@/i18n';
 
@@ -9,6 +10,7 @@ export function initKit(): void {
 
   configureKit({
     prefix: 'ehx',
+    icons: name => name === 'download' ? ICONS.download() : null,
     strings: {
       close: () => t('common.close'),
       dismiss: () => t('common.close'),

@@ -56,7 +56,7 @@ import { deviceSettings, devicePanel, orientationKey, wakeManager, holdLoupe } f
 import { readingPanel } from './readingPanel';
 import { createScrollViewport, isScrollMode, nextScrollPage } from './scrollViewport';
 import { READER_CSS } from './viewerStyles';
-import { ICONS } from './viewerIcons';
+import { ICONS } from '@/ui/icons';
 
 const STYLE_ID = 'ehx-reader-lightbox';
 

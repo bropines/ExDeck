@@ -200,13 +200,14 @@ export async function postFavorite(params: {
   token: string;
   favcat: number | 'favdel';
   favnote?: string;
+  editing?: boolean;
 }): Promise<{ ok: boolean; html: string }> {
   const origin = location.origin;
   const url = `${origin}/gallerypopups.php?gid=${params.gid}&t=${encodeURIComponent(params.token)}&act=addfav`;
   const form = new URLSearchParams({
     favcat: String(params.favcat),
     favnote: params.favnote ?? '',
-    apply: params.favcat === 'favdel' ? 'Apply Changes' : 'Add to Favorites',
+    apply: params.editing || params.favcat === 'favdel' ? 'Apply Changes' : 'Add to Favorites',
     update: '1',
   });
   const res = await queuedRequest({

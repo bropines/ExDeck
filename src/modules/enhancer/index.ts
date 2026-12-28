@@ -1,3 +1,4 @@
+import { mountListFavorites } from './listFavorites';
 import {
   extractGidToken,
   fetchGDataBatch,
@@ -160,6 +161,7 @@ function mountEnhancer(ctx: ModuleContext): () => void {
     scrapeFavCategoriesFromDocument(document);
   }
 
+  if(ctx.page==='galleryList'||ctx.page==='favorites')cleanups.push(mountListFavorites());
   // 1. Quick Favorite picker on gallery detail
   if (settings.quickFavorite && ctx.page === 'galleryDetail') {
     cleanups.push(mountQuickFav());

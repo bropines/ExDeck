@@ -113,7 +113,7 @@ export function parseBackup(text: string): Backup {
     Object.assign(data.reader, CACHE_DEFAULTS);
   }
   object(data.enhancer);
-  for (const key of ['torrentMirror','newsTranslate','bountyTranslate']) {
+  for (const key of ['listFavorites','batchFavorites','torrentMirror','newsTranslate','bountyTranslate']) {
     if (!Object.hasOwn(data.enhancer,key)) Object.assign(data.enhancer,{[key]:true});
   }
   shape(data, sample, ['hidden', 'bookmarks', 'tags', 'extras']);

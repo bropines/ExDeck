@@ -1,3 +1,4 @@
+import { batchEnabled, openListFavorites } from '../enhancer/listFavorites';
 import { openCenter } from '../downloadCenter/modal';
 import { centerEnabled, centerName } from '../downloadCenter/settings';
 import { trackerDock, DOCK_CSS } from './dock';
@@ -612,6 +613,9 @@ function mountListTracker(): () => void {
   const copyBbBtn=button({label:'BBCode',variant:'outline',size:'sm',onClick:()=>shelf.copy(true)});
   const collectionBtn=button({label:ru?'+ В коллекцию':'+ Collection',variant:'outline',size:'sm',onClick:()=>shelf.open('collections')});
   const queue=archiveQueueButton(()=>selectedKeys);
+  const favorite=button({label:location.pathname==='/favorites.php'?(ru?'Переместить или удалить выбранное':'Move or remove favorites'):(ru?'Добавить выбранное в избранное':'Add selected to favorites'),variant:'outline',size:'sm',onClick:()=>{
+    openListFavorites([...selectedKeys],true,key=>{selectedKeys.delete(key);scanAndRender();});
+  }});
   const download=button({label:centerName(),variant:'outline',size:'sm',onClick:()=>{
     if(!centerEnabled('batch'))return;
     openCenter([...selectedKeys].map(key=>new URL('/g/'+key.replace('.','/')+'/',location.origin)));
@@ -641,7 +645,7 @@ function mountListTracker(): () => void {
 
   const dock = trackerDock(ru, [
     ['filters', filtersToggle], ['history', historyBtn], ['library', shelfBtn],
-    ['archive', queue.button], ['download',download], ['copy', copyBtn], ['code', copyBbBtn],
+    ['archive', queue.button], ['download',download], ['favorite',favorite], ['copy', copyBtn], ['code', copyBbBtn],
     ['add', collectionBtn], ['open', openSelectedBtn], ['hide', hideSelectedBtn],
     ['batch', batchBtn], ['select', selectBtn],
   ], options);
@@ -684,6 +688,7 @@ function mountListTracker(): () => void {
     historyBtn.hidden = shelfBtn.hidden = filtersToggle.hidden = selectMode;
     dock.update(selectMode, selCount, seen, total, filteredOnPage);
     selectBtn.setAttribute('aria-pressed',String(selectMode));
+    favorite.hidden = !selectMode || !selCount || !batchEnabled();
     download.hidden = !selectMode || !selCount || !centerEnabled('batch');
     openSelectedBtn.hidden = !selectMode || selCount === 0;
     copyBtn.hidden=copyBbBtn.hidden=collectionBtn.hidden=!selectMode || !selCount;

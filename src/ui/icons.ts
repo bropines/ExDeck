@@ -1,4 +1,4 @@
-import { svgEl } from '@/ui/kit';
+import { svgEl } from 'pinus-ui-kit';
 
 function iconSvg(
   shapes: ReadonlyArray<

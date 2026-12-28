@@ -5,6 +5,8 @@ const SETTINGS_KEY = 'settings';
 
 export interface EnhancerSettings {
   quickFavorite: boolean;
+  listFavorites: boolean;
+  batchFavorites: boolean;
   betterPopups: boolean;
   copyMagnet: boolean;
   quickSingleTorrent: boolean;
@@ -30,6 +32,8 @@ export interface EnhancerSettings {
 
 export const DEFAULT_ENHANCER_SETTINGS: EnhancerSettings = {
   quickFavorite: true,
+  listFavorites: true,
+  batchFavorites: true,
   betterPopups: true,
   copyMagnet: true,
   quickSingleTorrent: false,
@@ -77,6 +81,8 @@ export function loadEnhancerSettings(): EnhancerSettings {
   const d = DEFAULT_ENHANCER_SETTINGS;
   return {
     quickFavorite: asBool(raw?.quickFavorite, d.quickFavorite),
+    listFavorites: asBool(raw?.listFavorites, d.listFavorites),
+    batchFavorites: asBool(raw?.batchFavorites, d.batchFavorites),
     betterPopups: asBool(raw?.betterPopups, d.betterPopups),
     copyMagnet: asBool(raw?.copyMagnet, d.copyMagnet),
     quickSingleTorrent: asBool(raw?.quickSingleTorrent, d.quickSingleTorrent),
@@ -107,6 +113,8 @@ export function saveEnhancerSettings(
   const current = loadEnhancerSettings();
   const next: EnhancerSettings = {
     quickFavorite: asBool(patch.quickFavorite, current.quickFavorite),
+    listFavorites: asBool(patch.listFavorites, current.listFavorites),
+    batchFavorites: asBool(patch.batchFavorites, current.batchFavorites),
     betterPopups: asBool(patch.betterPopups, current.betterPopups),
     copyMagnet: asBool(patch.copyMagnet, current.copyMagnet),
     quickSingleTorrent: asBool(patch.quickSingleTorrent, current.quickSingleTorrent),

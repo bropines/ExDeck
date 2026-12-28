@@ -1196,6 +1196,8 @@ function buildEnhancerPanel(): HTMLElement {
       content: [
         el('div', { className: 'ehx-hub-stack' }, [
           tog('quickFavorite', t('enh.quickFav')),
+          tog('listFavorites', resolveLang()==='ru'?'Сердечко избранного на карточках':'Favorite button on gallery cards'),
+          tog('batchFavorites', resolveLang()==='ru'?'Групповые действия с избранным в трекере':'Batch favorites in tracker'),
           tog('betterPopups', t('enh.betterPopups')),
           tog('copyMagnet', t('enh.copyMagnet')),
           tog('quickSingleTorrent', t('enh.quickTorrent')),

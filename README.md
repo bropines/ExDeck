@@ -17,6 +17,12 @@ Modular Tampermonkey userscript suite & UI overhaul for ExHentai / E-Hentai buil
 3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
 4. Optional: enable **Allow in Incognito** in Tampermonkey settings to sync credentials, visited history, filters, and tag bookmarks across normal and incognito windows.
 
+## What's new in 2.5.6
+
+- Click the heart next to the download button to save a gallery, edit its note or change its category.
+- Select cards with Ctrl or Shift and use the heart in the tracker to add a batch. Existing favorites are skipped. In Favorites, move or remove the selection with confirmation.
+- Both controls can be disabled separately in Page Enhancer. The Download Center icon is now visible in settings.
+
 ## What's new in 2.5.5
 
 - My Tags now uses consistent input heights, aligned panels and a compact layout on narrow screens.
@@ -104,6 +110,14 @@ See the [integration notes](docs/integrations-2.3.md) for the comparison with ot
 - Выберите **Выключено** в списке наборов, чтобы снять подсветку текущего набора и сохранить словарь.
 - В разделе **Словарь** можно импортировать JSON вида `{"language:russian":"русский"}`. После подтверждения импорт заменит предыдущий пользовательский словарь. Лимит составляет 2 МБ и 20 000 записей.
 - На странице галереи откройте **Сравнить → Запомнить эту галерею**. Перейдите к другой галерее и снова откройте **Сравнить**. Появятся общие теги и отличия. Для сброса нажмите **Очистить источник**.
+
+### Быстрое избранное
+
+Сердечко рядом со стрелкой загрузки открывает категории сайта и заметку. Заполненное сердечко означает, что галерея уже в избранном. Для сохранения заметки нажмите нужную категорию.
+
+Для группового действия выделите карточки через Ctrl или диапазон через Shift. Нажмите сердечко на боковой панели трекера. В поиске выберите категорию и подтвердите добавление. Уже сохранённые галереи сохранят свои категории и заметки. Закрытие окна остановит очередь после текущего запроса. В избранном можно перенести выделенные галереи в другую категорию или убрать из избранного. Для этих операций учитывается только выделение трекера.
+
+Обе кнопки отключаются отдельно в разделе «Улучшатель страниц». Для групповых действий нужна включённая панель трекера.
 
 ### Центр загрузок
 

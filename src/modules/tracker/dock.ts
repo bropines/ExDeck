@@ -1,6 +1,8 @@
+import { heartPath } from '../enhancer/listFavorites';
 import { button, el, kitScope, svgEl } from '@/ui/kit';
 
 const paths = {
+  favorite:heartPath,
   menu: 'M4 5h16M4 12h16M4 19h16',
   fold: 'M6 6l6 6-6 6M13 6l6 6-6 6',
   close: 'M6 6l12 12M6 18L18 6',
