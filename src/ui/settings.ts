@@ -34,6 +34,7 @@ import {
   onRegistryChange,
   setModuleEnabled,
 } from '@/core/registry';
+import { readModuleSetting, writeModuleSetting } from '@/core/storage';
 import { detectPage } from '@/core/router';
 import { checkForUpdates } from '@/core/updater';
 import {
@@ -362,6 +363,46 @@ const SETTINGS_CSS = `
   padding-bottom: 0;
 }
 
+.__P__-hub-mod-hint-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--__P__-border);
+  font-size: 11px;
+  color: var(--__P__-muted-foreground);
+}
+
+.__P__-hub-mod-row[data-hidden="1"] {
+  display: none;
+}
+
+.__P__-hub-ctrl-mode .__P__-hub-mod-row {
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 120ms ease;
+}
+
+.__P__-hub-ctrl-mode .__P__-hub-mod-row:hover {
+  background: color-mix(in srgb, var(--__P__-accent) 45%, transparent);
+}
+
+.__P__-hub-ctrl-mode .__P__-hub-mod-row[data-hidden="1"] {
+  display: flex;
+  opacity: 0.6;
+  border-bottom-style: dashed;
+}
+
+.__P__-hub-mod-hide-btn {
+  display: none !important;
+}
+
+.__P__-hub-ctrl-mode .__P__-hub-mod-hide-btn {
+  display: inline-flex !important;
+}
+
 .__P__-hub-mod-info {
   display: flex;
   flex-direction: column;
@@ -452,7 +493,19 @@ let activeTabs: SideTabsHandle | null = null;
 let unsubRegistry: (() => void) | null = null;
 let unsubRateLimit: (() => void) | null = null;
 let unsubLang: (() => void) | null = null;
+let unsubCtrl: (() => void) | null = null;
 let rebuildScheduled = false;
+
+const HIDDEN_MODULES_KEY = 'hiddenModules';
+
+function loadHiddenModules(): Set<string> {
+  const raw = readModuleSetting<string[]>('settings', HIDDEN_MODULES_KEY, []);
+  return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : []);
+}
+
+function saveHiddenModules(ids: Set<string>): void {
+  writeModuleSetting('settings', HIDDEN_MODULES_KEY, Array.from(ids));
+}
 
 interface SyncRefs {
   updateAntibanStatus?: () => void;
@@ -460,7 +513,28 @@ interface SyncRefs {
 
 function buildGeneralPanel(refs: SyncRefs): HTMLElement {
   // 1. Modules card
+  const hiddenSet = loadHiddenModules();
+  const hiddenCountBadge = badge({ text: '', variant: 'outline' });
+  const syncHiddenCount = () => {
+    hiddenCountBadge.textContent = `${t('settings.modules.hiddenCount')}: ${hiddenSet.size}`;
+    hiddenCountBadge.hidden = hiddenSet.size === 0;
+  };
+  syncHiddenCount();
+
+  const hintBar = el('div', { className: 'ehx-hub-mod-hint-bar' }, [
+    el('span', { textContent: t('settings.modules.ctrlHint') }),
+    hiddenCountBadge,
+  ]);
+
   const modRows = listModules().map((mod) => {
+    let isHidden = hiddenSet.has(mod.id);
+
+    const hiddenBadge = badge({
+      text: t('settings.modules.hidden'),
+      variant: 'outline',
+    });
+    hiddenBadge.hidden = !isHidden;
+
     const statusBadge = badge({
       text: mod.locked
         ? t('settings.modules.locked')
@@ -478,20 +552,73 @@ function buildGeneralPanel(refs: SyncRefs): HTMLElement {
       },
     });
 
-    return el('div', { className: 'ehx-hub-mod-row' }, [
-      el('div', { className: 'ehx-hub-mod-info' }, [
-        el('div', { className: 'ehx-hub-mod-name', textContent: mod.name }),
-        mod.description
-          ? el('div', { className: 'ehx-hub-mod-desc', textContent: mod.description })
-          : null,
-      ]),
-      el('div', { className: 'ehx-hub-mod-right' }, [statusBadge, sw]),
-    ]);
+    let row!: HTMLElement;
+    let hideBtn!: HTMLButtonElement;
+
+    const toggleHidden = () => {
+      isHidden = !isHidden;
+      if (isHidden) {
+        hiddenSet.add(mod.id);
+      } else {
+        hiddenSet.delete(mod.id);
+      }
+      saveHiddenModules(hiddenSet);
+      row.dataset.hidden = isHidden ? '1' : '0';
+      hiddenBadge.hidden = !isHidden;
+      hideBtn.textContent = isHidden
+        ? t('settings.modules.show')
+        : t('settings.modules.hide');
+      syncHiddenCount();
+    };
+
+    hideBtn = button({
+      label: isHidden ? t('settings.modules.show') : t('settings.modules.hide'),
+      variant: 'outline',
+      size: 'sm',
+      className: 'ehx-hub-mod-hide-btn',
+      onClick: (e) => {
+        e.stopPropagation();
+        toggleHidden();
+      },
+    });
+
+    row = el(
+      'div',
+      {
+        className: 'ehx-hub-mod-row',
+        dataset: { hidden: isHidden ? '1' : '0' },
+        onClick: (e: MouseEvent) => {
+          if (
+            e.ctrlKey &&
+            !(e.target as HTMLElement | null)?.closest('button, input, label')
+          ) {
+            e.preventDefault();
+            toggleHidden();
+          }
+        },
+      },
+      [
+        el('div', { className: 'ehx-hub-mod-info' }, [
+          el('div', { className: 'ehx-hub-mod-name', textContent: mod.name }),
+          mod.description
+            ? el('div', { className: 'ehx-hub-mod-desc', textContent: mod.description })
+            : null,
+        ]),
+        el('div', { className: 'ehx-hub-mod-right' }, [
+          hiddenBadge,
+          statusBadge,
+          hideBtn,
+          sw,
+        ]),
+      ],
+    );
+
+    return row;
   });
 
   const modulesCard = card({
     title: t('settings.tab.modules'),
-    content: modRows,
+    content: [hintBar, ...modRows],
   });
 
   // 2. General preferences card
@@ -2139,6 +2266,8 @@ export function closeSettingsHub(): void {
   unsubRateLimit = null;
   unsubLang?.();
   unsubLang = null;
+  unsubCtrl?.();
+  unsubCtrl = null;
   d.close();
 }
 
@@ -2186,9 +2315,34 @@ export function openSettingsHub(initialTab?: SettingsTab): void {
       unsubRateLimit = null;
       unsubLang?.();
       unsubLang = null;
+      unsubCtrl?.();
+      unsubCtrl = null;
     },
   });
   activeDialog = handle;
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Control' || e.ctrlKey) {
+      bodyWrap.classList.add('ehx-hub-ctrl-mode');
+    }
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (!e.ctrlKey) {
+      bodyWrap.classList.remove('ehx-hub-ctrl-mode');
+    }
+  };
+  const onBlur = () => {
+    bodyWrap.classList.remove('ehx-hub-ctrl-mode');
+  };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  unsubCtrl = () => {
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlur);
+    bodyWrap.classList.remove('ehx-hub-ctrl-mode');
+  };
 
   const scheduleRebuild = () => {
     if (rebuildScheduled || !activeDialog) return;

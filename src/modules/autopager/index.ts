@@ -54,6 +54,9 @@ const HOST_LAYOUT_CSS = `
   height: 1px;
   pointer-events: none;
 }
+html[data-ehx-fw="1"] .ehx-ap-sep--top {
+  max-width: none !important;
+}
 `;
 
 const AUTOPAGER_KIT_CSS = `
@@ -73,6 +76,11 @@ const AUTOPAGER_KIT_CSS = `
   color: var(--__P__-foreground);
   font-family: var(--__P__-font);
   font-size: 12px;
+}
+
+.__P__-ap-sep--top {
+  max-width: 1220px;
+  margin: 8px auto 6px;
 }
 
 .__P__-ap-sep-link {
@@ -367,7 +375,11 @@ function setupListAutopager(): () => void {
     }
   }
 
-  function createSeparator(num: number, href: string): SeparatorHandle {
+  function createSeparator(
+    num: number,
+    href: string,
+    asStandalone = false,
+  ): SeparatorHandle {
     const link = el(
       'a',
       {
@@ -471,13 +483,16 @@ function setupListAutopager(): () => void {
           btnPause,
         ]),
       ],
-      { theme: 'dark', className: 'ehx-ap-sep' },
+      {
+        theme: 'dark',
+        className: asStandalone ? 'ehx-ap-sep ehx-ap-sep--top' : 'ehx-ap-sep',
+      },
     );
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', `${t('ap.page')} ${num}`);
 
     let wrapper: HTMLElement = bar;
-    if (mode !== 't') {
+    if (mode !== 't' && !asStandalone) {
       const td = el('td', { className: 'ehx-ap-sep-cell' }, [bar]);
       td.colSpan = getTableColumnCount(container);
       wrapper = el('tr', {}, [td]);
@@ -737,6 +752,10 @@ function setupListAutopager(): () => void {
     );
     observer.observe(sentinel);
   }
+
+  const topSep = createSeparator(1, location.href, true);
+  separators.push(topSep);
+  tableHost.insertAdjacentElement('beforebegin', topSep.wrapper);
 
   if (nextUrl && !isDone && settings.prefetchNext) {
     startPrefetch(nextUrl);
