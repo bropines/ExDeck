@@ -131,8 +131,13 @@ const SETTINGS_CSS = `
 }
 
 .__P__-hub-sidetabs {
-  min-height: 540px;
-  max-height: 78vh;
+  height: min(680px, 76vh) !important;
+  min-height: min(680px, 76vh) !important;
+  max-height: min(680px, 76vh) !important;
+}
+
+.__P__-hub-sidetabs > * {
+  min-height: 0;
 }
 
 .__P__-hub-stack {
