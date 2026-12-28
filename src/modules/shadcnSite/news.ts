@@ -1,3 +1,4 @@
+import { loadEnhancerSettings } from '../enhancer/settings';
 import { articleText, newsTranslation } from './newsTranslation';
 import { resolveLang } from '@/i18n';
 
@@ -117,12 +118,13 @@ export function enhanceNews(root: ParentNode): () => void {
   const status = sidebar.querySelector('.ehx-news-status, .ehx-news-warning')?.closest('.nwo');
   const changes = sidebar.querySelector('.ehx-news-change')?.closest('.nwo');
   // Translating an article must also work if the status or changelog panel is missing.
+  const translate = loadEnhancerSettings().newsTranslate;
   const posts = [...(feed?.querySelectorAll('.newstable') ?? [])].map(item => ({ item, type: category(item) }));
   for (const { item } of posts) {
     const body = item.querySelector('.newstext');
     if (body) {
       excerpt(body, ru, undo);
-      undo.push(newsTranslation(body));
+      if (translate) undo.push(newsTranslation(body));
     }
   }
   if (table && feed && status && changes && status !== changes && posts.length) {
@@ -144,7 +146,7 @@ export function enhanceNews(root: ParentNode): () => void {
       copy.append(...[...entry.childNodes].slice(1));
       entry.append(copy);
       excerpt(copy, ru, undo);
-      undo.push(newsTranslation(copy));
+      if (translate) undo.push(newsTranslation(copy));
       undo.push(() => copy.replaceWith(...copy.childNodes));
     }
     batchChanges(entries, ru, undo);

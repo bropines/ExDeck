@@ -1,3 +1,5 @@
+import { openCenter } from '../downloadCenter/modal';
+import { centerEnabled, centerName } from '../downloadCenter/settings';
 import { trackerDock, DOCK_CSS } from './dock';
 import { pickCards, selectionEvents } from './cardSelection';
 import {
@@ -610,6 +612,10 @@ function mountListTracker(): () => void {
   const copyBbBtn=button({label:'BBCode',variant:'outline',size:'sm',onClick:()=>shelf.copy(true)});
   const collectionBtn=button({label:ru?'+ В коллекцию':'+ Collection',variant:'outline',size:'sm',onClick:()=>shelf.open('collections')});
   const queue=archiveQueueButton(()=>selectedKeys);
+  const download=button({label:centerName(),variant:'outline',size:'sm',onClick:()=>{
+    if(!centerEnabled('batch'))return;
+    openCenter([...selectedKeys].map(key=>new URL('/g/'+key.replace('.','/')+'/',location.origin)));
+  }});
   const batchBtn = button({
     label: ru ? 'Открыть до 5 новых' : 'Open up to 5 unread',
     size: 'sm',
@@ -635,7 +641,7 @@ function mountListTracker(): () => void {
 
   const dock = trackerDock(ru, [
     ['filters', filtersToggle], ['history', historyBtn], ['library', shelfBtn],
-    ['archive', queue.button], ['copy', copyBtn], ['code', copyBbBtn],
+    ['archive', queue.button], ['download',download], ['copy', copyBtn], ['code', copyBbBtn],
     ['add', collectionBtn], ['open', openSelectedBtn], ['hide', hideSelectedBtn],
     ['batch', batchBtn], ['select', selectBtn],
   ], options);
@@ -678,6 +684,7 @@ function mountListTracker(): () => void {
     historyBtn.hidden = shelfBtn.hidden = filtersToggle.hidden = selectMode;
     dock.update(selectMode, selCount, seen, total, filteredOnPage);
     selectBtn.setAttribute('aria-pressed',String(selectMode));
+    download.hidden = !selectMode || !selCount || !centerEnabled('batch');
     openSelectedBtn.hidden = !selectMode || selCount === 0;
     copyBtn.hidden=copyBbBtn.hidden=collectionBtn.hidden=!selectMode || !selCount;
     hideSelectedBtn.hidden = !selectMode || selCount === 0;

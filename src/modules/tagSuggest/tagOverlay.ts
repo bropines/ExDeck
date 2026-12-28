@@ -12,10 +12,10 @@ function keyOf(tag:Element) {
   return tagKey(extractTagFromElement(tag)?.raw || '');
 }
 
-export function mountLocalTags(ctx:ModuleContext) {
+export function mountLocalTags(ctx:ModuleContext, showShortcut:boolean) {
   ensureKit({mode:'adopted'});
   const ru=resolveLang()==='ru';
-  const label=ctx.page==='mytags' ? ru?'Локальные наборы':'Local sets' : ru?'Мои теги':'My Tags';
+  const label=ru?'Наборы тегов':'Tag sets';
   let panel:ReturnType<typeof tagPanel>|undefined;
   const launch=button({label,size:'sm',variant:'outline',onClick:()=>{panel?.close();panel=tagPanel(refresh);}});
   const scope=kitScope([launch],{theme:'dark'});
@@ -23,6 +23,7 @@ export function mountLocalTags(ctx:ModuleContext) {
   const place=()=>{
     const root=document.querySelector('.ehx-hero-head-meta') || document.querySelector('#tagset_outer')
       || document.querySelector('#searchbox form') || document.querySelector<HTMLInputElement>('input[name="f_search"]')?.form;
+    if(!showShortcut && root?.closest("#searchbox,form:has(input[name=f_search])")) return;
     if(root && root!==scope.parentElement) root.append(scope);
     else if(!root&&!scope.isConnected) document.querySelector('#taglist,#usertags_outer')?.before(scope);
   };

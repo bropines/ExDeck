@@ -14,6 +14,8 @@ const MAX_CACHE_ENTRIES = 150;
 export interface TagSuggestSettings {
   readonly galleryTagScale: number;
   readonly galleryTagHeight: number;
+  readonly localTagsEnabled: boolean;
+  readonly showTagSets: boolean;
   readonly showChips: boolean;
   readonly cacheTtlDays: number;
   readonly colors: Readonly<Record<string, string>>;
@@ -22,6 +24,7 @@ export interface TagSuggestSettings {
 const DEFAULT_SETTINGS: TagSuggestSettings = {
   galleryTagScale: 100,
   galleryTagHeight: 208,
+  localTagsEnabled: true, showTagSets: true,
   showChips: true,
   cacheTtlDays: 1,
   colors: {},
@@ -58,6 +61,7 @@ export function loadTagSuggestSettings(): TagSuggestSettings {
     {},
   );
   return {
+    localTagsEnabled: raw?.localTagsEnabled !== false, showTagSets: raw?.showTagSets !== false,
     showChips:
       typeof raw?.showChips === 'boolean'
         ? raw.showChips
@@ -74,6 +78,7 @@ export function saveTagSuggestSettings(
 ): TagSuggestSettings {
   const current = loadTagSuggestSettings();
   const next: TagSuggestSettings = {
+    localTagsEnabled: patch.localTagsEnabled ?? current.localTagsEnabled, showTagSets: patch.showTagSets ?? current.showTagSets,
     showChips:
       typeof patch.showChips === 'boolean' ? patch.showChips : current.showChips,
     galleryTagScale: dimension(patch.galleryTagScale,current.galleryTagScale,80,200),

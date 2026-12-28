@@ -9,6 +9,9 @@ export interface EnhancerSettings {
   copyMagnet: boolean;
   quickSingleTorrent: boolean;
   torrentTableActions: boolean;
+  torrentMirror: boolean;
+  newsTranslate: boolean;
+  bountyTranslate: boolean;
   japaneseTabTitle: boolean;
   thumbHoverPreview: boolean;
   hoverPreviewDelayMs: number;
@@ -31,6 +34,9 @@ export const DEFAULT_ENHANCER_SETTINGS: EnhancerSettings = {
   copyMagnet: true,
   quickSingleTorrent: false,
   torrentTableActions: true,
+  torrentMirror: true,
+  newsTranslate: true,
+  bountyTranslate: true,
   japaneseTabTitle: true,
   thumbHoverPreview: false,
   hoverPreviewDelayMs: 600,
@@ -75,6 +81,9 @@ export function loadEnhancerSettings(): EnhancerSettings {
     copyMagnet: asBool(raw?.copyMagnet, d.copyMagnet),
     quickSingleTorrent: asBool(raw?.quickSingleTorrent, d.quickSingleTorrent),
     torrentTableActions: asBool(raw?.torrentTableActions, d.torrentTableActions),
+    torrentMirror: asBool(raw?.torrentMirror, d.torrentMirror),
+    newsTranslate: asBool(raw?.newsTranslate, d.newsTranslate),
+    bountyTranslate: asBool(raw?.bountyTranslate, d.bountyTranslate),
     japaneseTabTitle: asBool(raw?.japaneseTabTitle, d.japaneseTabTitle),
     thumbHoverPreview: asBool(raw?.thumbHoverPreview, d.thumbHoverPreview),
     hoverPreviewDelayMs: clampDelay(raw?.hoverPreviewDelayMs),
@@ -102,6 +111,9 @@ export function saveEnhancerSettings(
     copyMagnet: asBool(patch.copyMagnet, current.copyMagnet),
     quickSingleTorrent: asBool(patch.quickSingleTorrent, current.quickSingleTorrent),
     torrentTableActions: asBool(patch.torrentTableActions, current.torrentTableActions),
+    torrentMirror: asBool(patch.torrentMirror, current.torrentMirror),
+    newsTranslate: asBool(patch.newsTranslate, current.newsTranslate),
+    bountyTranslate: asBool(patch.bountyTranslate, current.bountyTranslate),
     japaneseTabTitle: asBool(patch.japaneseTabTitle, current.japaneseTabTitle),
     thumbHoverPreview: asBool(patch.thumbHoverPreview, current.thumbHoverPreview),
     hoverPreviewDelayMs:

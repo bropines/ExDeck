@@ -1,12 +1,12 @@
 import { extractGidToken } from '@/core/api';
 import { gmCopy } from '@/core/gm';
-import { parseHtmlDoc, queuedRequest } from '@/core/queue';
+import { parseHtmlDoc, queuedRequest, RateLimitError } from '@/core/queue';
 import { t } from '@/i18n';
 import { markDownloaded } from '@/modules/tracker/store';
 import { toast } from '@/ui/kit';
 import { extractMagnetFromUrl } from './helpers';
 import {
-  saveEnhancerSettings,
+  loadEnhancerSettings, saveEnhancerSettings,
   type EnhancerSettings,
 } from './settings';
 
@@ -78,6 +78,20 @@ function resolveHttpUrl(raw: string, baseUrl: string): string | null {
   }
 }
 
+// The public torrent index can include galleries only available on ExHentai.
+export function torrentFallback(url: string, status: number): string | null {
+  if (status !== 404) return null;
+  const source = new URL(url);
+  if (source.origin !== 'https://e-hentai.org' || source.pathname !== '/gallerytorrents.php') return null;
+  const mirror = new URL('/gallerytorrents.php', 'https://exhentai.org');
+  for (const key of ['gid','t','gtid']) {
+    const value = source.searchParams.get(key);
+    if (!value || !(key === 't' ? /^[a-f0-9]+$/i : /^\d+$/).test(value)) return null;
+    mirror.searchParams.set(key, value);
+  }
+  return mirror.href;
+}
+
 export function extractTorrentDownloadFromDoc(
   doc: Document,
   baseUrl: string,
@@ -86,19 +100,20 @@ export function extractTorrentDownloadFromDoc(
   const anchors = Array.from(
     doc.querySelectorAll<HTMLAnchorElement>('#torrentinfo table a[href]'),
   );
-  if (anchors.length === 0) return null;
+  const files = anchors.filter(a => /\.torrent(?:[?#]|$)/i.test(a.getAttribute('href') ?? ''));
+  if (files.length === 0) return null;
 
   const normPref = preferredTitle?.trim().toLowerCase() ?? '';
   let chosen: HTMLAnchorElement | null = null;
 
   if (normPref) {
     chosen =
-      anchors.find((a) => {
+      files.find((a) => {
         const text = (a.textContent ?? '').trim().toLowerCase();
         return text && (text === normPref || text.includes(normPref) || normPref.includes(text));
       }) ?? null;
   }
-  if (!chosen) chosen = anchors[0] ?? null;
+  if (!chosen) chosen = files[0] ?? null;
   if (!chosen) return null;
 
   const rawHref = chosen.getAttribute('href') ?? '';
@@ -156,19 +171,28 @@ export function mountTorrentTable(settings: EnhancerSettings): TorrentTableHandl
     popupUrl: string,
     preferredTitle: string,
   ): Promise<ResolvedTorrentLink | null> => {
-    const existing = cache.get(popupUrl);
+    const mirror = loadEnhancerSettings().torrentMirror;
+    const cacheKey = String(mirror) + ':' + popupUrl;
+    const existing = cache.get(cacheKey);
     if (existing) return existing;
 
     const req = queuedRequest({ url: popupUrl, priority: 10 })
-      .then((res) => {
-        const doc = parseHtmlDoc(res.text);
-        return extractTorrentDownloadFromDoc(doc, popupUrl, preferredTitle);
+      .then(async (res) => {
+        const fallback = mirror && torrentFallback(popupUrl, res.status);
+        const page = fallback ? await queuedRequest({ url: fallback, priority: 10 }) : res;
+        if (page.status !== 200) return null;
+        return extractTorrentDownloadFromDoc(parseHtmlDoc(page.text), page.finalUrl, preferredTitle);
       })
-      .catch(() => {
-        cache.delete(popupUrl);
+      .then(info => {
+        if (!info) toast({ title: t('enh.torrentUnavailable'), variant: 'destructive' });
+        return info;
+      })
+      .catch(error => {
+        toast({ title: t(error instanceof RateLimitError ? 'antiban.toast' : 'auth.msg.networkError'), variant: 'destructive' });
         return null;
       });
-    cache.set(popupUrl, req);
+    cache.set(cacheKey, req);
+    void req.then(info => { if (!info) cache.delete(cacheKey); });
     return req;
   };
 
@@ -228,10 +252,7 @@ export function mountTorrentTable(settings: EnhancerSettings): TorrentTableHandl
         dlBtn.textContent = '...';
         void resolveRowTorrent(popupUrl, preferredTitle)
           .then((info) => {
-            if (!info?.downloadUrl) {
-              toast({ title: t('auth.msg.networkError'), variant: 'destructive' });
-              return;
-            }
+            if (!info) return;
             if (dlKey) markDownloaded(dlKey);
             triggerDownload(info.downloadUrl);
           })
@@ -257,8 +278,9 @@ export function mountTorrentTable(settings: EnhancerSettings): TorrentTableHandl
           magBtn.textContent = '...';
           void resolveRowTorrent(popupUrl, preferredTitle)
             .then(async (info) => {
-              if (!info?.magnet) {
-                toast({ title: t('auth.msg.networkError'), variant: 'destructive' });
+              if (!info) return;
+              if (!info.magnet) {
+                toast({ title: t('enh.magnetUnavailable'), variant: 'destructive' });
                 return;
               }
               await copyText(info.magnet);
@@ -269,7 +291,7 @@ export function mountTorrentTable(settings: EnhancerSettings): TorrentTableHandl
               }, 1200);
             })
             .catch(() => {
-              toast({ title: t('auth.msg.networkError'), variant: 'destructive' });
+              toast({ title: t('ts.copyFailed'), variant: 'destructive' });
             })
             .finally(() => {
               magBtn.disabled = false;

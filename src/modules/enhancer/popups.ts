@@ -358,16 +358,19 @@ function buildStatPill(label: string, value: string, ok?: boolean): HTMLElement 
   ]);
 }
 
-function buildTorrentsContent(
+export function buildTorrentsContent(
   doc: Document,
   copyMagnet: boolean,
   sourceUrl: string,
   onNavigate?: (nextUrl: string) => void,
+  center?: {file:boolean;qbit:boolean},
 ): HTMLElement {
+  addKitStyles(STYLE_ID, POPUPS_SHADOW_CSS);
+  const allowFile = center?.file ?? true;
   const list = el('div', { className: 'ehx-pop-list' });
   const pageKey = extractGidToken(location.href)?.key ?? null;
   const gParams = parseGalleryParams(sourceUrl);
-  const dlKey = gParams.gid && gParams.token ? `${gParams.gid}:${gParams.token}` : pageKey;
+  const dlKey = gParams.gid && gParams.token ? `${gParams.gid}.${gParams.token}` : pageKey;
   const markDl = () => {
     if (dlKey) markDownloaded(dlKey);
   };
@@ -434,7 +437,7 @@ function buildTorrentsContent(
     }
 
     const actions = el('div', { className: 'ehx-pop-actions' });
-    if (primaryUrl) {
+    if (allowFile && primaryUrl) {
       actions.appendChild(
         button({
           label: t('torrent.download'),
@@ -446,7 +449,7 @@ function buildTorrentsContent(
         }),
       );
     }
-    if (redistributableUrl && redistributableUrl !== primaryUrl) {
+    if (allowFile && redistributableUrl && redistributableUrl !== primaryUrl) {
       actions.appendChild(
         button({
           label: t('torrent.redistribute'),
@@ -458,7 +461,7 @@ function buildTorrentsContent(
         }),
       );
     }
-    if (magnet) addClientAction(actions,magnet.split(':').pop() ?? '',titleText);
+    if (magnet && center?.qbit !== false) addClientAction(actions,magnet.split(':').pop() ?? '',titleText);
     if (copyMagnet && magnet) {
       actions.appendChild(
         copyButton({
@@ -473,7 +476,7 @@ function buildTorrentsContent(
     }
     cardChildren.push(actions);
 
-    if (redistributableUrl && redistributableUrl !== primaryUrl) {
+    if (allowFile && redistributableUrl && redistributableUrl !== primaryUrl) {
       cardChildren.push(
         el('p', {
           className: 'ehx-pop-hint',
@@ -562,7 +565,7 @@ function buildTorrentsContent(
 
     const actions = el('div', { className: 'ehx-pop-actions' });
     if (href) {
-      actions.appendChild(
+      if (allowFile) actions.appendChild(
         button({
           label: t('torrent.download'),
           href,
@@ -572,7 +575,7 @@ function buildTorrentsContent(
           onClick: markDl,
         }),
       );
-      addClientAction(actions,hash,title);
+      if (center?.qbit !== false) addClientAction(actions,hash,title);
       if (copyMagnet) {
         const magnet = extractMagnetFromUrl(href);
         if (magnet) {
@@ -589,7 +592,7 @@ function buildTorrentsContent(
         }
       }
     }
-    if (hash) actions.append(button({
+    if (!center && hash) actions.append(button({
       label:'Sukebei', size:'sm', variant:'outline',
       onClick:() => catalogueDialog(heading ?? '', '', {name:title,hash}),
     }));
@@ -605,7 +608,7 @@ function buildTorrentsContent(
       );
     }
 
-    const titleNode = href
+    const titleNode = allowFile && href
       ? el('a', {
           href,
           target: '_blank',
@@ -626,7 +629,7 @@ function buildTorrentsContent(
   }
 
   if (list.querySelectorAll('.ehx-pop-card').length === 0) {
-    const emptyText =
+    const emptyText = center ? t('tracker.emptyTitle') :
       doc.querySelector('#torrentinfo')?.textContent?.trim() ||
       t('tracker.emptyTitle');
     list.appendChild(el('p', { className: 'ehx-pop-muted', textContent: emptyText }));

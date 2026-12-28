@@ -467,6 +467,7 @@ describe('fetchTagSuggestions error handling, caching & settings', () => {
   test('loads and saves tag suggest settings with clamping', () => {
     setupStorage();
     expect(loadTagSuggestSettings()).toEqual({
+      localTagsEnabled: true, showTagSets: true,
       showChips: true,
       cacheTtlDays: 1,
       galleryTagScale: 100, galleryTagHeight: 208,
@@ -474,17 +475,27 @@ describe('fetchTagSuggestions error handling, caching & settings', () => {
     });
 
     expect(saveTagSuggestSettings({ showChips: false, cacheTtlDays: 7 })).toEqual({
+      localTagsEnabled: true, showTagSets: true,
       showChips: false,
       cacheTtlDays: 7,
       galleryTagScale: 100, galleryTagHeight: 208,
       colors: {},
     });
     expect(loadTagSuggestSettings()).toEqual({
+      localTagsEnabled: true, showTagSets: true,
       showChips: false,
       cacheTtlDays: 7,
       galleryTagScale: 100, galleryTagHeight: 208,
       colors: {},
     });
+  });
+
+  test('local sets, search shortcut and chips are independent', () => {
+    setupStorage();
+    saveTagSuggestSettings({showTagSets:false});
+    expect(loadTagSuggestSettings().localTagsEnabled).toBe(true);
+    saveTagSuggestSettings({localTagsEnabled:false});
+    expect(loadTagSuggestSettings()).toMatchObject({showTagSets:false,localTagsEnabled:false,showChips:true});
   });
 
   test('limits gallery tag scale and panel height independently', () => {

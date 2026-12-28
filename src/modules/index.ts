@@ -1,3 +1,4 @@
+import { downloadCenter } from './downloadCenter';
 import { siteLocaleModule } from './siteLocale';
 import type { EhxModule } from '@/core/types';
 import { authModule } from './auth';
@@ -20,5 +21,6 @@ export const BUILTIN_MODULES: readonly EhxModule[] = [
   enhancerModule,
   readerModule,
   favExportModule,
+  downloadCenter,
   siteLocaleModule,
 ];

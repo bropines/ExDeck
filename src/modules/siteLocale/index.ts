@@ -19,7 +19,7 @@ const labels = [
   '.ehx-select-opt-main', '.ehx-select-opt-hint', '.ehx-select-group', '.ehx-select-empty', '.ehx-content-warning', '#postnewcomment a',
   '#chd p a', '#favact', '#gnd p', '#graphs th', '.logbox th', '.ehx-portal-form',
   '#nb a', '#lb a', '#searchbox', '.searchnav', '.searchtext', '.ido h1.ih',
-  '.itg th', '.ido > .nosel > :not(.fp,.fps)', '#tagset_outer label', '#usertags_mass label',
+  '#torrentform p', '.ido:has(#torrentform) > p.ip', '.itg th', '.ido > .nosel > :not(.fp,.fps)', '#tagset_outer label', '#usertags_mass label',
   '#gdd .gdt1', '#gd5', '#favoritelink', '#tagmenu_act', '#formdiv label', '#i5', '#i6',
   '.ehx-hero-btn', '.ehx-hero-chip-k', '.ehx-hero-uploader-k', '.ehx-tag-pop-btn',
   '.ehx-gtoolbar', '.ehx-sp-btn', '.ehx-cmt-btn', '.ehx-cmt-toolbar', '.c3', '.c4', '.c5',
@@ -157,7 +157,7 @@ export function localizePage(root: HTMLElement) {
           // Native handlers and the disabled state stay on the original submitter.
           // The caption is presentational only, including for destructive actions.
           if (!el.closest('.ehx-submit-caption') && el.matches(
-            '#favact input[name=apply], .homebox input:is([name=reset_torrent_key],[name=reset_imagelimit]), ' +
+            '#fsdiv input[name=f_sfile], #favact input[name=apply], .homebox input:is([name=reset_torrent_key],[name=reset_imagelimit]), ' +
             '#fpm input[name=send], #adon input:is([name=donate],[name=aas]), ' +
             '#b.stuffbox > form input[name=submit][value="Post Bounty"], ' +
             '#b.stuffbox #n input[name=claimbounty], #b.stuffbox #g input[name=addreward]'
@@ -192,6 +192,18 @@ export function localizePage(root: HTMLElement) {
     if (node.matches(targets)) visit(node);
     node.querySelectorAll(targets).forEach(visit);
   }
+  // Native toggles compare innerHTML with their English "Hide" caption.
+  // Restore that caption for the inline handler, then localize its new state.
+  function beforeToggle(event: Event) {
+    const link = event.target instanceof Element && event.target.closest('#searchbox a[onclick*="toggle_"]');
+    if (!link || !link.firstChild) return;
+    const field = changes.get(link.firstChild)?.get('');
+    if (field && field.translated === link.textContent &&
+        (field.original === 'Hide Advanced Options' || field.original === 'Hide File Search')) {
+      link.textContent = field.original;
+    }
+  }
+  root.addEventListener('click',beforeToggle,true);
   scan(root);
   const observer = new MutationObserver(records => {
     const added = new Set<Node>();
@@ -206,6 +218,7 @@ export function localizePage(root: HTMLElement) {
   });
   observer.observe(root, { subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:[...attrs,'value'] });
   return () => {
+    root.removeEventListener('click',beforeToggle,true);
     observer.disconnect();
     for (const ref of touched) {
       const node = ref.deref();

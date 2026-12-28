@@ -15,7 +15,8 @@ body span.ehx-submit-caption > span {
   text-align:center; padding:6px 12px; overflow-wrap:anywhere; color:inherit;
 }
 body span.ehx-submit-caption:has(input:disabled) > span {opacity:.55;}
-body :is(.homebox,#favact,#fpm,#adon,#b.stuffbox) span.ehx-submit-caption > input[type=submit] {
+body #fsdiv .ehx-submit-caption {color:var(--ehx-primary-foreground);}
+body :is(#fsdiv,.homebox,#favact,#fpm,#adon,#b.stuffbox) span.ehx-submit-caption > input[type=submit] {
   grid-area:1/1; width:100% !important; height:100% !important; min-width:0 !important;
   margin:0 !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important;
 }

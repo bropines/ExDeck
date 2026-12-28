@@ -7,6 +7,7 @@ const paths = {
   filters: 'M3 5h18l-7 8v6l-4 2v-8z',
   history: 'M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v5l3 2',
   library: 'M4 4v16M8 4v16M12 4v16M16 5l5 14',
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
   copy: 'M9 8h11v13H9zM5 16H3V3h11v2',
   code: 'M7 6l-5 6 5 6M17 6l5 6-5 6M14 4l-4 16',

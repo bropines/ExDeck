@@ -133,12 +133,26 @@ body #s.stuffbox .ehx-reward-sort > .ehx-directory {
 #t.stuffbox > .d1 :is(.d4,.d5) .ehx-order-info > p { font-size:14px; font-weight:600; margin:0 0 8px; padding:0 !important; height:auto !important; }
 #t.stuffbox img.bti { display:block; margin-inline:auto; width:clamp(78px,11vw,142px) !important; max-height:220px; object-fit:contain; height:auto !important; border-radius:var(--ehx-radius); }
 #b.stuffbox > #t { grid-template-columns:minmax(170px,26%) minmax(0,1fr); }
-#b.stuffbox #b2 { text-align:center !important; }
+#b.stuffbox #b2 {
+  text-align:center !important; font:inherit !important; line-height:1.4 !important;
+}
+#b.stuffbox #b2 > :is(h2,p) {
+  font-family:inherit !important; text-align:center !important; line-height:1.4 !important;
+  margin:0 !important; padding:0 !important; border:0 !important;
+}
+#b.stuffbox #b2 > h2 { font-size:14px !important; font-weight:600; margin-bottom:10px !important; }
+#b.stuffbox #b2 > p:first-of-type {
+  margin:10px 0 2px !important; color:var(--ehx-muted-foreground) !important; font-size:12px !important;
+}
+#b.stuffbox #b2 > p:last-of-type {
+  font-size:15px !important; font-weight:650; font-variant-numeric:tabular-nums; text-wrap:balance;
+}
 #b.stuffbox #b2 > div { width:100% !important; height:auto !important; display:block !important; }
 #b.stuffbox #b2 > div a { display:block; }
 #b.stuffbox #b2 p { width:auto !important; }
-#b.stuffbox #b2 img { height:auto; max-width:100%; max-height:350px; object-fit:contain; }
-#b.stuffbox #x {
+#b.stuffbox #b2 img { display:block; margin:auto; border:0 !important; border-radius:var(--ehx-radius); height:auto; max-width:100%; max-height:350px; object-fit:contain; }
+#b.stuffbox #x, #b.stuffbox #d .ehx-bounty-text > .ehx-news-result {
+  margin:0 !important;
   padding:12px !important; line-height:1.55; box-sizing:border-box;
   background:var(--ehx-layer-1); color:var(--ehx-foreground);
   border:1px solid var(--ehx-border); border-radius:var(--ehx-radius);
@@ -147,7 +161,14 @@ body #s.stuffbox .ehx-reward-sort > .ehx-directory {
 #b.stuffbox .ehx-bounty-text > :is(h1,#x,.ehx-news-result) {
   box-sizing:border-box; width:100% !important; min-height:48px; padding-right:52px !important;
 }
-#b.stuffbox .ehx-bounty-text > h1 {padding-left:52px !important;}
+#b.stuffbox > .ehx-bounty-text {
+  margin-bottom:12px; background:var(--ehx-layer-2); border-radius:var(--ehx-radius);
+}
+#b.stuffbox > .ehx-bounty-text > :is(h1,.ehx-news-result) {
+  margin:0 !important; padding:12px 52px !important; background:transparent !important;
+  font-family:inherit !important; font-size:16px !important; font-weight:600 !important;
+  line-height:24px !important; text-align:center !important; border:none !important;
+}
 #b.stuffbox .ehx-bounty-text > button {position:absolute; top:6px; right:6px;}
 #b.stuffbox .ehx-bounty-text:has(button[aria-expanded=true]) > :is(h1,#x),
 #b.stuffbox .ehx-bounty-text:has(button[aria-expanded=true]) + .ehx-description-toggle {display:none !important;}

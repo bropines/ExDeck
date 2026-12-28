@@ -1,5 +1,5 @@
 import { readModuleSetting, writeModuleSetting } from '@/core/storage';
-import { TAG_SUGGEST_MODULE_ID } from './api';
+import { TAG_SUGGEST_MODULE_ID, loadTagSuggestSettings } from './api';
 
 export const BASIC_RU: Record<string,string> = {
   'language:russian':'русский', 'language:english':'английский', 'language:japanese':'японский',
@@ -71,6 +71,7 @@ export function readSets():SetState {
 }
 export function saveSets(state:SetState) { writeModuleSetting(TAG_SUGGEST_MODULE_ID,'localSets',state); }
 export function activeRules(state=readSets()) {
+  if (!loadTagSuggestSettings().localTagsEnabled) return new Map<string,Rule>();
   return new Map(state.sets.find(s=>s.name===state.active)?.rules.map(rule=>[rule.key,rule]));
 }
 

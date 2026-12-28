@@ -1,3 +1,4 @@
+import { CENTER, centerSettings } from '@/modules/downloadCenter/settings';
 import { SITE_LANGUAGE_KEY, SITE_LOCALE, siteLanguage } from '@/modules/siteLocale/settings';
 import { getRateLimitProfile } from '@/core/queue';
 import { listModules } from '@/core/registry';
@@ -37,6 +38,7 @@ function snapshot() {
   const hidden = readModuleSetting<string[]>('settings', 'hiddenModules', []);
   const {provider, language, fallback, fallbackOrder, deeplTier} = loadTranslateSettings();
   return {
+    downloads: centerSettings(),
     extras: {
       desktop: readOrder('desktop'), mobile: readOrder('mobile'), device: deviceSettings(),
       filters: readStored('tracker.localFilters', {limit:0, ai:'all', torrents:'all'}),
@@ -91,6 +93,10 @@ export function parseBackup(text: string): Backup {
   object(data);
   const sample = snapshot();
   object(data.modules);
+  if (!Object.hasOwn(data,'downloads')) {
+    data.downloads = sample.downloads;
+    if (Object.hasOwn(sample.modules,CENTER) && !Object.hasOwn(data.modules,CENTER)) data.modules[CENTER] = sample.modules[CENTER]!;
+  }
   if (!Object.hasOwn(data, 'siteLanguage')) {
     data.siteLanguage = 'follow';
     if (Object.hasOwn(sample.modules, SITE_LOCALE) && !Object.hasOwn(data.modules, SITE_LOCALE))
@@ -105,6 +111,10 @@ export function parseBackup(text: string): Backup {
   object(data.reader);
   if (Object.keys(CACHE_DEFAULTS).every(key => !Object.hasOwn(data.reader, key))) {
     Object.assign(data.reader, CACHE_DEFAULTS);
+  }
+  object(data.enhancer);
+  for (const key of ['torrentMirror','newsTranslate','bountyTranslate']) {
+    if (!Object.hasOwn(data.enhancer,key)) Object.assign(data.enhancer,{[key]:true});
   }
   shape(data, sample, ['hidden', 'bookmarks', 'tags', 'extras']);
   const extra=data.extras;
@@ -169,6 +179,9 @@ export function parseBackup(text: string): Backup {
     }
   }
   object(data.tags);
+  for (const key of ['localTagsEnabled','showTagSets']) {
+    if (!Object.hasOwn(data.tags,key)) Object.assign(data.tags,{[key]:true});
+  }
   if (!Object.hasOwn(data.tags,'galleryTagScale')) Object.assign(data.tags,{galleryTagScale:100});
   if (!Object.hasOwn(data.tags,'galleryTagHeight')) Object.assign(data.tags,{galleryTagHeight:208});
   const {galleryTagScale, galleryTagHeight} = data.tags;
@@ -217,6 +230,7 @@ export function restoreBackup(text: string) {
     ['mod.settings.hiddenModules', data.hidden],
     ['mod.' + SHADCN_MODULE_ID + '.state', data.appearance],
     ['mod.' + AUTOPAGER_MODULE_ID + '.state', data.autopager],
+    ['mod.' + CENTER + '.settings', data.downloads],
     ['mod.' + ENHANCER_MODULE_ID + '.settings', data.enhancer],
     ['mod.' + READER_MODULE_ID + '.settings', data.reader],
     ['mod.' + TRACKER_MODULE_ID + '.settings', data.tracker],

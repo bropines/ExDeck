@@ -1,3 +1,4 @@
+import { CENTER, centerName, centerPanel } from '@/modules/downloadCenter/settings';
 import { SITE_LOCALE, saveSiteLanguage, siteLanguage } from '@/modules/siteLocale/settings';
 import { galleryTagPreview } from './galleryTagPreview';
 import { serviceOrigin, endpoint } from '@/core/clients';
@@ -143,6 +144,7 @@ export type SettingsTab =
   | 'general'
   | 'appearance'
   | 'shell'
+  | 'downloads'
   | 'tagSuggest'
   | 'tracker'
   | 'autopager'
@@ -856,6 +858,12 @@ function buildTagSuggestPanel(): HTMLElement {
       content: [
         el('div', { className: 'ehx-hub-stack' }, [
           settingRow({ label: t('ts.chipsToggle'), control: chipsSwitch }),
+          settingRow({ label: t('ts.localTagsEnabled'), control: switchControl({
+            checked:ts.localTagsEnabled, onChange:checked=>{saveTagSuggestSettings({localTagsEnabled:checked});refreshTagSuggestUI();}
+          }) }),
+          settingRow({ label: t('ts.showTagSets'), control: switchControl({
+            checked:ts.showTagSets, onChange:checked=>{saveTagSuggestSettings({showTagSets:checked});}
+          }) }),
           settingRow({ label: t('ts.cacheTtl'), control: ttlControl }),
           el('div', { className: 'ehx-hub-mod-right' }, [purgeExpiredBtn, clearCacheBtn]),
         ]),
@@ -1192,6 +1200,9 @@ function buildEnhancerPanel(): HTMLElement {
           tog('copyMagnet', t('enh.copyMagnet')),
           tog('quickSingleTorrent', t('enh.quickTorrent')),
           tog('torrentTableActions', t('enh.torrentTableActions')),
+          tog('torrentMirror', t('enh.torrentMirror')),
+          tog('newsTranslate', t('enh.newsTranslate')),
+          tog('bountyTranslate', t('enh.bountyTranslate')),
           tog('alternativeRating', t('enh.altRating')),
           tog('galleryTagSearch', t('enh.galleryTagSearch')),
         ]),
@@ -2040,6 +2051,9 @@ function buildNavItems(refs: SyncRefs): SideNavNode[] {
       label: t('settings.tab.tagSuggest'),
       content: () => buildTagSuggestPanel(),
     });
+  }
+  if (isModuleEnabled(CENTER)) {
+    items.push({value:'downloads', icon:'download', label:centerName(), content:centerPanel});
   }
   if (isModuleEnabled('gallery.tracker')) {
     items.push({

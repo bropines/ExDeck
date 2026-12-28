@@ -1,3 +1,4 @@
+import { loadEnhancerSettings } from '../enhancer/settings';
 import { bountyTranslation } from './newsTranslation';
 import { resolveLang } from '@/i18n';
 import { enableBountySort } from './bountySort';
@@ -114,7 +115,7 @@ export function enhanceDirectory(root: ParentNode, url: URL): Cleanup {
       description.after(toggle);
       undo.push(()=>{toggle.remove();description.removeAttribute('data-ehx-short');});
     }
-    if (description) {
+    if (description && loadEnhancerSettings().bountyTranslate) {
       const title = root.querySelector('#b.stuffbox > h1');
       if (title) undo.push(bountyTranslation(title, ru ? 'Название заказа' : 'Bounty title'));
       undo.push(bountyTranslation(description, ru ? 'Описание заказа' : 'Bounty description'));

@@ -42,7 +42,13 @@ export function tagPanel(refresh:()=>void) {
   const current=galleryTags();
   const title=l('Local tag tools','Локальные теги');
   let closed=false;
-  const handle=dialog({title,content:stack,size:'lg',onClose:()=>{closed=true;}});
+  const html=document.documentElement;
+  const previousGutter=html.style.scrollbarGutter;
+  const reserve=innerWidth>html.clientWidth && getComputedStyle(html).scrollbarGutter==='auto';
+  const handle=dialog({title,content:stack,size:'lg',onClose:()=>{
+    closed=true;
+    if(reserve) html.style.scrollbarGutter=previousGutter;
+  }});
   const status=hint('');
   status.setAttribute('role','status');
   const body=el('div');
@@ -79,7 +85,7 @@ export function tagPanel(refresh:()=>void) {
       create(rules);
     }));
     body.append(hint(l('Local only. Weights sort suggestions and favorite notes. On My Tags, copy visible rules into a named set.',
-      'Только на этом устройстве. Вес задаёт порядок подсказок и тегов в заметках. На странице My Tags можно скопировать видимые правила.')),top,add);
+      'Выберите набор для подсветки тегов. Чем выше вес, тем выше тег в подсказках и заметках избранного. Наборы хранятся локально и не меняют подписки сайта.')),top,add);
     if (!active) return;
     const tag=input({ariaLabel:l('Tag','Тег'),placeholder:'language:russian'});
     tag.style.cssText='min-width:120px;flex:1 1 180px';
@@ -192,5 +198,7 @@ export function tagPanel(refresh:()=>void) {
     tab.style.cssText+=';min-width:0;padding:5px 2px;font-size:12px;min-height:36px;height:auto;white-space:normal';
   }
   stack.append(tabs,body,status);
-  showSets();handle.open();return handle;
+  showSets();
+  if(reserve) html.style.scrollbarGutter="stable";
+  handle.open();return handle;
 }

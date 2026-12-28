@@ -1,3 +1,4 @@
+import { onStoredChange } from '@/core/storage';
 import type { EhxModule, ModuleContext } from '@/core/types';
 import { mountLocalTags } from './tagOverlay';
 import { activeRules, findTranslations, translation } from './localTags';
@@ -990,7 +991,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     const weights = activeRules();
     if (/\p{Script=Cyrillic}/u.test(query)) {
       if (document.activeElement !== inputEl) return;
-      items = findTranslations(activeToken?.term ?? query,activeToken?.namespace ?? '',weights);
+      items = loadTagSuggestSettings().localTagsEnabled ? findTranslations(activeToken?.term ?? query,activeToken?.namespace ?? '',weights) : [];
       mode = items.length ? 'suggestions' : 'empty';
       activeIndex = items.length ? 0 : -1;
       render();
@@ -1107,6 +1108,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     const list = el('div', { className: 'ehx-ts-list' });
     const highlightTerm = mode === 'suggestions' ? (activeToken?.term ?? '') : '';
     const rules = activeRules();
+    const local = loadTagSuggestSettings().localTagsEnabled;
 
     items.forEach((item, index) => {
       const saved = isBookmarked(item.ns, item.tn);
@@ -1132,7 +1134,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
       const localKey = (item.ns+':'+item.tn).toLowerCase();
       const aliasText = item.mtn
         ? `→ ${item.mns ? `${item.mns}:` : ''}${item.mtn}`
-        : translation(localKey);
+        : local ? translation(localKey) : '';
 
       const row = el(
         'div',
@@ -1504,8 +1506,21 @@ export const tagSuggestModule: EhxModule = {
 
     const inputEl = document.querySelector<HTMLInputElement>('input[name="f_search"]');
     const detachInput = inputEl ? attachTagSuggest(inputEl, ctx) : undefined;
-    const detachTools = mountLocalTags(ctx);
-    const cleanup = () => { detachTools(); detachInput?.(); };
+    let detachTools: (() => void) | undefined;
+    let previous = '';
+    function syncTools() {
+      const {localTagsEnabled,showTagSets} = loadTagSuggestSettings();
+      const state = String(localTagsEnabled) + ':' + showTagSets;
+      if (state === previous) return;
+      previous = state;
+      detachTools?.();
+      detachTools = localTagsEnabled ? mountLocalTags(ctx,showTagSets) : undefined;
+    }
+    syncTools();
+    const unsubscribe = onStoredChange(key => {
+      if (key === 'mod.' + TAG_SUGGEST_MODULE_ID + '.settings') syncTools();
+    });
+    const cleanup = () => { unsubscribe(); detachTools?.(); detachInput?.(); };
     activeCleanup = cleanup;
     ctx.onCleanup(() => {
       if (activeCleanup === cleanup) {

@@ -12,7 +12,7 @@ import {
   extractTagFromElement,
   formatTagCopyText,
 } from '../src/modules/enhancer/tagActions';
-import { extractTorrentDownloadFromDoc } from '../src/modules/enhancer/torrentTable';
+import { extractTorrentDownloadFromDoc, torrentFallback } from '../src/modules/enhancer/torrentTable';
 
 describe('extractMagnetFromUrl', () => {
   test('extracts 40-char hex infohash from .torrent URL and lowercases it', () => {
@@ -172,6 +172,16 @@ describe('buildCrossDomainUrl', () => {
 describe('torrentTable helpers & defaults', () => {
   test('torrentTableActions defaults to true', () => {
     expect(DEFAULT_ENHANCER_SETTINGS.torrentTableActions).toBe(true);
+  });
+
+  test('only public missing torrents retry the same release on ExHentai', () => {
+    const url = 'https://e-hentai.org/gallerytorrents.php?gid=123&t=abcdef1234&gtid=456';
+    const mirror = url.replace('e-hentai.org','exhentai.org');
+    expect(torrentFallback(url + '&extra=value',404)).toBe(mirror);
+    expect(torrentFallback(mirror,404)).toBeNull();
+    expect(torrentFallback(url,429)).toBeNull();
+    expect(torrentFallback(url,200)).toBeNull();
+    expect(torrentFallback(url.split('&gtid')[0]!,404)).toBeNull();
   });
 
   test('extractTorrentDownloadFromDoc matches preferred title and extracts magnet', () => {

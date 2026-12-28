@@ -88,6 +88,7 @@ export function readFeed(xml: string, host: FeedHost) {
     const hash = value('infoHash') || value('link').match(/^magnet:.*?urn:btih:([a-f0-9]{40})(?:&|$)/i)?.[1] || '';
     const count = (key:string) => /^\d{1,10}$/.test(value(key)) ? Number(value(key)) : 0;
     results.push({title, hash, url:root+'/view/'+id, size:value('size').slice(0,25),
+      ...(value('pubDate') ? {date:value('pubDate').slice(0,60)} : {}),
       torrent:value('link') === root+'/download/'+id+'.torrent' ? value('link') : '',
       magnet:/^[a-f0-9]{40}$/i.test(hash) ? 'magnet:?xt=urn:btih:'+hash+'&dn='+encodeURIComponent(title) : '',
       seeds:count('seeders'), leeches:count('leechers')});

@@ -1,3 +1,6 @@
+import { openCenter } from '../downloadCenter/modal';
+import { centerEnabled, centerName } from '../downloadCenter/settings';
+import { ICONS } from '../reader/viewerIcons';
 import { fetchGDataBatch, getCachedGData, type GDataItem } from '@/core/api';
 import { gmCopy } from '@/core/gm';
 import { resolveLang, t } from '@/i18n';
@@ -419,6 +422,17 @@ export function openHistoryModal(initialTab: StoreName = 'visited'): void {
           el('div', { className: 'ehx-trh-info' }, [titleLink, metaDiv]),
           delBtn,
         ]);
+        if(centerEnabled('history')){
+          const download=button({size:'icon',variant:'outline',onClick:()=>{
+            if(!centerEnabled('history'))return;
+            activeDialog?.close();
+            openCenter([new URL(titleLink.href)],titleLink.textContent===key?'':titleLink.textContent??'');
+          }});
+          download.setAttribute('aria-label',centerName());
+          download.title=centerName();
+          download.append(ICONS.download());
+          delBtn.before(download);
+        }
         listWrap.appendChild(row);
         rowRefs.set(key, { thumb, title: titleLink, meta: metaDiv, record });
 
