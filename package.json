@@ -1,9 +1,9 @@
 {
-  "name": "exhentai-auth-userscript",
+  "name": "exdeck",
   "private": true,
-  "version": "1.4.3",
+  "version": "2.0.0",
   "type": "module",
-  "description": "Modular Tampermonkey userscript for ExHentai / E-Hentai built on pinus-ui-kit.",
+  "description": "ExDeck — modular ExHentai / E-Hentai suite & UI overhaul built on pinus-ui-kit.",
   "scripts": {
     "dev": "vite build --watch",
     "build": "tsc --noEmit && vite build",

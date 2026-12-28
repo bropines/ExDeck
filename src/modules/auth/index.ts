@@ -1,4 +1,4 @@
-import { detectSite } from '@/core/router';
+import { detectSite, isPopupPage } from '@/core/router';
 import { gmCopy } from '@/core/gm';
 import type { EhxModule } from '@/core/types';
 import { checkForUpdates } from '@/core/updater';
@@ -65,6 +65,13 @@ async function runCookieGuard(): Promise<{
     }
     if (Object.keys(patch).length > 0) {
       state = saveAuthState(patch);
+    }
+    // Proactively mirror valid credentials to .exhentai.org to avoid first-visit Sad Panda
+    if (isValidMemberId(state.ipb_member_id)) {
+      void setCookieForDomain('ipb_member_id', state.ipb_member_id, '.exhentai.org');
+    }
+    if (isValidPassHash(state.ipb_pass_hash)) {
+      void setCookieForDomain('ipb_pass_hash', state.ipb_pass_hash, '.exhentai.org');
     }
   }
 
@@ -135,13 +142,15 @@ export const authModule: EhxModule = {
   pages: 'any',
   defaultEnabled: true,
   locked: true,
+  persistent: true,
 
   early() {
     guardTask = runCookieGuard();
   },
 
   mount() {
-    if (!controller) {
+    const popup = isPopupPage();
+    if (!popup && !controller) {
       controller = createAuthDock();
     }
 

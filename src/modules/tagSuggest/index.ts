@@ -2,14 +2,12 @@ import type { EhxModule, ModuleContext } from '@/core/types';
 import { onLanguageChange, t } from '@/i18n';
 import {
   addKitStyles,
-  chip,
   el,
   ensureKit,
   getKitRoot,
   kitScope,
   svgEl,
   toast,
-  type ChipVariant,
 } from '@/ui/kit';
 import { notifySurfaceOpen, registerSurface } from '@/ui/surfaces';
 import {
@@ -25,7 +23,7 @@ import {
   extractActiveToken,
   formatTagForSearch,
   parseSearchTokens,
-  replaceTokenInSearch,
+  serializeSearchChip,
   serializeSearchTokens,
   type ActiveTagToken,
   type ParsedSearchChip,
@@ -260,45 +258,201 @@ const TAG_SUGGEST_CSS = `
   background: var(--__P__-accent);
 }
 
-.__P__-ts-chips {
+.__P__-ts-box {
+  flex: 1 1 auto;
+  min-width: 200px;
+  min-height: 34px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: 5px;
-  margin: 6px auto 2px;
-  padding: 2px 4px;
-  max-width: 720px;
+  padding: 4px 8px;
+  border-radius: var(--ehx-radius, 6px);
+  border: 1px solid var(--ehx-input, #27272a);
+  background: var(--ehx-background, #09090b);
+  color: var(--ehx-foreground, #fafafa);
+  font-family: var(--__P__-font);
+  box-sizing: border-box;
+  cursor: text;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.__P__-ts-chips[hidden] {
-  display: none;
+.__P__-ts-box[hidden] {
+  display: none !important;
+}
+
+.__P__-ts-box:focus-within {
+  border-color: var(--ehx-ring, #a1a1aa);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ehx-ring, #a1a1aa) 25%, transparent);
+}
+
+.__P__-ts-inline-input {
+  flex: 1 1 120px;
+  min-width: 80px;
+  height: 24px !important;
+  padding: 0 2px !important;
+  margin: 0 !important;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ehx-foreground, #fafafa) !important;
+  font-family: inherit;
+  font-size: 13px !important;
+  line-height: 24px !important;
+}
+
+.__P__-ts-inline-input::placeholder {
+  color: var(--ehx-muted-foreground, #71717a);
+}
+
+.__P__-ts-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  border: 1px solid var(--__P__-border);
+  background: var(--__P__-secondary);
+  color: var(--__P__-secondary-foreground);
+  cursor: pointer;
+  max-width: 100%;
+  box-sizing: border-box;
+  user-select: none;
+  transition: filter 120ms ease, border-color 120ms ease;
+}
+
+.__P__-ts-chip:hover {
+  filter: brightness(1.1);
+}
+
+.__P__-ts-chip--op-exclude {
+  border-color: rgba(239, 68, 68, 0.45) !important;
+  background: rgba(239, 68, 68, 0.16) !important;
+  color: #fca5a5 !important;
+}
+
+.__P__-ts-chip--op-or {
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #fcd34d !important;
+}
+
+.__P__-ts-chip-op {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.__P__-ts-chip-op:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.__P__-ts-chip-ns {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.__P__-ts-chip-term {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.__P__-ts-chip-rm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.__P__-ts-chip-rm:hover {
+  opacity: 1;
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+
+.__P__-ts-chip-editor {
+  height: 24px !important;
+  min-width: 120px;
+  max-width: 300px;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border-radius: 5px !important;
+  border: 1px solid var(--ehx-primary, #3b82f6) !important;
+  background: var(--ehx-background, #09090b) !important;
+  color: var(--ehx-foreground, #fafafa) !important;
+  font-family: inherit;
+  font-size: 12px !important;
+  outline: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box;
 }
 
 .__P__-ts-chip--female {
-  border-color: rgba(244, 114, 182, 0.35);
+  border-color: rgba(244, 114, 182, 0.4);
+  background: rgba(244, 114, 182, 0.14);
+  color: #f9a8d4;
 }
 
 .__P__-ts-chip--male {
-  border-color: rgba(96, 165, 250, 0.35);
+  border-color: rgba(96, 165, 250, 0.4);
+  background: rgba(96, 165, 250, 0.14);
+  color: #93c5fd;
 }
 
 .__P__-ts-chip--artist,
 .__P__-ts-chip--group {
-  border-color: rgba(251, 191, 36, 0.35);
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fcd34d;
 }
 
 .__P__-ts-chip--parody,
 .__P__-ts-chip--character {
-  border-color: rgba(167, 139, 250, 0.35);
+  border-color: rgba(167, 139, 250, 0.4);
+  background: rgba(167, 139, 250, 0.14);
+  color: #c4b5fd;
 }
 
 .__P__-ts-chip--language {
-  border-color: rgba(52, 211, 153, 0.35);
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.14);
+  color: #6ee7b7;
 }
 
 .__P__-ts-chip--mixed {
-  border-color: rgba(251, 146, 60, 0.35);
+  border-color: rgba(251, 146, 60, 0.4);
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
 }
 `;
 
@@ -307,6 +461,23 @@ interface DisplayItem {
   readonly tn: string;
   readonly mns?: string;
   readonly mtn?: string;
+  readonly operator?: '' | '-' | '~';
+  readonly qualifier?: string;
+}
+
+const CUSTOM_COLORS_STYLE_ID = 'ehx-tagsuggest-colors';
+
+function applyCustomTagColors(): void {
+  const colors = loadTagSuggestSettings().colors;
+  const rules: string[] = [];
+  for (const [ns, hex] of Object.entries(colors)) {
+    if (!/^[a-z]+$/i.test(ns) || !/^#[0-9a-f]{6}$/i.test(hex)) continue;
+    rules.push(
+      `.ehx-ts-badge--${ns} { border-color: color-mix(in srgb, ${hex} 45%, transparent) !important; background: color-mix(in srgb, ${hex} 18%, transparent) !important; color: ${hex} !important; }`,
+      `.ehx-ts-chip--${ns} { border-color: color-mix(in srgb, ${hex} 45%, transparent) !important; color: ${hex} !important; }`,
+    );
+  }
+  addKitStyles(CUSTOM_COLORS_STYLE_ID, rules.join('\n'));
 }
 
 type MenuMode = 'bookmarks' | 'suggestions' | 'loading' | 'empty' | 'error';
@@ -387,7 +558,7 @@ export function refreshTagSuggestUI(): void {
   activeRefresh?.();
 }
 
-function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => void {
+function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): () => void {
   ensureKit({ mode: 'adopted' });
   addKitStyles(STYLE_ID, TAG_SUGGEST_CSS);
 
@@ -399,29 +570,59 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   menu.setAttribute('role', 'listbox');
   root.appendChild(menu);
 
-  const chipsBar = kitScope([], {
+  const inlineBox = kitScope([], {
     theme: 'dark',
-    className: 'ehx-ts-chips',
+    className: 'ehx-ts-box',
   });
-  chipsBar.hidden = true;
+  const inlineInput = document.createElement('input');
+  inlineInput.type = 'text';
+  inlineInput.className = 'ehx-ts-inline-input';
+  inlineInput.autocomplete = 'off';
+  inlineInput.spellcheck = false;
+  inlineInput.setAttribute('role', 'combobox');
+  inlineInput.setAttribute('aria-autocomplete', 'list');
+  inlineInput.setAttribute('aria-expanded', 'false');
+  inlineBox.appendChild(inlineInput);
 
-  const chipsAnchor =
-    inputEl.parentElement &&
-    inputEl.parentElement.tagName === 'DIV' &&
-    inputEl.parentElement.parentElement
-      ? inputEl.parentElement
-      : inputEl;
-  chipsAnchor.insertAdjacentElement('afterend', chipsBar);
+  const prevDisplay = nativeInput.style.display;
+  const prevAutocomplete = nativeInput.getAttribute('autocomplete');
+  const prevRole = nativeInput.getAttribute('role');
+  const prevAriaAutocomplete = nativeInput.getAttribute('aria-autocomplete');
+  const prevAriaExpanded = nativeInput.getAttribute('aria-expanded');
+  const basePlaceholder = nativeInput.getAttribute('placeholder') || 'Search Keywords';
 
-  const prevAutocomplete = inputEl.getAttribute('autocomplete');
-  const prevRole = inputEl.getAttribute('role');
-  const prevAriaAutocomplete = inputEl.getAttribute('aria-autocomplete');
-  const prevAriaExpanded = inputEl.getAttribute('aria-expanded');
+  nativeInput.insertAdjacentElement('afterend', inlineBox);
 
-  inputEl.setAttribute('autocomplete', 'off');
-  inputEl.setAttribute('role', 'combobox');
-  inputEl.setAttribute('aria-autocomplete', 'list');
-  inputEl.setAttribute('aria-expanded', 'false');
+  let chips: ParsedSearchChip[] = parseSearchTokens(nativeInput.value);
+  let editingIdx: number | null = null;
+  let inlineMode = loadTagSuggestSettings().showChips;
+  let inputEl: HTMLInputElement = inlineMode ? inlineInput : nativeInput;
+
+  const syncMode = () => {
+    const wantInline = loadTagSuggestSettings().showChips;
+    inlineMode = wantInline;
+    if (wantInline) {
+      nativeInput.style.display = 'none';
+      inlineBox.hidden = false;
+      inputEl = inlineInput;
+    } else {
+      nativeInput.style.display = prevDisplay;
+      inlineBox.hidden = true;
+      inputEl = nativeInput;
+      syncNativeValue();
+    }
+  };
+
+  function syncNativeValue(): void {
+    const parts = [...chips.map(serializeSearchChip)];
+    const pending = inlineInput.value.trim();
+    if (pending) parts.push(pending);
+    nativeInput.value = parts.filter(Boolean).join(' ');
+  }
+
+  function updatePlaceholder(): void {
+    inlineInput.placeholder = chips.length === 0 ? basePlaceholder : '';
+  }
 
   let isOpen = false;
   let isApplyingSelection = false;
@@ -457,92 +658,188 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   }
 
   function updateSearchFromChips(nextTokens: readonly ParsedSearchChip[]): void {
-    const nextValue = serializeSearchTokens(nextTokens);
-    isApplyingSelection = true;
-    try {
-      inputEl.value = nextValue;
-      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-    } finally {
-      isApplyingSelection = false;
+    chips = [...nextTokens];
+    if (!inlineMode) {
+      nativeInput.value = serializeSearchTokens(chips);
+    } else {
+      syncNativeValue();
     }
     renderChips();
   }
 
-  function renderChips(): void {
-    if (!loadTagSuggestSettings().showChips) {
-      chipsBar.hidden = true;
-      chipsBar.textContent = '';
-      return;
+  function commitInlinePending(text = inlineInput.value): boolean {
+    const parsed = parseSearchTokens(text);
+    if (parsed.length === 0) return false;
+    let added = false;
+    for (const tok of parsed) {
+      const dup = chips.some(
+        (c) =>
+          c.namespace.toLowerCase() === tok.namespace.toLowerCase() &&
+          c.term.toLowerCase() === tok.term.toLowerCase(),
+      );
+      if (!dup) {
+        chips.push(tok);
+        added = true;
+      }
     }
-
-    const parsed = parseSearchTokens(inputEl.value);
-    if (parsed.length === 0) {
-      chipsBar.hidden = true;
-      chipsBar.textContent = '';
-      return;
-    }
-
-    chipsBar.textContent = '';
-    chipsBar.hidden = false;
-
-    parsed.forEach((token, idx) => {
-      const prefix = `${token.operator}${token.qualifier ? `${token.qualifier}:` : ''}${token.namespace ? `${token.namespace}:` : ''}`;
-      const label = token.term || token.raw;
-      const variant: ChipVariant =
-        token.operator === '-'
-          ? 'destructive'
-          : token.operator === '~'
-            ? 'warning'
-            : 'secondary';
-      const nsClass =
-        token.operator === '' && token.namespace
-          ? `ehx-ts-chip--${token.namespace}`
-          : undefined;
-
-      const removeChip = () => {
-        const nextTokens = parsed.filter((_, i) => i !== idx);
-        updateSearchFromChips(nextTokens);
-      };
-
-      const chipEl = chip({
-        prefix: token.term ? prefix : undefined,
-        label,
-        variant,
-        title: t('ts.chipHint'),
-        className: nsClass,
-        onClick: (e) => {
-          e.preventDefault();
-          const nextTokens = parsed.map((c, i) =>
-            i === idx ? { ...c, operator: cycleTagOperator(c.operator) } : c,
-          );
-          updateSearchFromChips(nextTokens);
-        },
-        onRemove: (e) => {
-          e.preventDefault();
-          removeChip();
-        },
-      });
-
-      chipEl.addEventListener('auxclick', (e: MouseEvent) => {
-        if (e.button === 1) {
-          e.preventDefault();
-          removeChip();
-        }
-      });
-      chipEl.addEventListener('mousedown', (e: MouseEvent) => {
-        if (e.button === 1) {
-          e.preventDefault();
-        }
-      });
-
-      chipsBar.appendChild(chipEl);
-    });
+    inlineInput.value = '';
+    syncNativeValue();
+    renderChips();
+    return added;
   }
 
-  activeRefresh = renderChips;
+  function buildChipNode(token: ParsedSearchChip, idx: number): HTMLElement {
+    if (editingIdx === idx) {
+      const editor = document.createElement('input');
+      editor.type = 'text';
+      editor.className = 'ehx-ts-chip-editor';
+      editor.value = serializeSearchChip(token);
+      let finished = false;
+      const finish = (save: boolean) => {
+        if (finished) return;
+        finished = true;
+        editingIdx = null;
+        if (save) {
+          const edited = parseSearchTokens(editor.value);
+          const next = [...chips.slice(0, idx), ...edited, ...chips.slice(idx + 1)];
+          updateSearchFromChips(next);
+        } else {
+          renderChips();
+        }
+        inlineInput.focus();
+      };
+      editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          finish(true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(false);
+        }
+      });
+      editor.addEventListener('blur', () => finish(true));
+      requestAnimationFrame(() => {
+        editor.focus();
+        editor.select();
+      });
+      return editor;
+    }
+
+    const classes = ['ehx-ts-chip'];
+    if (token.operator === '-') {
+      classes.push('ehx-ts-chip--op-exclude');
+    } else if (token.operator === '~') {
+      classes.push('ehx-ts-chip--op-or');
+    } else if (token.namespace) {
+      classes.push(`ehx-ts-chip--${token.namespace}`);
+    }
+
+    const chipEl = el('span', {
+      className: classes.join(' '),
+      title: t('ts.chipHint'),
+    });
+
+    const opBtn = document.createElement('button');
+    opBtn.type = 'button';
+    opBtn.className = 'ehx-ts-chip-op';
+    opBtn.textContent = token.operator === '-' ? '−' : token.operator === '~' ? '~' : '+';
+    opBtn.title = 'Toggle operator (+ / - / ~)';
+    opBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = chips.map((c, i) =>
+        i === idx ? { ...c, operator: cycleTagOperator(c.operator) } : c,
+      );
+      updateSearchFromChips(next);
+    });
+    chipEl.appendChild(opBtn);
+
+    const prefixParts: string[] = [];
+    if (token.qualifier) prefixParts.push(token.qualifier);
+    if (token.namespace) prefixParts.push(token.namespace);
+    if (prefixParts.length > 0 && token.term) {
+      chipEl.appendChild(
+        el('span', { className: 'ehx-ts-chip-ns', textContent: `${prefixParts.join(':')}:` }),
+      );
+    }
+
+    chipEl.appendChild(
+      el('span', {
+        className: 'ehx-ts-chip-term',
+        textContent: token.term ? `${token.term}${token.exact ? '$' : ''}` : token.raw,
+      }),
+    );
+
+    const rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.className = 'ehx-ts-chip-rm';
+    rmBtn.textContent = '×';
+    rmBtn.title = 'Remove';
+    const removeChip = () => {
+      const next = chips.filter((_, i) => i !== idx);
+      updateSearchFromChips(next);
+      inlineInput.focus();
+    };
+    rmBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      removeChip();
+    });
+    chipEl.appendChild(rmBtn);
+
+    chipEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+      editingIdx = idx;
+      renderChips();
+    });
+    chipEl.addEventListener('auxclick', (e: MouseEvent) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        removeChip();
+      }
+    });
+    chipEl.addEventListener('mousedown', (e: MouseEvent) => {
+      if (e.button === 1) e.preventDefault();
+    });
+
+    return chipEl;
+  }
+
+  function renderChips(): void {
+    if (!inlineMode) {
+      syncMode();
+      return;
+    }
+    // Remove old chips/editors, keep inlineInput mounted at end
+    for (const child of Array.from(inlineBox.children)) {
+      if (child !== inlineInput) child.remove();
+    }
+    chips.forEach((token, idx) => {
+      inlineBox.insertBefore(buildChipNode(token, idx), inlineInput);
+    });
+    updatePlaceholder();
+  }
+
+  syncMode();
+
+  const onRefresh = () => {
+    applyCustomTagColors();
+    const wasInline = inlineMode;
+    syncMode();
+    if (!wasInline && inlineMode) {
+      chips = parseSearchTokens(nativeInput.value);
+      inlineInput.value = '';
+    }
+    renderChips();
+  };
+  activeRefresh = onRefresh;
+  applyCustomTagColors();
 
   function positionMenu(): void {
-    const rect = inputEl.getBoundingClientRect();
+    const anchor = inlineMode ? inlineBox : nativeInput;
+    const rect = anchor.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const width = Math.min(
@@ -601,29 +898,75 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     const token = activeToken ?? extractActiveToken(inputEl.value, cursor);
     const targetNs = item.mtn ? (item.mns ?? item.ns) : item.ns;
     const targetTn = item.mtn ?? item.tn;
+    const effectiveOp = token.operator || item.operator || '';
+    const effectiveQual = token.qualifier || item.qualifier || '';
     const formatted = formatTagForSearch(
       targetNs,
       targetTn,
-      token.operator,
-      token.qualifier,
+      effectiveOp,
+      effectiveQual,
     );
-    const next = replaceTokenInSearch(
-      inputEl.value,
-      token.start,
-      token.end,
-      formatted,
-    );
+
+    if (inlineMode) {
+      const [newChip] = parseSearchTokens(formatted);
+      const targetNsLow = targetNs.trim().toLowerCase();
+      const targetTnLow = targetTn.trim().toLowerCase();
+      const isDuplicate = chips.some(
+        (c) =>
+          c.namespace.toLowerCase() === targetNsLow &&
+          c.term.toLowerCase() === targetTnLow,
+      );
+      if (!isDuplicate && newChip) {
+        chips = [...chips, newChip];
+      }
+      isApplyingSelection = true;
+      try {
+        inlineInput.value = '';
+        syncNativeValue();
+      } finally {
+        isApplyingSelection = false;
+      }
+      renderChips();
+      closeMenu();
+      inlineInput.focus();
+      return;
+    }
+
+    const existingTokens = parseSearchTokens(nativeInput.value);
+    const targetNsLow = targetNs.trim().toLowerCase();
+    const targetTnLow = targetTn.trim().toLowerCase();
+    const activeRaw = token.raw.trim().toLowerCase();
+    const isDuplicate = existingTokens.some((tok) => {
+      if (activeRaw && tok.raw.trim().toLowerCase() === activeRaw) return false;
+      return (
+        tok.namespace.toLowerCase() === targetNsLow &&
+        tok.term.toLowerCase() === targetTnLow
+      );
+    });
 
     isApplyingSelection = true;
     try {
-      inputEl.value = next.value;
-      inputEl.focus();
-      inputEl.setSelectionRange(next.cursor, next.cursor);
-      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      if (isDuplicate) {
+        nativeInput.value = (
+          nativeInput.value.slice(0, token.start) +
+          nativeInput.value.slice(token.end)
+        )
+          .replace(/\s{2,}/g, ' ')
+          .trimStart();
+      } else {
+        const before = nativeInput.value.slice(0, token.start);
+        const after = nativeInput.value.slice(token.end);
+        const prefix = before.length > 0 && !/\s$/.test(before) ? `${before} ` : before;
+        const suffix = after.length > 0 && /^\s/.test(after) ? after : ` ${after}`;
+        nativeInput.value = `${prefix}${formatted}${suffix}`;
+        const nextCursor = Math.min(prefix.length + formatted.length + 1, nativeInput.value.length);
+        nativeInput.setSelectionRange(nextCursor, nextCursor);
+      }
+      nativeInput.focus();
+      nativeInput.dispatchEvent(new Event('input', { bubbles: true }));
     } finally {
       isApplyingSelection = false;
     }
-    renderChips();
     closeMenu();
   }
 
@@ -753,7 +1096,10 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
         onClick: (e: MouseEvent) => {
           e.preventDefault();
           e.stopPropagation();
-          const nowSaved = toggleBookmark(item.ns, item.tn);
+          const nowSaved = toggleBookmark(item.ns, item.tn, {
+            operator: activeToken?.operator,
+            qualifier: activeToken?.qualifier,
+          });
           if (mode === 'bookmarks') {
             showBookmarks();
           } else {
@@ -833,7 +1179,12 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
       return;
     }
     mode = 'bookmarks';
-    items = bookmarks.map((b) => ({ ns: b.ns, tn: b.tn }));
+    items = bookmarks.map((b) => ({
+      ns: b.ns,
+      tn: b.tn,
+      operator: b.operator,
+      qualifier: b.qualifier,
+    }));
     activeIndex = -1;
     render();
   }
@@ -887,20 +1238,26 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   }
 
   function onInput(): void {
-    renderChips();
+    if (inlineMode) {
+      syncNativeValue();
+    }
     if (isApplyingSelection) return;
     scheduleLookup();
   }
 
   function onChange(): void {
-    renderChips();
+    if (!inlineMode) renderChips();
   }
 
   function onPaste(): void {
+    if (!inlineMode) return;
     clearPasteTimer();
     pasteTimer = window.setTimeout(() => {
       pasteTimer = null;
-      renderChips();
+      const val = inlineInput.value;
+      if (val.includes(':') || /\s/.test(val.trim())) {
+        commitInlinePending(val);
+      }
     }, 0);
   }
 
@@ -912,7 +1269,48 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     e.preventDefault();
   }
 
+  function onBoxClick(e: MouseEvent): void {
+    if (e.target === inlineBox) {
+      inlineInput.focus();
+    }
+  }
+
+  function onFormSubmit(): void {
+    if (inlineMode) {
+      syncNativeValue();
+    }
+  }
+
   function onKeyDown(e: KeyboardEvent): void {
+    // Inline chip box special keys (when dropdown closed or Backspace on empty)
+    if (
+      inlineMode &&
+      e.key === 'Backspace' &&
+      inlineInput.value.length === 0 &&
+      (inlineInput.selectionStart ?? 0) === 0 &&
+      chips.length > 0
+    ) {
+      e.preventDefault();
+      const popped = chips[chips.length - 1];
+      chips = chips.slice(0, -1);
+      if (popped) inlineInput.value = serializeSearchChip(popped);
+      syncNativeValue();
+      renderChips();
+      inlineInput.focus();
+      return;
+    }
+
+    if (inlineMode && e.key === 'Enter' && (!isOpen || activeIndex < 0)) {
+      if (inlineInput.value.trim().length > 0) {
+        e.preventDefault();
+        commitInlinePending();
+        closeMenu();
+        return;
+      }
+      syncNativeValue();
+      return;
+    }
+
     if (!isOpen) return;
 
     if (e.key === 'Escape') {
@@ -933,7 +1331,10 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
       const selected = items[activeIndex];
       if (selected) {
         e.preventDefault();
-        const nowSaved = toggleBookmark(selected.ns, selected.tn);
+        const nowSaved = toggleBookmark(selected.ns, selected.tn, {
+          operator: activeToken?.operator,
+          qualifier: activeToken?.qualifier,
+        });
         const tagLabel = selected.ns
           ? `${selected.ns}:${selected.tn}`
           : selected.tn;
@@ -992,7 +1393,9 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   function onDocumentMouseDown(e: MouseEvent): void {
     if (!isOpen) return;
     const path = e.composedPath();
-    if (path.includes(inputEl) || path.includes(menu)) return;
+    if (path.includes(inlineBox) || path.includes(nativeInput) || path.includes(menu)) {
+      return;
+    }
     closeMenu();
   }
 
@@ -1006,12 +1409,18 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
   });
 
   menu.addEventListener('mousedown', onMenuMouseDown);
-  inputEl.addEventListener('focus', onFocus);
-  inputEl.addEventListener('input', onInput);
-  inputEl.addEventListener('change', onChange);
-  inputEl.addEventListener('paste', onPaste);
-  inputEl.addEventListener('blur', onBlur);
-  inputEl.addEventListener('keydown', onKeyDown);
+  inlineBox.addEventListener('click', onBoxClick);
+  inlineInput.addEventListener('focus', onFocus);
+  inlineInput.addEventListener('input', onInput);
+  inlineInput.addEventListener('paste', onPaste);
+  inlineInput.addEventListener('blur', onBlur);
+  inlineInput.addEventListener('keydown', onKeyDown);
+  nativeInput.addEventListener('focus', onFocus);
+  nativeInput.addEventListener('input', onInput);
+  nativeInput.addEventListener('change', onChange);
+  nativeInput.addEventListener('blur', onBlur);
+  nativeInput.addEventListener('keydown', onKeyDown);
+  nativeInput.form?.addEventListener('submit', onFormSubmit);
   document.addEventListener('mousedown', onDocumentMouseDown, true);
   window.addEventListener('resize', onReposition, { passive: true });
   window.addEventListener('scroll', onReposition, { passive: true, capture: true });
@@ -1028,25 +1437,32 @@ function attachTagSuggest(inputEl: HTMLInputElement, ctx: ModuleContext): () => 
     if (activeClose === closeMenu) {
       activeClose = null;
     }
-    if (activeRefresh === renderChips) {
+    if (activeRefresh === onRefresh) {
       activeRefresh = null;
     }
     menu.removeEventListener('mousedown', onMenuMouseDown);
-    inputEl.removeEventListener('focus', onFocus);
-    inputEl.removeEventListener('input', onInput);
-    inputEl.removeEventListener('change', onChange);
-    inputEl.removeEventListener('paste', onPaste);
-    inputEl.removeEventListener('blur', onBlur);
-    inputEl.removeEventListener('keydown', onKeyDown);
+    inlineBox.removeEventListener('click', onBoxClick);
+    inlineInput.removeEventListener('focus', onFocus);
+    inlineInput.removeEventListener('input', onInput);
+    inlineInput.removeEventListener('paste', onPaste);
+    inlineInput.removeEventListener('blur', onBlur);
+    inlineInput.removeEventListener('keydown', onKeyDown);
+    nativeInput.removeEventListener('focus', onFocus);
+    nativeInput.removeEventListener('input', onInput);
+    nativeInput.removeEventListener('change', onChange);
+    nativeInput.removeEventListener('blur', onBlur);
+    nativeInput.removeEventListener('keydown', onKeyDown);
+    nativeInput.form?.removeEventListener('submit', onFormSubmit);
     document.removeEventListener('mousedown', onDocumentMouseDown, true);
     window.removeEventListener('resize', onReposition);
     window.removeEventListener('scroll', onReposition, true);
-    restoreAttr(inputEl, 'autocomplete', prevAutocomplete);
-    restoreAttr(inputEl, 'role', prevRole);
-    restoreAttr(inputEl, 'aria-autocomplete', prevAriaAutocomplete);
-    restoreAttr(inputEl, 'aria-expanded', prevAriaExpanded);
+    nativeInput.style.display = prevDisplay;
+    restoreAttr(nativeInput, 'autocomplete', prevAutocomplete);
+    restoreAttr(nativeInput, 'role', prevRole);
+    restoreAttr(nativeInput, 'aria-autocomplete', prevAriaAutocomplete);
+    restoreAttr(nativeInput, 'aria-expanded', prevAriaExpanded);
     menu.remove();
-    chipsBar.remove();
+    inlineBox.remove();
   };
 }
 

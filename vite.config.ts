@@ -9,13 +9,13 @@ const pkg = JSON.parse(
 
 const REPO_URL = 'https://github.com/bropines/exhentai-auth-userscript';
 const LATEST_SCRIPT_URL =
-  'https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/exhentai-auth.user.js';
+  'https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/exdeck.user.js';
 
 const USERSCRIPT_HEADER = `// ==UserScript==
-// @name         ExHentai Auth Guard
+// @name         ExDeck
 // @namespace    ${REPO_URL}
 // @version      ${pkg.version}
-// @description  Modular ExHentai / E-Hentai suite: auth & cookie guard, shadcn/ui theme, tag autocomplete & chips, visited tracker & regex filters, infinite scroll & perks, page enhancer, and favorites export.
+// @description  ExDeck — modular ExHentai / E-Hentai suite: auth & cookie guard, shadcn/ui theme, tag autocomplete & chips, visited tracker & regex filters, infinite scroll & perks, page enhancer, and favorites export.
 // @author       bropines
 // @homepageURL  ${REPO_URL}
 // @supportURL   ${REPO_URL}/issues
@@ -39,6 +39,10 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @connect      e-hentai.org
 // @connect      api.e-hentai.org
 // @connect      api.github.com
+// @connect      lensfrontend-pa.googleapis.com
+// @connect      translate-pa.googleapis.com
+// @connect      browser.translate.yandex.net
+// @connect      *
 // ==/UserScript==
 `;
 
@@ -56,7 +60,7 @@ function userscriptWrapperPlugin(): Plugin {
             '  try {',
             file.code,
             '  } catch (error) {',
-            '    console.error("[EHX] failed to start", error);',
+            '    console.error("[ExDeck] failed to start", error);',
             '  }',
             '})();',
             '',
@@ -86,7 +90,7 @@ export default defineConfig({
       entry: path.resolve(ROOT_DIR, 'src/index.ts'),
       name: 'EhxUserscript',
       formats: ['iife'],
-      fileName: () => 'exhentai-auth.user.js',
+      fileName: () => 'exdeck.user.js',
     },
     rollupOptions: {
       output: {

@@ -12,12 +12,25 @@ const MAX_CACHE_ENTRIES = 150;
 export interface TagSuggestSettings {
   readonly showChips: boolean;
   readonly cacheTtlDays: number;
+  readonly colors: Readonly<Record<string, string>>;
 }
 
 const DEFAULT_SETTINGS: TagSuggestSettings = {
   showChips: true,
   cacheTtlDays: 1,
+  colors: {},
 };
+
+function sanitizeColors(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim())) {
+      out[k.toLowerCase()] = v.trim();
+    }
+  }
+  return out;
+}
 
 function clampTtlDays(days: unknown): number {
   if (typeof days !== 'number' || !Number.isFinite(days)) {
@@ -38,6 +51,7 @@ export function loadTagSuggestSettings(): TagSuggestSettings {
         ? raw.showChips
         : DEFAULT_SETTINGS.showChips,
     cacheTtlDays: clampTtlDays(raw?.cacheTtlDays),
+    colors: sanitizeColors(raw?.colors),
   };
 }
 
@@ -52,6 +66,8 @@ export function saveTagSuggestSettings(
       patch.cacheTtlDays !== undefined
         ? clampTtlDays(patch.cacheTtlDays)
         : current.cacheTtlDays,
+    colors:
+      patch.colors !== undefined ? sanitizeColors(patch.colors) : current.colors,
   };
   writeModuleSetting(TAG_SUGGEST_MODULE_ID, SETTINGS_KEY, next);
   return next;
@@ -190,6 +206,36 @@ function persistCache(cache: Map<string, CacheEntry>): void {
 export function clearTagSuggestCache(): void {
   memoryCache = new Map();
   writeModuleSetting<CacheMap>(TAG_SUGGEST_MODULE_ID, CACHE_SETTING_KEY, {});
+}
+
+export function purgeExpiredTagSuggestCache(days?: number): number {
+  const now = Date.now();
+  const ttlMs = (days !== undefined ? clampTtlDays(days) : loadTagSuggestSettings().cacheTtlDays) * MS_PER_DAY;
+  const stored = readModuleSetting<CacheMap>(
+    TAG_SUGGEST_MODULE_ID,
+    CACHE_SETTING_KEY,
+    {},
+  );
+  let removed = 0;
+  const next: CacheMap = {};
+  if (stored && typeof stored === 'object') {
+    for (const [key, entry] of Object.entries(stored)) {
+      if (
+        entry &&
+        typeof entry === 'object' &&
+        typeof entry.ts === 'number' &&
+        Array.isArray(entry.items) &&
+        now - entry.ts < ttlMs
+      ) {
+        next[key] = entry;
+      } else {
+        removed += 1;
+      }
+    }
+  }
+  memoryCache = null;
+  writeModuleSetting<CacheMap>(TAG_SUGGEST_MODULE_ID, CACHE_SETTING_KEY, next);
+  return removed;
 }
 
 export function getTagSuggestCacheSize(): number {

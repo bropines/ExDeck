@@ -1,4 +1,5 @@
 import { onStoredChange, readModuleSetting, writeModuleSetting } from '@/core/storage';
+import { idbClearStore, idbDeleteEntry, idbPutEntry, idbReadAll } from './idb';
 
 export const TRACKER_MODULE_ID = 'gallery.tracker';
 
@@ -20,7 +21,7 @@ export interface StoreEntry {
 const STORE_NAMES: readonly StoreName[] = ['visited', 'hidden', 'downloaded'];
 const KEY_PATTERN = /^(\d+)\.([a-f0-9]+)$/i;
 const URL_PATTERN = /\/(?:g|mpv)\/(\d+)\/([a-f0-9]+)/gi;
-const TEXT_ENTRY_PATTERN = /(\d+)\.([a-f0-9]+)(?::(\d+))?/gi;
+const TEXT_ENTRY_PATTERN = /\b(\d+)\.([a-f0-9]{2,16})(?::(\d+))?\b/gi;
 
 const cache: Partial<Record<StoreName, TrackerStoreMap>> = {};
 let listening = false;
@@ -142,6 +143,7 @@ export function markVisited(
   }
   map[norm] = next;
   persistStoreMap('visited', map);
+  idbPutEntry('visited', norm, next);
   return { ...next };
 }
 
@@ -165,10 +167,13 @@ export function toggleHidden(key: string): boolean {
   if (norm in map) {
     delete map[norm];
     persistStoreMap('hidden', map);
+    idbDeleteEntry('hidden', norm);
     return false;
   }
-  map[norm] = { ts: Date.now() };
+  const rec: VisitRecord = { ts: Date.now() };
+  map[norm] = rec;
   persistStoreMap('hidden', map);
+  idbPutEntry('hidden', norm, rec);
   return true;
 }
 
@@ -185,6 +190,7 @@ export function markDownloaded(key: string): VisitRecord | null {
   const record: VisitRecord = { ts: Date.now() };
   map[norm] = record;
   persistStoreMap('downloaded', map);
+  idbPutEntry('downloaded', norm, record);
   return { ...record };
 }
 
@@ -201,6 +207,7 @@ export function deleteRecord(store: StoreName, key: string): boolean {
   if (!(norm in map)) return false;
   delete map[norm];
   persistStoreMap(store, map);
+  idbDeleteEntry(store, norm);
   return true;
 }
 
@@ -217,6 +224,46 @@ export function listStoreEntries(store: StoreName): StoreEntry[] {
 
 export function clearStore(store: StoreName): void {
   persistStoreMap(store, {});
+  idbClearStore(store);
+}
+
+export async function hydrateTrackerFromIdb(): Promise<boolean> {
+  const all = await idbReadAll();
+  let changed = false;
+  for (const store of STORE_NAMES) {
+    const incoming = all[store];
+    if (!incoming) continue;
+    const current = getStoreMap(store);
+    let dirty = false;
+    for (const [key, rec] of Object.entries(incoming)) {
+      const existing = current[key];
+      if (!existing) {
+        current[key] = rec;
+        dirty = true;
+      } else {
+        if (rec.ts > existing.ts) {
+          existing.ts = rec.ts;
+          dirty = true;
+        }
+        if (
+          rec.lastPage !== undefined &&
+          (existing.lastPage === undefined || rec.lastPage > existing.lastPage)
+        ) {
+          existing.lastPage = rec.lastPage;
+          dirty = true;
+        }
+        if (rec.totalPages !== undefined && existing.totalPages === undefined) {
+          existing.totalPages = rec.totalPages;
+          dirty = true;
+        }
+      }
+    }
+    if (dirty) {
+      persistStoreMap(store, current);
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 export function formatRelativeTime(ts: number, lang: 'ru' | 'en'): string {
@@ -240,8 +287,8 @@ export function formatRelativeTime(ts: number, lang: 'ru' | 'en'): string {
   if (days < 30) {
     return lang === 'ru' ? `${days}д назад` : `${days}d ago`;
   }
-  const months = Math.floor(days / 30);
-  if (months < 12) {
+  if (days < 365) {
+    const months = Math.min(11, Math.floor(days / 30));
     return lang === 'ru' ? `${months}мес назад` : `${months}mo ago`;
   }
   const years = Math.floor(days / 365);
@@ -297,6 +344,9 @@ export function importStoreText(store: StoreName, raw: string): number {
     const tsStr = entryMatch[3];
     if (!gidStr || !tokenStr) continue;
     const parsedTs = tsStr ? Number.parseInt(tsStr, 10) : undefined;
+    if (parsedTs === undefined && /^\d+$/.test(tokenStr) && tokenStr.length < 4) {
+      continue;
+    }
     upsert(gidStr, tokenStr, parsedTs);
   }
 

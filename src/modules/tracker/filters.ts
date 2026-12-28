@@ -15,6 +15,7 @@ export interface TrackerSettings {
   tagRegex: string;
   tagPreviewOnHover: boolean;
   showRelativeTime: boolean;
+  showBar: boolean;
 }
 
 export const DEFAULT_TRACKER_SETTINGS: TrackerSettings = {
@@ -29,6 +30,7 @@ export const DEFAULT_TRACKER_SETTINGS: TrackerSettings = {
   tagRegex: '',
   tagPreviewOnHover: true,
   showRelativeTime: true,
+  showBar: true,
 };
 
 export type FilterReason =
@@ -101,6 +103,10 @@ function normalizeSettings(raw: Partial<TrackerSettings> | null | undefined): Tr
       typeof src.showRelativeTime === 'boolean'
         ? src.showRelativeTime
         : DEFAULT_TRACKER_SETTINGS.showRelativeTime,
+    showBar:
+      typeof src.showBar === 'boolean'
+        ? src.showBar
+        : DEFAULT_TRACKER_SETTINGS.showBar,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { PageType } from '@/core/types';
+import { enhanceReaderPage } from './readerPage';
 
 const GALLERY_ROOT_EXACT = new Set([
   '/',
@@ -101,7 +102,7 @@ function highlightActiveNav(): () => void {
 function stripStrayBrackets(): () => void {
   const originals = new Map<Text, string>();
   const containers = document.querySelectorAll<HTMLElement>(
-    '#searchbox form > div, #searchbox .nopm, .searchtext p, p.ip, #postnewcomment, .c4, #torrentsearch',
+    '#searchbox form > div, #searchbox .nopm, .searchtext p, p.ip, #postnewcomment, .c4, #torrentform p, #lb > div, #m .h .r, #m table.mt td',
   );
 
   for (const container of containers) {
@@ -110,13 +111,27 @@ function stripStrayBrackets(): () => void {
       const textNode = node as Text;
       const raw = textNode.nodeValue;
       if (raw === null) continue;
-      const trimmed = raw.trim();
-      if (!trimmed.includes('[') && !trimmed.includes(']')) continue;
+      if (!raw.includes('[') && !raw.includes(']')) continue;
       if (originals.has(textNode)) continue;
 
-      originals.set(textNode, raw);
-      const cleaned = raw.replace(/[\[\]]/g, '');
-      textNode.nodeValue = cleaned.trim() ? cleaned : '';
+      let cleaned = raw;
+      if (/^[\s\[\]]+$/.test(raw)) {
+        cleaned = '';
+      } else {
+        const nextEl = node.nextSibling instanceof Element ? node.nextSibling : null;
+        const prevEl = node.previousSibling instanceof Element ? node.previousSibling : null;
+        if (nextEl && (nextEl.tagName === 'A' || nextEl.querySelector('a'))) {
+          cleaned = cleaned.replace(/\s*\[\s*$/, ' ');
+        }
+        if (prevEl && (prevEl.tagName === 'A' || prevEl.querySelector('a'))) {
+          cleaned = cleaned.replace(/^\s*\]\s*/, ' ');
+        }
+      }
+
+      if (cleaned !== raw) {
+        originals.set(textNode, raw);
+        textNode.nodeValue = cleaned;
+      }
     }
   }
 
@@ -205,13 +220,6 @@ function groupUconfigSections(): () => void {
       wrapper.appendChild(node);
     }
 
-    const isWide =
-      optOuterCount >= 2 ||
-      wrapper.querySelector('#catset, textarea, table, .optrow') !== null;
-    if (isWide) {
-      wrapper.setAttribute('data-ehx-wide', '1');
-    }
-
     records.push({
       wrapper,
       parent: root,
@@ -223,14 +231,523 @@ function groupUconfigSections(): () => void {
   return () => unwrapRecords(records);
 }
 
+function normalizeFavoritesBar(): () => void {
+  const saved: Array<{
+    el: HTMLElement;
+    width: string;
+    float: string;
+    padding: string;
+    height: string;
+  }> = [];
+
+  const strip = (el: HTMLElement) => {
+    saved.push({
+      el,
+      width: el.style.width,
+      float: el.style.float,
+      padding: el.style.padding,
+      height: el.style.height,
+    });
+    el.style.width = '';
+    el.style.float = '';
+    el.style.padding = '';
+    el.style.height = '';
+  };
+
+  const bar = document.querySelector<HTMLElement>('.ido > .nosel');
+  if (bar) {
+    strip(bar);
+    const pills = bar.querySelectorAll<HTMLElement>('.fp, .fps');
+    for (const pill of pills) {
+      strip(pill);
+      for (const child of Array.from(pill.children)) {
+        if (child instanceof HTMLElement && !child.classList.contains('i')) {
+          strip(child);
+        }
+      }
+    }
+  }
+
+  return () => {
+    for (let i = saved.length - 1; i >= 0; i -= 1) {
+      const rec = saved[i];
+      if (!rec) continue;
+      rec.el.style.width = rec.width;
+      rec.el.style.float = rec.float;
+      rec.el.style.padding = rec.padding;
+      rec.el.style.height = rec.height;
+    }
+  };
+}
+
+function enhanceCommentEditor(): () => void {
+  const textarea = document.querySelector<HTMLTextAreaElement>(
+    '#formdiv textarea[name="commenttext_new"], #formdiv textarea',
+  );
+  if (!textarea || !textarea.parentNode) return () => {};
+  if (document.querySelector('.ehx-comment-toolbar')) return () => {};
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'ehx-comment-toolbar';
+
+  const tools: Array<{ label: string; open: string; close: string; cls?: string; title: string }> = [
+    { label: 'B', open: '[b]', close: '[/b]', cls: 'ehx-cmt-b', title: 'Bold' },
+    { label: 'I', open: '[i]', close: '[/i]', cls: 'ehx-cmt-i', title: 'Italic' },
+    { label: 'U', open: '[u]', close: '[/u]', cls: 'ehx-cmt-u', title: 'Underline' },
+    { label: 'S', open: '[s]', close: '[/s]', cls: 'ehx-cmt-s', title: 'Strikethrough' },
+    { label: 'Link', open: '[url=]', close: '[/url]', title: 'Link' },
+    { label: 'Quote', open: '[quote]', close: '[/quote]', title: 'Quote' },
+    { label: 'Spoiler', open: '[spoiler]', close: '[/spoiler]', title: 'Spoiler' },
+    { label: 'Code', open: '[code]', close: '[/code]', title: 'Code' },
+  ];
+
+  for (let i = 0; i < tools.length; i += 1) {
+    const tool = tools[i]!;
+    if (i === 4) {
+      const sep = document.createElement('span');
+      sep.className = 'ehx-cmt-sep';
+      toolbar.appendChild(sep);
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = tool.cls ? `ehx-cmt-btn ${tool.cls}` : 'ehx-cmt-btn';
+    btn.textContent = tool.label;
+    btn.title = tool.title;
+    btn.addEventListener('click', () => {
+      const start = textarea.selectionStart ?? textarea.value.length;
+      const end = textarea.selectionEnd ?? textarea.value.length;
+      const selected = textarea.value.slice(start, end);
+      const inserted = `${tool.open}${selected}${tool.close}`;
+      textarea.value =
+        textarea.value.slice(0, start) + inserted + textarea.value.slice(end);
+      const cursor =
+        selected.length > 0
+          ? start + inserted.length
+          : start + tool.open.length;
+      textarea.focus();
+      textarea.setSelectionRange(cursor, cursor);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    toolbar.appendChild(btn);
+  }
+
+  const footerMeta = document.createElement('span');
+  footerMeta.className = 'ehx-cmt-footer-meta';
+  const charCount = document.createElement('span');
+  charCount.textContent = `${textarea.value.length} chars`;
+  const hint = document.createElement('span');
+  hint.className = 'ehx-cmt-hint';
+  const kbdCtrl = document.createElement('kbd');
+  kbdCtrl.textContent = 'Ctrl';
+  const plus = document.createTextNode('+');
+  const kbdEnter = document.createElement('kbd');
+  kbdEnter.textContent = 'Enter';
+  hint.append(kbdCtrl, plus, kbdEnter);
+  footerMeta.append(charCount, hint);
+
+  const footer = textarea.form?.querySelector<HTMLParagraphElement>('p');
+  if (footer) {
+    footer.insertBefore(footerMeta, footer.firstChild);
+  }
+
+  const onInput = () => {
+    charCount.textContent = `${textarea.value.length} chars`;
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      textarea.form?.requestSubmit?.() ?? textarea.form?.submit();
+    }
+  };
+  textarea.addEventListener('input', onInput);
+  textarea.addEventListener('keydown', onKeyDown);
+
+  textarea.parentNode.insertBefore(toolbar, textarea);
+
+  return () => {
+    textarea.removeEventListener('input', onInput);
+    textarea.removeEventListener('keydown', onKeyDown);
+    toolbar.remove();
+    footerMeta.remove();
+  };
+}
+
+const DEFAULT_EX_ONION =
+  'http://exhentai55ld2wyap5juskbm67czulomrouspdacjamjeloj7ugjbsad.onion';
+const ONION_SESSION_KEY = 'ehx:onion-origin';
+
+function moveTorMirrorToNav(): () => void {
+  const nb = document.getElementById('nb');
+  const heading = document.querySelector<HTMLElement>('h1.ih');
+  const onionLink = heading?.querySelector<HTMLAnchorElement>('a[href*=".onion"]');
+
+  let prevDisplay = '';
+  let prevReplaced: string | null = null;
+  let hidHeading = false;
+
+  if (onionLink?.href) {
+    try {
+      const origin = new URL(onionLink.href).origin;
+      sessionStorage.setItem(ONION_SESSION_KEY, origin);
+    } catch {
+      // Ignore invalid URL
+    }
+    if (heading) {
+      prevDisplay = heading.style.display;
+      prevReplaced = heading.getAttribute('data-ehx-replaced');
+      heading.setAttribute('data-ehx-replaced', '1');
+      heading.style.display = 'none';
+      hidHeading = true;
+    }
+  }
+
+  let wrap: HTMLDivElement | null = null;
+  const isEx = location.hostname.endsWith('exhentai.org');
+  if (nb && isEx && !nb.querySelector('[data-ehx-tor-btn="1"]')) {
+    let onionOrigin = DEFAULT_EX_ONION;
+    try {
+      const saved = sessionStorage.getItem(ONION_SESSION_KEY);
+      if (saved && saved.includes('.onion')) onionOrigin = saved;
+    } catch {
+      // Ignore storage errors
+    }
+
+    wrap = document.createElement('div');
+    wrap.setAttribute('data-ehx-tor-btn', '1');
+    wrap.setAttribute('data-ehx-nav-ext', '1');
+    const a = document.createElement('a');
+    a.href = `${onionOrigin}${location.pathname}${location.search}`;
+    a.textContent = 'TOR mirror';
+    a.title = 'ExHentai Onion / TOR Mirror';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    wrap.appendChild(a);
+    nb.appendChild(wrap);
+  }
+
+  return () => {
+    wrap?.remove();
+    if (hidHeading && heading) {
+      if (prevReplaced === null) {
+        heading.removeAttribute('data-ehx-replaced');
+      } else {
+        heading.setAttribute('data-ehx-replaced', prevReplaced);
+      }
+      heading.style.display = prevDisplay;
+    }
+  };
+}
+
+function organizeNavBar(): () => void {
+  const nb = document.getElementById('nb');
+  if (!nb) return () => {};
+
+  const movedNodes: Array<{
+    el: HTMLElement;
+    parent: Node;
+    next: ChildNode | null;
+  }> = [];
+  const markedExt: Array<{ el: HTMLElement; prev: string | null }> = [];
+
+  const markExt = (node: HTMLElement) => {
+    markedExt.push({ el: node, prev: node.getAttribute('data-ehx-nav-ext') });
+    node.setAttribute('data-ehx-nav-ext', '1');
+  };
+
+  // Mark external / full-reload links and move My Uploads after My Tags
+  const children = Array.from(nb.children).filter(
+    (c): c is HTMLElement => c instanceof HTMLElement,
+  );
+
+  for (const child of children) {
+    if (child.hasAttribute('data-ehx-nav-sep')) {
+      child.remove();
+      continue;
+    }
+    const link = child.querySelector<HTMLAnchorElement>('a[href]');
+    if (!link) continue;
+    const href = link.getAttribute('href') ?? '';
+    const isUploads = /(?:^|\/\/)upld\./i.test(href) || href.includes('/upld/');
+    const isExtHost =
+      /^https?:/i.test(href) &&
+      (() => {
+        try {
+          return new URL(href, location.href).hostname !== location.hostname;
+        } catch {
+          return false;
+        }
+      })();
+    const isTor = child.hasAttribute('data-ehx-tor-btn');
+    const isEnhNav = child.hasAttribute('data-ehx-nav');
+
+    if (isUploads || isExtHost || isTor || isEnhNav) {
+      markExt(child);
+      if (isUploads && child.parentNode === nb) {
+        movedNodes.push({
+          el: child,
+          parent: nb,
+          next: child.nextSibling,
+        });
+      }
+    }
+  }
+
+  // Reorder: append external/reload items after all in-app items
+  const extItems = Array.from(nb.children).filter(
+    (c): c is HTMLElement =>
+      c instanceof HTMLElement && c.getAttribute('data-ehx-nav-ext') === '1',
+  );
+  if (extItems.length === 0) {
+    return () => {
+      for (const m of markedExt) {
+        if (m.prev === null) m.el.removeAttribute('data-ehx-nav-ext');
+        else m.el.setAttribute('data-ehx-nav-ext', m.prev);
+      }
+    };
+  }
+
+  const sep = document.createElement('div');
+  sep.setAttribute('data-ehx-nav-sep', '1');
+  sep.setAttribute('aria-hidden', 'true');
+  nb.appendChild(sep);
+  for (const item of extItems) {
+    nb.appendChild(item);
+  }
+
+  return () => {
+    sep.remove();
+    for (let i = movedNodes.length - 1; i >= 0; i -= 1) {
+      const m = movedNodes[i];
+      if (!m) continue;
+      if (m.next && m.next.parentNode === m.parent) {
+        m.parent.insertBefore(m.el, m.next);
+      } else {
+        m.parent.appendChild(m.el);
+      }
+    }
+    for (const m of markedExt) {
+      if (m.prev === null) m.el.removeAttribute('data-ehx-nav-ext');
+      else m.el.setAttribute('data-ehx-nav-ext', m.prev);
+    }
+  };
+}
+
+const FS_UPLOAD_SVG =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
+
+function enhanceFileSearch(): () => void {
+  const fsdiv = document.getElementById('fsdiv');
+  if (!fsdiv) return () => {};
+
+  let previewUrl: string | null = null;
+  let activeCleanup: (() => void) | null = null;
+
+  const revokePreview = () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+    }
+  };
+
+  const upgradeForm = () => {
+    const form = fsdiv.querySelector<HTMLFormElement>('form');
+    if (!form || form.hasAttribute('data-ehx-fs-enhanced')) return;
+    const fileInput = form.querySelector<HTMLInputElement>('input[type="file"][name="sfile"]');
+    const submitBtn = form.querySelector<HTMLInputElement>('input[type="submit"]');
+    if (!fileInput || !submitBtn) return;
+
+    form.setAttribute('data-ehx-fs-enhanced', '1');
+
+    const hiddenNodes: Array<{ el: HTMLElement; prev: string | null }> = [];
+    const movedNodes: Array<{ el: HTMLElement; parent: Node; next: ChildNode | null }> = [];
+
+    const advBlock = form.querySelector<HTMLElement>('.searchadv');
+    for (const child of Array.from(form.children)) {
+      if (!(child instanceof HTMLElement)) continue;
+      if (child === advBlock) continue;
+      hiddenNodes.push({ el: child, prev: child.getAttribute('data-ehx-replaced') });
+      child.setAttribute('data-ehx-replaced', '1');
+    }
+
+    const dropzone = document.createElement('div');
+    dropzone.className = 'ehx-fs-dropzone';
+    dropzone.tabIndex = 0;
+
+    const iconBox = document.createElement('div');
+    iconBox.className = 'ehx-fs-icon';
+    iconBox.innerHTML = FS_UPLOAD_SVG;
+
+    const copy = document.createElement('div');
+    copy.className = 'ehx-fs-copy';
+    const title = document.createElement('div');
+    title.className = 'ehx-fs-title';
+    title.textContent = 'Drop image, paste (Ctrl+V), or click to browse';
+    const sub = document.createElement('div');
+    sub.className = 'ehx-fs-sub';
+    sub.textContent = 'Exact & similarity lookup across public galleries';
+    copy.appendChild(title);
+    copy.appendChild(sub);
+
+    dropzone.appendChild(iconBox);
+    dropzone.appendChild(copy);
+
+    if (fileInput.parentNode) {
+      movedNodes.push({ el: fileInput, parent: fileInput.parentNode, next: fileInput.nextSibling });
+      fileInput.classList.add('ehx-fs-native-input');
+      dropzone.appendChild(fileInput);
+    }
+
+    const side = document.createElement('div');
+    side.className = 'ehx-fs-side';
+
+    if (advBlock && advBlock.parentNode) {
+      movedNodes.push({ el: advBlock, parent: advBlock.parentNode, next: advBlock.nextSibling });
+      side.appendChild(advBlock);
+    }
+    if (submitBtn.parentNode) {
+      movedNodes.push({ el: submitBtn, parent: submitBtn.parentNode, next: submitBtn.nextSibling });
+      side.appendChild(submitBtn);
+    }
+
+    form.appendChild(dropzone);
+    form.appendChild(side);
+
+    const showFile = (file: File) => {
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+      } catch {
+        // Fallback when DataTransfer assignment is restricted
+      }
+      const sizeKb = Math.max(1, Math.round(file.size / 1024));
+      title.textContent = `${file.name || 'clipboard-image'} (${sizeKb} KB)`;
+      sub.textContent = 'Ready — click File Search or drop another image to replace';
+      if (file.type.startsWith('image/')) {
+        revokePreview();
+        previewUrl = URL.createObjectURL(file);
+        const img = document.createElement('img');
+        img.src = previewUrl;
+        img.alt = '';
+        iconBox.textContent = '';
+        iconBox.appendChild(img);
+      }
+    };
+
+    const onFileChange = () => {
+      const f = fileInput.files?.[0];
+      if (f) showFile(f);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.click();
+      }
+    };
+    const onDragEnter = (e: DragEvent) => {
+      e.preventDefault();
+      dropzone.setAttribute('data-drag', '1');
+    };
+    const onDragOver = (e: DragEvent) => {
+      e.preventDefault();
+      dropzone.setAttribute('data-drag', '1');
+    };
+    const onDragLeave = (e: DragEvent) => {
+      if (e.target === dropzone) dropzone.removeAttribute('data-drag');
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      dropzone.removeAttribute('data-drag');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) showFile(f);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (fsdiv.offsetParent === null) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) {
+            e.preventDefault();
+            showFile(f);
+            break;
+          }
+        }
+      }
+    };
+
+    dropzone.addEventListener('keydown', onKeyDown);
+    dropzone.addEventListener('dragenter', onDragEnter);
+    dropzone.addEventListener('dragover', onDragOver);
+    dropzone.addEventListener('dragleave', onDragLeave);
+    dropzone.addEventListener('drop', onDrop);
+    fileInput.addEventListener('change', onFileChange);
+    document.addEventListener('paste', onPaste);
+
+    activeCleanup = () => {
+      revokePreview();
+      dropzone.removeEventListener('keydown', onKeyDown);
+      dropzone.removeEventListener('dragenter', onDragEnter);
+      dropzone.removeEventListener('dragover', onDragOver);
+      dropzone.removeEventListener('dragleave', onDragLeave);
+      dropzone.removeEventListener('drop', onDrop);
+      fileInput.removeEventListener('change', onFileChange);
+      document.removeEventListener('paste', onPaste);
+      fileInput.classList.remove('ehx-fs-native-input');
+      for (let i = movedNodes.length - 1; i >= 0; i -= 1) {
+        const m = movedNodes[i];
+        if (!m) continue;
+        if (m.next && m.next.parentNode === m.parent) m.parent.insertBefore(m.el, m.next);
+        else m.parent.appendChild(m.el);
+      }
+      for (const h of hiddenNodes) {
+        if (h.prev === null) h.el.removeAttribute('data-ehx-replaced');
+        else h.el.setAttribute('data-ehx-replaced', h.prev);
+      }
+      dropzone.remove();
+      side.remove();
+      form.removeAttribute('data-ehx-fs-enhanced');
+    };
+  };
+
+  upgradeForm();
+  const observer = new MutationObserver(() => upgradeForm());
+  observer.observe(fsdiv, { childList: true, subtree: true });
+
+  return () => {
+    observer.disconnect();
+    activeCleanup?.();
+    activeCleanup = null;
+  };
+}
+
 export function enhanceSiteDom(page: PageType): () => void {
   const cleanups: Array<() => void> = [];
 
   cleanups.push(highlightActiveNav());
   cleanups.push(stripStrayBrackets());
+  cleanups.push(moveTorMirrorToNav());
+  cleanups.push(organizeNavBar());
+
+  if (page === 'galleryList') {
+    cleanups.push(enhanceFileSearch());
+  }
 
   if (page === 'uconfig') {
     cleanups.push(groupUconfigSections());
+  }
+
+  if (page === 'galleryDetail') {
+    cleanups.push(enhanceCommentEditor());
+  }
+
+  if (page === 'favorites') {
+    cleanups.push(normalizeFavoritesBar());
+  }
+
+  if (page === 'reader') {
+    cleanups.push(enhanceReaderPage());
   }
 
   return () => {

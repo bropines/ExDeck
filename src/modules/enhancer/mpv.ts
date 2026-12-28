@@ -1,4 +1,6 @@
+import { extractGidToken } from '@/core/api';
 import { t } from '@/i18n';
+import { getVisit, markVisited } from '@/modules/tracker/store';
 import { addKitStyles, button, el, getKitRoot } from '@/ui/kit';
 
 const LIGHT_STYLE_ID = 'ehx-enh-mpv-light';
@@ -16,6 +18,13 @@ html[${FIT_ATTR}="height"] #pane_images img {
 html[${FIT_ATTR}="width"] #pane_images img {
   width: 100% !important;
   max-width: 100vw !important;
+  height: auto !important;
+}
+
+html[data-ehx-mpv-zoom="custom"] #pane_images img {
+  width: calc(var(--ehx-mpv-zoom, 100) * 1%) !important;
+  max-width: none !important;
+  max-height: none !important;
   height: auto !important;
 }
 
@@ -66,6 +75,40 @@ const MPV_SHADOW_CSS = `
   text-align: center;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  color: var(--__P__-foreground);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.__P__-mpv-page:hover {
+  background: var(--__P__-accent);
+}
+
+.__P__-mpv-jump-input {
+  width: 56px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--__P__-ring);
+  background: var(--__P__-background);
+  color: var(--__P__-foreground);
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.__P__-mpv-zoom-val {
+  min-width: 40px;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--__P__-muted-foreground);
+  cursor: pointer;
+}
+
+.__P__-mpv-zoom-val:hover {
   color: var(--__P__-foreground);
 }
 `;
@@ -120,15 +163,66 @@ export function mountMpv(): () => void {
   (document.head ?? document.documentElement).appendChild(styleEl);
 
   let fitMode: 'height' | 'width' = 'height';
+  let zoomPct = 100;
+  let keepLoaded = true;
+  const loadedSrcs = new Map<HTMLElement, string>();
   document.documentElement.setAttribute(FIT_ATTR, fitMode);
 
+  const galleryInfo = extractGidToken(location.href);
+  const savedVisit = galleryInfo ? getVisit(galleryInfo.key) : null;
+  let saveProgressTimer: ReturnType<typeof setTimeout> | null = null;
+
   const pageLabel = el('span', { className: 'ehx-mpv-page', textContent: '1 / 1' });
+  pageLabel.title = t('reader.jumpPrompt');
+
+  const zoomLabel = el('span', { className: 'ehx-mpv-zoom-val', textContent: '100%' });
+
+  const applyZoom = (next: number) => {
+    zoomPct = Math.max(50, Math.min(200, Math.round(next)));
+    zoomLabel.textContent = `${zoomPct}%`;
+    if (zoomPct === 100) {
+      document.documentElement.removeAttribute('data-ehx-mpv-zoom');
+      document.documentElement.style.removeProperty('--ehx-mpv-zoom');
+    } else {
+      document.documentElement.setAttribute('data-ehx-mpv-zoom', 'custom');
+      document.documentElement.style.setProperty('--ehx-mpv-zoom', String(zoomPct));
+    }
+  };
+  zoomLabel.addEventListener('click', () => applyZoom(100));
+
+  const zoomOutBtn = button({
+    label: '-',
+    variant: 'ghost',
+    size: 'sm',
+    ariaLabel: 'Zoom out',
+    onClick: () => applyZoom(zoomPct - 15),
+  });
+  const zoomInBtn = button({
+    label: '+',
+    variant: 'ghost',
+    size: 'sm',
+    ariaLabel: 'Zoom in',
+    onClick: () => applyZoom(zoomPct + 15),
+  });
+
+  const keepBtn = button({
+    label: 'Keep',
+    variant: 'outline',
+    size: 'sm',
+    ariaLabel: 'Keep loaded images in DOM',
+    onClick: () => {
+      keepLoaded = !keepLoaded;
+      const labelSpan = keepBtn.querySelector('span');
+      if (labelSpan) labelSpan.textContent = keepLoaded ? 'Keep' : 'Auto';
+    },
+  });
 
   const fitBtn = button({
     label: t('enh.fitHeight'),
     variant: 'outline',
     size: 'sm',
     onClick: () => {
+      applyZoom(100);
       fitMode = fitMode === 'height' ? 'width' : 'height';
       document.documentElement.setAttribute(FIT_ATTR, fitMode);
       const labelSpan = fitBtn.querySelector('span');
@@ -188,19 +282,39 @@ export function mountMpv(): () => void {
     onClick: toggleFullscreen,
   });
 
+  let resumeBtn: HTMLButtonElement | null = null;
+
   const bar = el('div', { className: 'ehx-mpv-bar' }, [
     pageLabel,
+    zoomOutBtn,
+    zoomLabel,
+    zoomInBtn,
     fitBtn,
+    keepBtn,
     reloadBtn,
     fsBtn,
   ]);
   root.appendChild(bar);
+
+  const scheduleSaveProgress = (current: number, total: number) => {
+    if (!galleryInfo || total <= 0) return;
+    if (saveProgressTimer !== null) clearTimeout(saveProgressTimer);
+    saveProgressTimer = setTimeout(() => {
+      saveProgressTimer = null;
+      markVisited(galleryInfo.key, { lastPage: current, totalPages: total });
+    }, 2000);
+  };
 
   const updatePageIndicator = () => {
     const containers = getPageContainers();
     const total = Math.max(1, containers.length);
     const current = Math.min(total, getCurrentPageIndex(containers) + 1);
     pageLabel.textContent = `${current} / ${total}`;
+    if (resumeBtn && savedVisit?.lastPage && current >= savedVisit.lastPage) {
+      resumeBtn.remove();
+      resumeBtn = null;
+    }
+    scheduleSaveProgress(current, total);
   };
 
   const jumpToPage = (index: number) => {
@@ -209,6 +323,64 @@ export function mountMpv(): () => void {
     const clamped = Math.max(0, Math.min(containers.length - 1, index));
     containers[clamped]?.scrollIntoView({ behavior: 'auto', block: 'start' });
     updatePageIndicator();
+  };
+
+  if (savedVisit?.lastPage && savedVisit.lastPage > 1) {
+    const targetPage = savedVisit.lastPage;
+    resumeBtn = button({
+      label: `${t('reader.resume')} ${targetPage}`,
+      variant: 'default',
+      size: 'sm',
+      onClick: () => {
+        jumpToPage(targetPage - 1);
+        resumeBtn?.remove();
+        resumeBtn = null;
+      },
+    });
+    bar.insertBefore(resumeBtn, bar.firstChild);
+  }
+
+  // Clickable page elevator
+  pageLabel.addEventListener('click', () => {
+    const containers = getPageContainers();
+    const total = Math.max(1, containers.length);
+    const current = Math.min(total, getCurrentPageIndex(containers) + 1);
+    const jumpInput = document.createElement('input');
+    jumpInput.type = 'number';
+    jumpInput.min = '1';
+    jumpInput.max = String(total);
+    jumpInput.value = String(current);
+    jumpInput.className = 'ehx-mpv-jump-input';
+
+    const restore = () => {
+      if (jumpInput.parentNode === bar) {
+        bar.replaceChild(pageLabel, jumpInput);
+      }
+      updatePageIndicator();
+    };
+
+    jumpInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        const val = Number.parseInt(jumpInput.value, 10);
+        restore();
+        if (Number.isFinite(val) && val >= 1) {
+          jumpToPage(val - 1);
+        }
+      } else if (e.key === 'Escape') {
+        restore();
+      }
+    });
+    jumpInput.addEventListener('blur', restore);
+    bar.replaceChild(jumpInput, pageLabel);
+    jumpInput.focus();
+    jumpInput.select();
+  });
+
+  const onWheel = (e: WheelEvent) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    applyZoom(zoomPct + (e.deltaY < 0 ? 10 : -10));
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -261,30 +433,61 @@ export function mountMpv(): () => void {
     });
   };
 
+  const cacheLoadedImages = () => {
+    const containers = getPageContainers();
+    for (const c of containers) {
+      const img = c instanceof HTMLImageElement ? c : c.querySelector<HTMLImageElement>('img');
+      if (!img) continue;
+      if (img.complete && img.naturalWidth > 0 && img.src && !img.src.startsWith('data:')) {
+        loadedSrcs.set(c, img.src);
+      } else if (keepLoaded) {
+        const cached = loadedSrcs.get(c);
+        if (cached && (!img.src || img.src.startsWith('data:') || /blank\.gif|loading/i.test(img.src))) {
+          img.src = cached;
+        }
+      }
+    }
+  };
+
   const pane = document.getElementById('pane_images');
   const observer = pane
     ? new MutationObserver(() => {
+        cacheLoadedImages();
         updatePageIndicator();
       })
     : null;
   if (pane && observer) {
-    observer.observe(pane, { childList: true });
+    observer.observe(pane, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['src'],
+    });
   }
 
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('wheel', onWheel, { passive: false });
   document.addEventListener('keydown', onKeyDown);
+  cacheLoadedImages();
   updatePageIndicator();
 
   return () => {
     window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('wheel', onWheel);
     document.removeEventListener('keydown', onKeyDown);
     if (scrollRaf !== null) {
       window.cancelAnimationFrame(scrollRaf);
       scrollRaf = null;
     }
+    if (saveProgressTimer !== null) {
+      clearTimeout(saveProgressTimer);
+      saveProgressTimer = null;
+    }
     observer?.disconnect();
     bar.remove();
     styleEl.remove();
     document.documentElement.removeAttribute(FIT_ATTR);
+    document.documentElement.removeAttribute('data-ehx-mpv-zoom');
+    document.documentElement.style.removeProperty('--ehx-mpv-zoom');
   };
 }

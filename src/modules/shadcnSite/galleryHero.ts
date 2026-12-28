@@ -1,4 +1,9 @@
+import { FAVCAT_COLORS } from '@/core/api';
+import { gmCopy } from '@/core/gm';
+import { isSoftNavEligible, softNavigate } from '@/core/nav';
+import { formatTagCopyText } from '@/modules/enhancer/tagActions';
 import { t } from '@/i18n';
+import { lightbox, toast, type LightboxHandle } from '@/ui/kit';
 import {
   computeAlternativeRating,
   type AlternativeRatingTier,
@@ -43,22 +48,55 @@ function extractRatingValue(labelText: string): string {
   return match ? match[0] : trimmed;
 }
 
+function parseFavcatColorFromIcon(gdf: HTMLElement | null): string | null {
+  const icon = gdf?.querySelector<HTMLElement>('#fav > div.i, #fav .i');
+  if (!icon) return null;
+  if (icon.style.visibility === 'hidden' || icon.style.display === 'none') {
+    return null;
+  }
+  const bgPos = icon.style.backgroundPosition || '';
+  const yMatch = bgPos.match(/-?\d+(?:\.\d+)?px\s+(-?\d+(?:\.\d+)?)px/);
+  if (!yMatch?.[1]) return null;
+  const y = Number.parseFloat(yMatch[1]);
+  if (!Number.isFinite(y)) return null;
+  const idx = Math.round((-y - 2) / 19);
+  if (idx < 0 || idx >= FAVCAT_COLORS.length) return null;
+  return FAVCAT_COLORS[idx] ?? null;
+}
+
 function buildHero(
   legacyGm: HTMLElement,
   observers: MutationObserver[],
+  cleanups: Array<() => void>,
 ): HTMLElement {
   const hero = document.createElement('section');
   hero.className = 'ehx-hero';
 
-  // Left column: cover
+  // Left column: cover (click opens pinus-ui-kit lightbox)
   const coverCol = document.createElement('div');
   coverCol.className = 'ehx-hero-cover';
   const coverUrl = extractCoverUrl();
+  const titleText = document.getElementById('gn')?.textContent?.trim() ?? '';
   if (coverUrl) {
     const img = document.createElement('img');
     img.className = 'ehx-hero-cover-img';
     img.src = coverUrl;
-    img.alt = '';
+    img.alt = titleText;
+    let coverViewer: LightboxHandle | null = null;
+    img.addEventListener('click', () => {
+      if (!coverViewer) {
+        coverViewer = lightbox({
+          items: [{ src: coverUrl, alt: titleText }],
+          controls: ['zoom', 'rotate', 'fullscreen'],
+          closeOnBackdrop: true,
+        });
+      }
+      coverViewer.open(0, { from: img });
+    });
+    cleanups.push(() => {
+      if (coverViewer?.isOpen()) coverViewer.close();
+      coverViewer = null;
+    });
     coverCol.appendChild(img);
   }
   hero.appendChild(coverCol);
@@ -94,13 +132,27 @@ function buildHero(
   }
   const nativeUploaderLink = document.querySelector<HTMLAnchorElement>('#gdn a');
   if (nativeUploaderLink) {
-    headMeta.appendChild(nativeUploaderLink.cloneNode(true));
+    const upWrap = document.createElement('span');
+    upWrap.className = 'ehx-hero-uploader';
+    const byEl = document.createElement('span');
+    byEl.className = 'ehx-hero-uploader-k';
+    byEl.textContent = 'by';
+    upWrap.appendChild(byEl);
+    upWrap.appendChild(nativeUploaderLink.cloneNode(true));
+    headMeta.appendChild(upWrap);
   } else {
     const uploaderText = document.getElementById('gdn')?.textContent?.trim() ?? '';
     if (uploaderText) {
+      const upWrap = document.createElement('span');
+      upWrap.className = 'ehx-hero-uploader';
+      const byEl = document.createElement('span');
+      byEl.className = 'ehx-hero-uploader-k';
+      byEl.textContent = 'by';
       const uploaderSpan = document.createElement('span');
       uploaderSpan.textContent = uploaderText;
-      headMeta.appendChild(uploaderSpan);
+      upWrap.appendChild(byEl);
+      upWrap.appendChild(uploaderSpan);
+      headMeta.appendChild(upWrap);
     }
   }
   if (headMeta.childNodes.length > 0) {
@@ -113,23 +165,43 @@ function buildHero(
   const actions = document.createElement('div');
   actions.className = 'ehx-hero-actions';
 
+  const nativeGdf = document.getElementById('gdf');
   const nativeFav = document.getElementById('favoritelink');
   if (nativeFav) {
     const favBtn = document.createElement('button');
     favBtn.type = 'button';
     favBtn.className = 'ehx-hero-btn ehx-hero-btn--fav';
-    const syncFavText = () => {
-      favBtn.textContent = nativeFav.textContent?.trim() ?? '';
+
+    const favDot = document.createElement('span');
+    favDot.className = 'ehx-hero-fav-dot';
+    favDot.style.display = 'none';
+
+    const favLabel = document.createElement('span');
+    favLabel.className = 'ehx-hero-fav-label';
+
+    favBtn.appendChild(favDot);
+    favBtn.appendChild(favLabel);
+
+    const syncFavState = () => {
+      favLabel.textContent = nativeFav.textContent?.trim() ?? '';
+      const color = parseFavcatColorFromIcon(nativeGdf);
+      if (color) {
+        favDot.style.display = 'inline-block';
+        favDot.style.backgroundColor = color;
+      } else {
+        favDot.style.display = 'none';
+      }
     };
-    syncFavText();
+    syncFavState();
     favBtn.addEventListener('click', () => {
       nativeFav.click();
     });
 
-    const favObserver = new MutationObserver(syncFavText);
-    favObserver.observe(nativeFav, {
+    const favObserver = new MutationObserver(syncFavState);
+    favObserver.observe(nativeGdf ?? nativeFav, {
       childList: true,
       characterData: true,
+      attributes: true,
       subtree: true,
     });
     observers.push(favObserver);
@@ -137,27 +209,116 @@ function buildHero(
     actions.appendChild(favBtn);
   }
 
-  // Inline rating cluster
+  // Inline interactive rating cluster
   const ratingLabel = document.getElementById('rating_label');
   const ratingCountEl = document.getElementById('rating_count');
+  const ratingAreas = Array.from(
+    document.querySelectorAll<HTMLAreaElement>('map[name="rating"] area'),
+  );
   if (ratingLabel || ratingCountEl) {
     const ratingCluster = document.createElement('div');
     ratingCluster.className = 'ehx-hero-rating';
 
-    if (ratingLabel) {
-      const valSpan = document.createElement('span');
-      valSpan.className = 'ehx-hero-rating-val';
-      valSpan.textContent = extractRatingValue(ratingLabel.textContent ?? '');
-      ratingCluster.appendChild(valSpan);
+    let currentScore = 0;
+    const parseScore = (txt: string): number => {
+      const m = txt.match(/(\d+(?:\.\d+)?)/);
+      const v = m?.[1] ? Number.parseFloat(m[1]) : 0;
+      return Number.isFinite(v) ? Math.max(0, Math.min(5, v)) : 0;
+    };
+
+    let starsWrap: HTMLElement | null = null;
+    const starEls: HTMLElement[] = [];
+
+    const renderStars = (score: number) => {
+      for (let i = 0; i < starEls.length; i += 1) {
+        const star = starEls[i];
+        if (!star) continue;
+        const fill = Math.max(0, Math.min(1, score - i));
+        star.style.setProperty('--ehx-star-pct', `${Math.round(fill * 100)}%`);
+      }
+    };
+
+    if (ratingAreas.length >= 10) {
+      starsWrap = document.createElement('div');
+      starsWrap.className = 'ehx-hero-stars';
+      starsWrap.setAttribute('role', 'group');
+      starsWrap.setAttribute('aria-label', 'Rate gallery');
+
+      for (let i = 0; i < 5; i += 1) {
+        const star = document.createElement('span');
+        star.className = 'ehx-hero-star';
+        star.textContent = '★';
+
+        const leftBtn = document.createElement('button');
+        leftBtn.type = 'button';
+        leftBtn.className = 'ehx-hero-star-half ehx-hero-star-half--l';
+        const leftVal = i * 2 + 1;
+        leftBtn.ariaLabel = `${(leftVal / 2).toFixed(1)} stars`;
+        leftBtn.addEventListener('mouseenter', () => renderStars(leftVal / 2));
+        leftBtn.addEventListener('click', () => {
+          ratingAreas[leftVal - 1]?.click();
+        });
+
+        const rightBtn = document.createElement('button');
+        rightBtn.type = 'button';
+        rightBtn.className = 'ehx-hero-star-half ehx-hero-star-half--r';
+        const rightVal = i * 2 + 2;
+        rightBtn.ariaLabel = `${(rightVal / 2).toFixed(1)} stars`;
+        rightBtn.addEventListener('mouseenter', () => renderStars(rightVal / 2));
+        rightBtn.addEventListener('click', () => {
+          ratingAreas[rightVal - 1]?.click();
+        });
+
+        star.appendChild(leftBtn);
+        star.appendChild(rightBtn);
+        starsWrap.appendChild(star);
+        starEls.push(star);
+      }
+
+      starsWrap.addEventListener('mouseleave', () => renderStars(currentScore));
+      ratingCluster.appendChild(starsWrap);
     }
 
-    const rawCount = ratingCountEl?.textContent?.trim() ?? '';
-    if (rawCount) {
-      const countSpan = document.createElement('span');
-      countSpan.className = 'ehx-hero-rating-count';
-      countSpan.textContent = `(${rawCount})`;
-      ratingCluster.appendChild(countSpan);
+    const valSpan = document.createElement('span');
+    valSpan.className = 'ehx-hero-rating-val';
+    ratingCluster.appendChild(valSpan);
+
+    const countSpan = document.createElement('span');
+    countSpan.className = 'ehx-hero-rating-count';
+    ratingCluster.appendChild(countSpan);
+
+    const syncRating = () => {
+      const labelText = ratingLabel?.textContent?.trim() ?? '';
+      if (labelText) {
+        const extracted = extractRatingValue(labelText);
+        valSpan.textContent = extracted;
+        const parsed = parseScore(extracted);
+        if (parsed > 0 || /not yet rated/i.test(labelText)) {
+          currentScore = parsed;
+          renderStars(currentScore);
+        }
+      }
+      const rawCount = ratingCountEl?.textContent?.trim() ?? '';
+      countSpan.textContent = rawCount ? `(${rawCount})` : '';
+    };
+    syncRating();
+
+    const ratingObserver = new MutationObserver(syncRating);
+    if (ratingLabel) {
+      ratingObserver.observe(ratingLabel, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
     }
+    if (ratingCountEl) {
+      ratingObserver.observe(ratingCountEl, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    }
+    observers.push(ratingObserver);
 
     if (loadEnhancerSettings().alternativeRating) {
       const favCount = parseCount(document.getElementById('favcount')?.textContent);
@@ -211,9 +372,17 @@ function buildHero(
       const btn = document.createElement('button');
       btn.type = 'button';
       const isPrimary = isArchive || isTorrent;
-      btn.className = isPrimary
-        ? 'ehx-hero-btn'
-        : 'ehx-hero-btn ehx-hero-btn--ghost';
+      if (isArchive) {
+        btn.className = 'ehx-hero-btn ehx-hero-btn--archive';
+      } else if (isTorrent) {
+        btn.className = /\(0\)/.test(rawLabel)
+          ? 'ehx-hero-btn ehx-hero-btn--torrent ehx-hero-btn--muted'
+          : 'ehx-hero-btn ehx-hero-btn--torrent';
+      } else if (isReport || isExpunge) {
+        btn.className = 'ehx-hero-btn ehx-hero-btn--ghost ehx-hero-btn--danger';
+      } else {
+        btn.className = 'ehx-hero-btn ehx-hero-btn--ghost';
+      }
       btn.textContent = label;
       btn.title = rawLabel;
       btn.addEventListener('click', () => {
@@ -283,12 +452,141 @@ function buildHero(
     }
   }
 
-  // Tags section
-  const tagRows = document.querySelectorAll<HTMLTableRowElement>('#taglist tr');
-  if (tagRows.length > 0) {
-    const tagsSection = document.createElement('div');
-    tagsSection.className = 'ehx-hero-tags';
+  // Preserve #gd6 / #gd7 notices (parent/newer versions, expunged/disowned)
+  for (const noticeId of ['gd6', 'gd7'] as const) {
+    const nativeNotice = document.getElementById(noticeId);
+    const noticeText = nativeNotice?.textContent?.trim() ?? '';
+    if (!nativeNotice || !noticeText) continue;
+    const noticeBox = document.createElement('div');
+    noticeBox.className = 'ehx-hero-notice';
+    for (const child of Array.from(nativeNotice.childNodes)) {
+      noticeBox.appendChild(child.cloneNode(true));
+    }
+    mainCol.appendChild(noticeBox);
+  }
 
+  // Tags section with live MutationObserver + inline action popover
+  const nativeTaglist = document.getElementById('taglist');
+  const tagsSection = document.createElement('div');
+  tagsSection.className = 'ehx-hero-tags';
+
+  let activePopover: HTMLElement | null = null;
+  let activeNativeTag: HTMLAnchorElement | null = null;
+
+  const closeTagPopover = () => {
+    activePopover?.remove();
+    activePopover = null;
+    if (activeNativeTag && activeNativeTag.style.color !== '') {
+      activeNativeTag.click();
+    }
+    activeNativeTag = null;
+  };
+
+  const onDocClickForPopover = (e: MouseEvent) => {
+    if (!activePopover) return;
+    const target = e.target as Node | null;
+    if (target && (activePopover.contains(target) || (target instanceof Element && target.closest('.ehx-hero-tag')))) {
+      return;
+    }
+    closeTagPopover();
+  };
+  const onDocKeyForPopover = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && activePopover) {
+      closeTagPopover();
+    }
+  };
+  document.addEventListener('click', onDocClickForPopover);
+  document.addEventListener('keydown', onDocKeyForPopover);
+  cleanups.push(() => {
+    closeTagPopover();
+    document.removeEventListener('click', onDocClickForPopover);
+    document.removeEventListener('keydown', onDocKeyForPopover);
+  });
+
+  const openTagPopover = (tagLink: HTMLAnchorElement, nativeAnchor: HTMLAnchorElement) => {
+    if (activeNativeTag === nativeAnchor && activePopover) {
+      closeTagPopover();
+      return;
+    }
+    closeTagPopover();
+
+    activeNativeTag = nativeAnchor;
+    if (nativeAnchor.style.color === '') {
+      nativeAnchor.click();
+    }
+
+    const popover = document.createElement('div');
+    popover.className = 'ehx-tag-popover';
+
+    const searchLink = document.createElement('a');
+    searchLink.className = 'ehx-tag-pop-btn';
+    searchLink.href = nativeAnchor.href;
+    searchLink.textContent = 'Search';
+    searchLink.addEventListener('click', () => {
+      closeTagPopover();
+    });
+    popover.appendChild(searchLink);
+
+    const proxyTagMenuAction = (selector: string, label: string, cls?: string) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = cls ? `ehx-tag-pop-btn ${cls}` : 'ehx-tag-pop-btn';
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        if (nativeAnchor.style.color === '') {
+          nativeAnchor.click();
+        }
+        const actionEl = document.querySelector<HTMLElement>(`#tagmenu_act ${selector}`);
+        if (actionEl) {
+          actionEl.click();
+        }
+        closeTagPopover();
+      });
+      popover.appendChild(btn);
+    };
+
+    proxyTagMenuAction('a[onclick*="tag_vote_up"]', '+1', 'ehx-tag-pop-btn--up');
+    proxyTagMenuAction('a[onclick*="tag_vote_down"]', '-1', 'ehx-tag-pop-btn--dn');
+    proxyTagMenuAction('a[onclick*="tag_define"]', 'Define');
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'ehx-tag-pop-btn';
+    copyBtn.textContent = t('tag.copy');
+    copyBtn.addEventListener('click', () => {
+      const ns = tagLink.getAttribute('data-ehx-ns') ?? '';
+      const name = (tagLink.textContent ?? '').replace(/[⧉✓]/g, '').trim();
+      const formatted = formatTagCopyText({ ns, name });
+      if (gmCopy(formatted) || navigator.clipboard?.writeText) {
+        if (!gmCopy(formatted)) {
+          void navigator.clipboard.writeText(formatted).catch(() => {});
+        }
+        toast({ title: `${t('tag.copied')}: ${formatted}`, variant: 'success', duration: 1500 });
+      }
+      closeTagPopover();
+    });
+    popover.appendChild(copyBtn);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'ehx-tag-pop-btn';
+    closeBtn.textContent = '×';
+    closeBtn.ariaLabel = 'Close';
+    closeBtn.addEventListener('click', closeTagPopover);
+    popover.appendChild(closeBtn);
+
+    tagLink.parentElement?.appendChild(popover);
+    const left = Math.max(0, tagLink.offsetLeft);
+    const top = tagLink.offsetTop + tagLink.offsetHeight + 4;
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+    activePopover = popover;
+  };
+
+  const renderTags = () => {
+    closeTagPopover();
+    tagsSection.textContent = '';
+    const tagRows = document.querySelectorAll<HTMLTableRowElement>('#taglist tr');
     for (const row of tagRows) {
       const nsCell = row.querySelector<HTMLElement>('td.tc');
       const ns = (nsCell?.textContent ?? '').trim().replace(/:+$/, '');
@@ -327,7 +625,8 @@ function buildHero(
               return;
             }
             e.preventDefault();
-            nativeAnchor.click();
+            e.stopPropagation();
+            openTagPopover(tagLink, nativeAnchor);
           });
         }
 
@@ -337,10 +636,16 @@ function buildHero(
       tagRow.appendChild(listEl);
       tagsSection.appendChild(tagRow);
     }
+    tagsSection.style.display = tagsSection.childNodes.length > 0 ? '' : 'none';
+  };
 
-    if (tagsSection.childNodes.length > 0) {
-      mainCol.appendChild(tagsSection);
-    }
+  renderTags();
+  mainCol.appendChild(tagsSection);
+
+  if (nativeTaglist) {
+    const tagObserver = new MutationObserver(renderTags);
+    tagObserver.observe(nativeTaglist, { childList: true, subtree: true });
+    observers.push(tagObserver);
   }
 
   // Compact Add Tag bar (pinned full-width at bottom of hero card)
@@ -381,6 +686,19 @@ function buildHero(
     hero.appendChild(tagForm);
   }
   legacyGm.parentNode?.insertBefore(hero, legacyGm);
+
+  // Move #tagpopup (first-time tagging rules confirmation) out of hidden legacyGm
+  const relocateTagPopup = () => {
+    const popup = legacyGm.querySelector<HTMLElement>('#tagpopup');
+    if (popup && popup.parentElement !== hero) {
+      hero.appendChild(popup);
+    }
+  };
+  relocateTagPopup();
+  const popupObserver = new MutationObserver(relocateTagPopup);
+  popupObserver.observe(legacyGm, { childList: true, subtree: true });
+  observers.push(popupObserver);
+
   return hero;
 }
 
@@ -412,6 +730,19 @@ function buildToolbar(
       span.className = 'ehx-gtb-page ehx-gtb-page--active';
       span.textContent = label;
       pagesEl.appendChild(span);
+    } else if (
+      !nativeLink &&
+      !td.classList.contains('ptdd') &&
+      (td.hasAttribute('onclick') || typeof td.onclick === 'function')
+    ) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ehx-gtb-page';
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        td.click();
+      });
+      pagesEl.appendChild(btn);
     } else if (td.classList.contains('ptdd') || !nativeLink) {
       const span = document.createElement('span');
       span.className = 'ehx-gtb-page ehx-gtb-page--disabled';
@@ -427,6 +758,10 @@ function buildToolbar(
           return;
         }
         e.preventDefault();
+        if (isSoftNavEligible(nativeLink.href)) {
+          void softNavigate(nativeLink.href, { pushState: true });
+          return;
+        }
         nativeLink.click();
       });
       pagesEl.appendChild(link);
@@ -438,6 +773,12 @@ function buildToolbar(
   const controlsEl = document.createElement('div');
   controlsEl.className = 'ehx-gtoolbar-controls';
   if (gdo) {
+    const gdt = document.getElementById('gdt');
+    const detectedThumbScale = gdt?.classList.contains('gt200')
+      ? '200x'
+      : gdt?.classList.contains('gt100')
+        ? '100x'
+        : null;
     const groups = gdo.querySelectorAll<HTMLElement>(':scope > div');
     for (const group of groups) {
       const items = group.querySelectorAll<HTMLElement>('.tha, .ths, .thd');
@@ -445,12 +786,20 @@ function buildToolbar(
 
       const track = document.createElement('div');
       track.className = 'ehx-seg-track';
+      const hasNativeActive = group.querySelector('.ths') !== null;
 
       for (const item of items) {
+        const label = item.textContent?.trim() ?? '';
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ehx-seg-btn';
         if (item.classList.contains('ths')) {
+          btn.classList.add('ehx-seg-btn--active');
+        } else if (
+          !hasNativeActive &&
+          detectedThumbScale &&
+          label.toLowerCase() === detectedThumbScale
+        ) {
           btn.classList.add('ehx-seg-btn--active');
         } else if (item.classList.contains('thd')) {
           btn.classList.add('ehx-seg-btn--disabled');
@@ -460,7 +809,7 @@ function buildToolbar(
             item.click();
           });
         }
-        btn.textContent = item.textContent?.trim() ?? '';
+        btn.textContent = label;
         track.appendChild(btn);
       }
 
@@ -480,6 +829,7 @@ export function mountGalleryHero(): () => void {
 
   const hidden: Array<{ node: HTMLElement; prevDisplay: string }> = [];
   const observers: MutationObserver[] = [];
+  const cleanups: Array<() => void> = [];
 
   const hideLegacy = (node: HTMLElement) => {
     hidden.push({ node, prevDisplay: node.style.display });
@@ -489,7 +839,7 @@ export function mountGalleryHero(): () => void {
 
   hideLegacy(legacyGm);
 
-  const hero = buildHero(legacyGm, observers);
+  const hero = buildHero(legacyGm, observers, cleanups);
 
   let toolbar: HTMLElement | null = null;
   const topGtb = document.querySelector<HTMLElement>('div.gtb');
@@ -505,6 +855,11 @@ export function mountGalleryHero(): () => void {
   }
 
   return () => {
+    for (const fn of cleanups) {
+      fn();
+    }
+    cleanups.length = 0;
+
     for (const observer of observers) {
       observer.disconnect();
     }

@@ -222,6 +222,24 @@ function unmountRecord(
   record.mounted = false;
 }
 
+export function unmountNonPersistent(pageOverride?: PageType): void {
+  const site = detectSite();
+  const page = pageOverride ?? detectPage();
+  for (let i = orderedIds.length - 1; i >= 0; i -= 1) {
+    const id = orderedIds[i];
+    if (!id) continue;
+    const record = records.get(id);
+    if (!record || !record.mounted || record.module.persistent) continue;
+    unmountRecord(record, site, page);
+  }
+}
+
+export function remountForSoftNav(pageOverride?: PageType): void {
+  unmountNonPersistent(pageOverride);
+  syncMounts(pageOverride);
+  refreshMenuCommands();
+}
+
 export function setModuleEnabled(id: string, enabled: boolean): void {
   const record = records.get(id);
   if (!record || record.module.locked) return;

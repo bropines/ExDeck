@@ -8,6 +8,8 @@ export interface TagBookmark {
   readonly ns: string;
   readonly tn: string;
   readonly addedAt: number;
+  readonly operator?: '' | '-' | '~';
+  readonly qualifier?: string;
 }
 
 function normalizeNs(ns: string): string {
@@ -16,6 +18,10 @@ function normalizeNs(ns: string): string {
 
 function normalizeTn(tn: string): string {
   return tn.trim().toLowerCase();
+}
+
+function normalizeOp(op: unknown): '' | '-' | '~' {
+  return op === '-' || op === '~' ? op : '';
 }
 
 function bookmarkKey(ns: string, tn: string): string {
@@ -35,17 +41,28 @@ export function listBookmarks(): TagBookmark[] {
 
   for (const entry of raw) {
     if (!entry || typeof entry !== 'object') continue;
-    const rec = entry as { ns?: unknown; tn?: unknown; addedAt?: unknown };
+    const rec = entry as {
+      ns?: unknown;
+      tn?: unknown;
+      addedAt?: unknown;
+      operator?: unknown;
+      qualifier?: unknown;
+    };
     if (typeof rec.tn !== 'string' || rec.tn.trim().length === 0) continue;
     const ns = typeof rec.ns === 'string' ? normalizeNs(rec.ns) : '';
     const tn = normalizeTn(rec.tn);
     const key = bookmarkKey(ns, tn);
     if (seen.has(key)) continue;
     seen.add(key);
+    const operator = normalizeOp(rec.operator);
+    const qualifier =
+      typeof rec.qualifier === 'string' ? rec.qualifier.trim().toLowerCase() : '';
     result.push({
       ns,
       tn,
       addedAt: typeof rec.addedAt === 'number' ? rec.addedAt : 0,
+      ...(operator ? { operator } : {}),
+      ...(qualifier ? { qualifier } : {}),
     });
     if (result.length >= MAX_BOOKMARKS) break;
   }
@@ -58,7 +75,11 @@ export function isBookmarked(ns: string, tn: string): boolean {
   return listBookmarks().some((b) => bookmarkKey(b.ns, b.tn) === target);
 }
 
-export function toggleBookmark(ns: string, tn: string): boolean {
+export function toggleBookmark(
+  ns: string,
+  tn: string,
+  meta?: { operator?: '' | '-' | '~'; qualifier?: string },
+): boolean {
   const cleanNs = normalizeNs(ns);
   const cleanTn = normalizeTn(tn);
   if (!cleanTn) return false;
@@ -73,8 +94,16 @@ export function toggleBookmark(ns: string, tn: string): boolean {
     return false;
   }
 
+  const operator = normalizeOp(meta?.operator);
+  const qualifier = meta?.qualifier?.trim().toLowerCase() ?? '';
   const next: TagBookmark[] = [
-    { ns: cleanNs, tn: cleanTn, addedAt: Date.now() },
+    {
+      ns: cleanNs,
+      tn: cleanTn,
+      addedAt: Date.now(),
+      ...(operator ? { operator } : {}),
+      ...(qualifier ? { qualifier } : {}),
+    },
     ...existing,
   ].slice(0, MAX_BOOKMARKS);
 
@@ -106,7 +135,12 @@ export function moveBookmark(index: number, delta: -1 | 1): TagBookmark[] {
 }
 
 export function exportBookmarksJson(): string {
-  const exported = listBookmarks().map(({ ns, tn }) => ({ ns, tn }));
+  const exported = listBookmarks().map(({ ns, tn, operator, qualifier }) => ({
+    ns,
+    tn,
+    ...(operator ? { operator } : {}),
+    ...(qualifier ? { qualifier } : {}),
+  }));
   return JSON.stringify(exported, null, 2);
 }
 

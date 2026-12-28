@@ -39,6 +39,7 @@ export interface EhxModule {
   readonly sites?: readonly SiteId[];
   readonly defaultEnabled: boolean;
   readonly locked?: boolean;
+  readonly persistent?: boolean;
   readonly requires?: readonly string[];
   readonly after?: readonly string[];
   readonly styles?: string | (() => string);

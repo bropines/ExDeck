@@ -6,6 +6,13 @@ import {
   shouldHideComment,
   splitTextWithUrls,
 } from '../src/modules/enhancer/helpers';
+import { DEFAULT_ENHANCER_SETTINGS } from '../src/modules/enhancer/settings';
+import {
+  buildTagSearchUrl,
+  extractTagFromElement,
+  formatTagCopyText,
+} from '../src/modules/enhancer/tagActions';
+import { extractTorrentDownloadFromDoc } from '../src/modules/enhancer/torrentTable';
 
 describe('extractMagnetFromUrl', () => {
   test('extracts 40-char hex infohash from .torrent URL and lowercases it', () => {
@@ -144,5 +151,95 @@ describe('buildCrossDomainUrl', () => {
     expect(buildCrossDomainUrl('not a url', 'ehentai')).toBe(
       'https://e-hentai.org/',
     );
+  });
+});
+
+describe('torrentTable helpers & defaults', () => {
+  test('torrentTableActions defaults to true', () => {
+    expect(DEFAULT_ENHANCER_SETTINGS.torrentTableActions).toBe(true);
+  });
+
+  test('extractTorrentDownloadFromDoc matches preferred title and extracts magnet', () => {
+    const hashA = '0123456789abcdef0123456789abcdef01234567';
+    const hashB = 'fedcba9876543210fedcba9876543210fedcba98';
+    const makeAnchor = (href: string, text: string) => ({
+      getAttribute: (name: string) => (name === 'href' ? href : null),
+      textContent: text,
+    });
+    const doc = {
+      querySelectorAll: (sel: string) =>
+        sel === '#torrentinfo table a[href]'
+          ? [
+              makeAnchor(`https://ehtracker.org/get/1/${hashA}.torrent`, 'First Release.zip'),
+              makeAnchor(`https://ehtracker.org/get/2/${hashB}.torrent`, 'Target Archive.zip'),
+            ]
+          : [],
+    } as unknown as Document;
+
+    expect(
+      extractTorrentDownloadFromDoc(
+        doc,
+        'https://exhentai.org/gallerytorrents.php?gid=1',
+        'Target Archive.zip',
+      ),
+    ).toEqual({
+      downloadUrl: `https://ehtracker.org/get/2/${hashB}.torrent`,
+      magnet: `magnet:?xt=urn:btih:${hashB}`,
+    });
+
+    expect(
+      extractTorrentDownloadFromDoc(doc, 'https://exhentai.org/gallerytorrents.php?gid=1'),
+    ).toEqual({
+      downloadUrl: `https://ehtracker.org/get/1/${hashA}.torrent`,
+      magnet: `magnet:?xt=urn:btih:${hashA}`,
+    });
+  });
+
+  test('extractTorrentDownloadFromDoc returns null when empty or non-http', () => {
+    const emptyDoc = { querySelectorAll: () => [] } as unknown as Document;
+    expect(
+      extractTorrentDownloadFromDoc(emptyDoc, 'https://exhentai.org/'),
+    ).toBeNull();
+  });
+});
+
+describe('tagActions helpers', () => {
+  test('formatTagCopyText quotes multi-word tags and preserves namespace', () => {
+    expect(formatTagCopyText({ ns: 'female', name: 'mind control' })).toBe(
+      'female:"mind control$"',
+    );
+    expect(formatTagCopyText({ ns: 'artist', name: 'rim' })).toBe('artist:rim$');
+    expect(formatTagCopyText({ ns: '', name: 'full color' })).toBe('"full color$"');
+  });
+
+  test('buildTagSearchUrl encodes tag names cleanly', () => {
+    expect(
+      buildTagSearchUrl({ ns: 'female', name: 'mind control' }, 'https://exhentai.org'),
+    ).toBe('https://exhentai.org/tag/female:mind+control');
+    expect(
+      buildTagSearchUrl({ ns: 'artist', name: 'rim' }, 'https://exhentai.org/'),
+    ).toBe('https://exhentai.org/tag/artist:rim');
+  });
+
+  test('extractTagFromElement parses title and id fallbacks', () => {
+    const fromTitle = {
+      getAttribute: (name: string) => (name === 'title' ? 'female:mind control' : null),
+      textContent: 'mind control',
+    } as unknown as Element;
+    expect(extractTagFromElement(fromTitle)).toEqual({
+      ns: 'female',
+      name: 'mind control',
+      raw: 'female:mind control',
+    });
+
+    const fromId = {
+      getAttribute: (name: string) => (name === 'id' ? 'td_language:english' : null),
+      textContent: 'english',
+    } as unknown as Element;
+    expect(extractTagFromElement(fromId)).toEqual({
+      ns: 'language',
+      name: 'english',
+      raw: 'language:english',
+    });
   });
 });

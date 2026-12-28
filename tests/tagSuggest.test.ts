@@ -466,15 +466,18 @@ describe('fetchTagSuggestions error handling, caching & settings', () => {
     expect(loadTagSuggestSettings()).toEqual({
       showChips: true,
       cacheTtlDays: 1,
+      colors: {},
     });
 
     expect(saveTagSuggestSettings({ showChips: false, cacheTtlDays: 7 })).toEqual({
       showChips: false,
       cacheTtlDays: 7,
+      colors: {},
     });
     expect(loadTagSuggestSettings()).toEqual({
       showChips: false,
       cacheTtlDays: 7,
+      colors: {},
     });
   });
 

@@ -7,13 +7,15 @@ import { queuedRequest } from '@/core/queue';
 import { readModuleSetting, writeModuleSetting } from '@/core/storage';
 import type { EhxModule, ModuleContext } from '@/core/types';
 import { t } from '@/i18n';
-import { addKitStyles, button, el, getKitRoot, toast } from '@/ui/kit';
+import { addKitStyles, button, el, getKitRoot, svgEl, toast } from '@/ui/kit';
 import { mountComments } from './comments';
 import { buildCrossDomainUrl } from './helpers';
 import { mountHoverPreview } from './hoverPreview';
 import { mountMpv } from './mpv';
 import { mountPopups } from './popups';
 import { mountQuickFav } from './quickFav';
+import { mountTagActions } from './tagActions';
+import { mountTorrentTable } from './torrentTable';
 import { ENHANCER_MODULE_ID, loadEnhancerSettings } from './settings';
 
 export {
@@ -56,9 +58,13 @@ const JUMP_CSS = `
 }
 
 .__P__-enh-jump-btn {
-  min-width: 34px;
-  height: 28px;
-  padding: 0 7px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
@@ -157,17 +163,32 @@ function mountEnhancer(ctx: ModuleContext): () => void {
     cleanups.push(mountQuickFav());
   }
 
-  // 2. Better in-page popups & magnet buttons
+  // 2. Better in-page popups & magnet buttons (all pages)
   let rebindPopups: (() => void) | null = null;
-  if (
-    (settings.betterPopups || settings.copyMagnet || settings.quickSingleTorrent) &&
-    (ctx.page === 'galleryDetail' ||
-      ctx.page === 'galleryList' ||
-      ctx.page === 'favorites')
-  ) {
+  if (settings.betterPopups || settings.copyMagnet || settings.quickSingleTorrent) {
     const popups = mountPopups(ctx.page, settings);
     rebindPopups = popups.bindCards;
     cleanups.push(popups.cleanup);
+  }
+
+  // 2b. Inline Download / Magnet buttons in /torrents.php table
+  let rebindTorrentTable: (() => void) | null = null;
+  if (ctx.page === 'torrents' && location.pathname.startsWith('/torrents.php')) {
+    const tt = mountTorrentTable(settings);
+    rebindTorrentTable = tt.apply;
+    cleanups.push(tt.cleanup);
+  }
+
+  // 2c. Clickable tags + inline copy button & right-click copy on lists/galleries
+  let rebindTagActions: (() => void) | null = null;
+  if (
+    ctx.page === 'galleryList' ||
+    ctx.page === 'favorites' ||
+    ctx.page === 'galleryDetail'
+  ) {
+    const ta = mountTagActions(ctx.page);
+    rebindTagActions = ta.apply;
+    cleanups.push(ta.cleanup);
   }
 
   // 3. Thumbnail hover preview
@@ -229,10 +250,12 @@ function mountEnhancer(ctx: ModuleContext): () => void {
   if (settings.improvedNavBar) {
     const nb = document.getElementById('nb');
     if (nb) {
+      nb.querySelectorAll(`[${NAV_ATTR}="1"]`).forEach((n) => n.remove());
       const added: HTMLElement[] = [];
       const addNavLink = (label: string, href: string, external = false) => {
         const wrapper = document.createElement('div');
         wrapper.setAttribute(NAV_ATTR, '1');
+        wrapper.setAttribute('data-ehx-nav-ext', '1');
         const a = document.createElement('a');
         a.href = href;
         a.textContent = label;
@@ -271,8 +294,44 @@ function mountEnhancer(ctx: ModuleContext): () => void {
     addKitStyles(JUMP_STYLE_ID, JUMP_CSS);
     const root = getKitRoot();
 
+    const topIcon = svgEl(
+      'svg',
+      {
+        width: 14,
+        height: 14,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': 2.2,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        'aria-hidden': 'true',
+      },
+      [
+        svgEl('path', { d: 'M12 19V5' }),
+        svgEl('path', { d: 'm5 12 7-7 7 7' }),
+      ],
+    );
+    const bottomIcon = svgEl(
+      'svg',
+      {
+        width: 14,
+        height: 14,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': 2.2,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        'aria-hidden': 'true',
+      },
+      [
+        svgEl('path', { d: 'M12 5v14' }),
+        svgEl('path', { d: 'm19 12-7 7-7-7' }),
+      ],
+    );
     const topBtn = button({
-      label: t('ap.top'),
+      label: '',
       variant: 'secondary',
       size: 'sm',
       className: 'ehx-enh-jump-btn',
@@ -281,8 +340,10 @@ function mountEnhancer(ctx: ModuleContext): () => void {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
     });
+    topBtn.title = t('ap.top');
+    topBtn.appendChild(topIcon);
     const bottomBtn = button({
-      label: t('ap.bottom'),
+      label: '',
       variant: 'secondary',
       size: 'sm',
       className: 'ehx-enh-jump-btn',
@@ -295,6 +356,8 @@ function mountEnhancer(ctx: ModuleContext): () => void {
         window.scrollTo({ top: maxY, behavior: 'smooth' });
       },
     });
+    bottomBtn.title = t('ap.bottom');
+    bottomBtn.appendChild(bottomIcon);
 
     const stack = el('div', { className: 'ehx-enh-jump' }, [topBtn, bottomBtn]);
     root.appendChild(stack);
@@ -417,26 +480,25 @@ function mountEnhancer(ctx: ModuleContext): () => void {
     });
   }
 
-  // 11. Alt+click tag search on #taglist
+  // 11. Alt+click tag search on #taglist and .ehx-hero-tag
   if (settings.galleryTagSearch && ctx.page === 'galleryDetail') {
-    const taglist = document.getElementById('taglist');
-    if (taglist) {
-      const onTagClick = (e: MouseEvent) => {
-        if (!e.altKey || e.button !== 0) return;
-        const target = e.target as Element | null;
-        const anchor = target?.closest<HTMLAnchorElement>('a');
-        if (!anchor) return;
-        const query = extractTagQueryFromAnchor(anchor);
-        if (!query) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        location.href = `${location.origin}/?f_search=${encodeURIComponent(query)}`;
-      };
-      taglist.addEventListener('click', onTagClick, true);
-      cleanups.push(() => {
-        taglist.removeEventListener('click', onTagClick, true);
-      });
-    }
+    const onTagClick = (e: MouseEvent) => {
+      if (!e.altKey || e.button !== 0) return;
+      const target = e.target as Element | null;
+      const anchor = target?.closest<HTMLAnchorElement>(
+        '#taglist a, .ehx-hero-tag',
+      );
+      if (!anchor) return;
+      const query = extractTagQueryFromAnchor(anchor);
+      if (!query) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      location.href = `${location.origin}/?f_search=${encodeURIComponent(query)}`;
+    };
+    document.addEventListener('click', onTagClick, true);
+    cleanups.push(() => {
+      document.removeEventListener('click', onTagClick, true);
+    });
   }
 
   // 12. Daily Dawn reward silent fetch (once per UTC day)
@@ -465,12 +527,14 @@ function mountEnhancer(ctx: ModuleContext): () => void {
   // 13. Re-bind dynamic elements when autopager appends a page
   const onPageAppended = () => {
     rebindPopups?.();
+    rebindTorrentTable?.();
+    rebindTagActions?.();
     applyOpenInNewTab();
     refreshCards();
   };
-  document.addEventListener('ehx:page-appended', onPageAppended);
+  window.addEventListener('ehx:page-appended', onPageAppended);
   cleanups.push(() => {
-    document.removeEventListener('ehx:page-appended', onPageAppended);
+    window.removeEventListener('ehx:page-appended', onPageAppended);
   });
 
   return () => {

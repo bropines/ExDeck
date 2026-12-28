@@ -17,7 +17,12 @@ import {
   setRateLimitProfile,
   triggerRateLimitCooldown,
 } from '../src/core/queue';
-import { detectPage, detectSite, isAllowedOriginUrl } from '../src/core/router';
+import {
+  detectPage,
+  detectSite,
+  isAllowedOriginUrl,
+  isPopupPage,
+} from '../src/core/router';
 import { isNewerVersion } from '../src/core/updater';
 import { sortModuleIds } from '../src/core/registry';
 import type { EhxModule } from '../src/core/types';
@@ -106,6 +111,11 @@ describe('router, updater, and registry', () => {
     ).toBe('galleryDetail');
     expect(isAllowedOriginUrl('https://exhentai.org/')).toBe(true);
     expect(isAllowedOriginUrl('https://evil.example/')).toBe(false);
+    expect(isPopupPage({ pathname: '/gallerypopups.php' })).toBe(true);
+    expect(isPopupPage({ pathname: '/gallerytorrents.php' })).toBe(true);
+    expect(isPopupPage({ pathname: '/archiver.php' })).toBe(true);
+    expect(isPopupPage({ pathname: '/torrents.php' })).toBe(false);
+    expect(isPopupPage({ pathname: '/g/12345/abcdef1234/' })).toBe(false);
   });
 
   test('compares semver versions', () => {

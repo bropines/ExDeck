@@ -186,6 +186,14 @@ export async function applyAuthCookies(state: AuthState): Promise<string[]> {
         ok,
       })),
     );
+    if (name === 'ipb_member_id' || name === 'ipb_pass_hash') {
+      tasks.push(
+        setCookieForDomain(name, value, '.e-hentai.org').then((ok) => ({
+          key: `eh:${name}`,
+          ok,
+        })),
+      );
+    }
   }
 
   const results = await Promise.all(tasks);

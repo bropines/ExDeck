@@ -3,6 +3,7 @@ import { gmCopy } from '@/core/gm';
 import { parseHtmlDoc, queuedRequest } from '@/core/queue';
 import type { PageType } from '@/core/types';
 import { t } from '@/i18n';
+import { markDownloaded } from '@/modules/tracker/store';
 import {
   addKitStyles,
   button,
@@ -94,6 +95,139 @@ const POPUPS_SHADOW_CSS = `
   font-size: 12px;
   color: var(--__P__-muted-foreground);
 }
+
+.__P__-pop-iframe {
+  width: 100%;
+  height: 480px;
+  border: 1px solid var(--__P__-border);
+  border-radius: var(--__P__-radius);
+  background: var(--__P__-background);
+  box-sizing: border-box;
+}
+
+.__P__-pop-frame-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.__P__-pop-subtitle {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--__P__-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.__P__-pop-torrent-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--__P__-foreground);
+  overflow-wrap: anywhere;
+}
+
+.__P__-pop-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
+.__P__-pop-stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: calc(var(--__P__-radius) - 2px);
+  border: 1px solid var(--__P__-border);
+  background: var(--__P__-background);
+}
+
+.__P__-pop-stat-k {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--__P__-muted-foreground);
+}
+
+.__P__-pop-stat-v {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--__P__-foreground);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.__P__-pop-seed--ok {
+  color: #4ade80;
+}
+
+.__P__-pop-seed--zero {
+  color: var(--__P__-muted-foreground);
+}
+
+.__P__-pop-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.__P__-pop-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--__P__-border);
+  background: var(--__P__-background);
+  font-size: 11px;
+  color: var(--__P__-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.__P__-pop-pill strong {
+  color: var(--__P__-foreground);
+  font-weight: 600;
+}
+
+.__P__-pop-pill.--ok strong {
+  color: #4ade80;
+}
+
+.__P__-pop-note {
+  padding: 8px 10px;
+  border-left: 3px solid var(--__P__-primary);
+  border-radius: 0 calc(var(--__P__-radius) - 2px) calc(var(--__P__-radius) - 2px) 0;
+  background: var(--__P__-background);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--__P__-foreground);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.__P__-pop-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--__P__-muted-foreground);
+}
+
+.__P__-pop-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--__P__-border);
+}
 `;
 
 const POPUPS_LIGHT_CSS = `
@@ -165,35 +299,263 @@ function triggerDownload(url: string): void {
   a.remove();
 }
 
+function extractPreferredTorrentUrl(anchor: HTMLAnchorElement): string | null {
+  const onclick = anchor.getAttribute('onclick') ?? '';
+  const match = onclick.match(/document\.location\s*=\s*['"]([^'"]+)['"]/);
+  if (match?.[1]) {
+    const fromOnclick = resolveSameOriginUrl(match[1]);
+    if (fromOnclick) return fromOnclick;
+  }
+  return resolveSameOriginUrl(anchor.getAttribute('href') ?? '');
+}
+
+function parseGalleryParams(sourceUrl: string): { gid: string | null; token: string | null; baseUrl: string | null } {
+  try {
+    const parsed = new URL(sourceUrl, location.href);
+    const gid = parsed.searchParams.get('gid');
+    const token = parsed.searchParams.get('t');
+    if (gid && token) {
+      return {
+        gid,
+        token,
+        baseUrl: `${parsed.origin}/gallerytorrents.php?gid=${encodeURIComponent(gid)}&t=${encodeURIComponent(token)}`,
+      };
+    }
+  } catch {
+    // Ignore invalid URL
+  }
+  return { gid: null, token: null, baseUrl: null };
+}
+
+function buildStatCell(label: string, value: string, tone?: 'ok' | 'zero'): HTMLElement {
+  const cls =
+    tone === 'ok'
+      ? 'ehx-pop-stat-v ehx-pop-seed--ok'
+      : tone === 'zero'
+        ? 'ehx-pop-stat-v ehx-pop-seed--zero'
+        : 'ehx-pop-stat-v';
+  return el('div', { className: 'ehx-pop-stat-cell' }, [
+    el('span', { className: 'ehx-pop-stat-k', textContent: label }),
+    el('span', { className: cls, textContent: value, title: value }),
+  ]);
+}
+
+function buildStatPill(label: string, value: string, ok?: boolean): HTMLElement {
+  return el('span', { className: ok ? 'ehx-pop-pill --ok' : 'ehx-pop-pill' }, [
+    el('span', { textContent: label }),
+    el('strong', { textContent: value }),
+  ]);
+}
+
 function buildTorrentsContent(
   doc: Document,
   copyMagnet: boolean,
+  sourceUrl: string,
+  onNavigate?: (nextUrl: string) => void,
 ): HTMLElement {
-  const tables = Array.from(doc.querySelectorAll('#torrentinfo table'));
   const list = el('div', { className: 'ehx-pop-list' });
+  const pageKey = extractGidToken(location.href)?.key ?? null;
+  const gParams = parseGalleryParams(sourceUrl);
+  const dlKey = gParams.gid && gParams.token ? `${gParams.gid}:${gParams.token}` : pageKey;
+  const markDl = () => {
+    if (dlKey) markDownloaded(dlKey);
+  };
 
-  for (const table of tables) {
-    const link = table.querySelector<HTMLAnchorElement>('a[href]');
-    const rawHref = link?.getAttribute('href') ?? '';
-    const href = resolveSameOriginUrl(rawHref);
-    const title = link?.textContent?.trim() || rawHref || 'Torrent';
+  // Case 1: Single-Torrent Detail View (#ett table)
+  const ettTable = doc.querySelector<HTMLTableElement>('#ett');
+  if (ettTable) {
+    const titleText =
+      doc.querySelector('#torrentinfo h1')?.textContent?.trim() || 'Torrent';
 
-    const metaParts: string[] = [];
-    for (const td of Array.from(table.querySelectorAll('td'))) {
-      if (td.querySelector('a')) continue;
-      const text = td.textContent?.replace(/\s+/g, ' ').trim();
-      if (text) metaParts.push(text);
+    const stats = new Map<string, string>();
+    for (const row of Array.from(ettTable.querySelectorAll('tr'))) {
+      const cells = Array.from(row.querySelectorAll('td'));
+      for (let i = 0; i + 1 < cells.length; i += 2) {
+        const k = cells[i]?.textContent?.replace(/:\s*$/, '').trim().toLowerCase() ?? '';
+        const v = cells[i + 1]?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+        if (k && v) stats.set(k, v);
+      }
     }
+
+    const dlAnchors = Array.from(
+      doc.querySelectorAll<HTMLAnchorElement>('#torrentinfo a[href*=".torrent"]'),
+    );
+    let personalizedUrl: string | null = null;
+    let redistributableUrl: string | null = null;
+    for (const a of dlAnchors) {
+      const text = (a.textContent ?? '').toLowerCase();
+      const rawHref = resolveSameOriginUrl(a.getAttribute('href') ?? '');
+      const prefUrl = extractPreferredTorrentUrl(a);
+      if (text.includes('redistributable')) {
+        if (!redistributableUrl) redistributableUrl = rawHref || prefUrl;
+      } else if (text.includes('personalized')) {
+        if (!personalizedUrl) personalizedUrl = prefUrl || rawHref;
+      } else if (!personalizedUrl) {
+        personalizedUrl = prefUrl || rawHref;
+      } else if (!redistributableUrl) {
+        redistributableUrl = rawHref || prefUrl;
+      }
+    }
+
+    const primaryUrl = personalizedUrl || redistributableUrl;
+    const magnet =
+      (primaryUrl ? extractMagnetFromUrl(primaryUrl) : null) ||
+      (redistributableUrl ? extractMagnetFromUrl(redistributableUrl) : null);
+
+    const seedsVal = stats.get('seeds') ?? '0';
+    const seedsNum = Number.parseInt(seedsVal, 10) || 0;
+
+    const cardChildren: Array<Node | null> = [
+      el('div', { className: 'ehx-pop-torrent-name', textContent: titleText }),
+      el('div', { className: 'ehx-pop-stat-grid' }, [
+        buildStatCell('Size', stats.get('size') ?? '—'),
+        buildStatCell('Seeds', seedsVal, seedsNum > 0 ? 'ok' : 'zero'),
+        buildStatCell('DLers', stats.get('dlers') ?? '0'),
+        buildStatCell('Posted', stats.get('posted') ?? '—'),
+        buildStatCell('Uploader', stats.get('uploader') ?? '—'),
+        buildStatCell('Completes', stats.get('completes') ?? '0'),
+      ]),
+    ];
+
+    const commentText = doc.querySelector('#etd')?.textContent?.trim() ?? '';
+    if (commentText && !/^no comments were given/i.test(commentText)) {
+      cardChildren.push(el('div', { className: 'ehx-pop-note', textContent: commentText }));
+    }
+
+    const actions = el('div', { className: 'ehx-pop-actions' });
+    if (primaryUrl) {
+      actions.appendChild(
+        button({
+          label: 'Download .torrent',
+          href: primaryUrl,
+          target: '_blank',
+          variant: 'default',
+          size: 'sm',
+          onClick: markDl,
+        }),
+      );
+    }
+    if (redistributableUrl && redistributableUrl !== primaryUrl) {
+      actions.appendChild(
+        button({
+          label: 'Redistributable',
+          href: redistributableUrl,
+          target: '_blank',
+          variant: 'outline',
+          size: 'sm',
+          onClick: markDl,
+        }),
+      );
+    }
+    if (copyMagnet && magnet) {
+      actions.appendChild(
+        copyButton({
+          text: magnet,
+          label: t('enh.magnet'),
+          copiedLabel: t('common.copied'),
+          variant: 'outline',
+          size: 'sm',
+          write: copyText,
+        }),
+      );
+    }
+    cardChildren.push(actions);
+
+    if (redistributableUrl && redistributableUrl !== primaryUrl) {
+      cardChildren.push(
+        el('p', {
+          className: 'ehx-pop-hint',
+          textContent: 'Personalized tracks your stats · Redistributable is shareable',
+        }),
+      );
+    }
+
+    if (gParams.baseUrl || (gParams.gid && gParams.token)) {
+      const footer = el('div', { className: 'ehx-pop-footer-links' });
+      if (gParams.baseUrl && onNavigate) {
+        footer.appendChild(
+          button({
+            label: 'All gallery torrents',
+            variant: 'ghost',
+            size: 'sm',
+            onClick: () => onNavigate(gParams.baseUrl!),
+          }),
+        );
+      } else {
+        footer.appendChild(el('span'));
+      }
+      if (gParams.gid && gParams.token) {
+        footer.appendChild(
+          button({
+            label: 'Open gallery ↗',
+            href: `${location.origin}/g/${gParams.gid}/${gParams.token}/`,
+            target: '_blank',
+            variant: 'ghost',
+            size: 'sm',
+          }),
+        );
+      }
+      cardChildren.push(footer);
+    }
+
+    list.appendChild(el('div', { className: 'ehx-pop-card' }, cardChildren));
+    return list;
+  }
+
+  // Case 2: Gallery Torrents List View (multiple torrent forms inside #torrentinfo)
+  const heading = doc.querySelector('#torrentinfo h1')?.textContent?.trim();
+  if (heading) {
+    list.appendChild(el('p', { className: 'ehx-pop-subtitle', textContent: heading }));
+  }
+
+  const forms = Array.from(doc.querySelectorAll<HTMLElement>('#torrentinfo form')).filter((f) =>
+    f.querySelector('table a[href]'),
+  );
+  const blocks: HTMLElement[] =
+    forms.length > 0
+      ? forms
+      : Array.from(doc.querySelectorAll<HTMLElement>('#torrentinfo table'));
+
+  for (const block of blocks) {
+    const link =
+      block.querySelector<HTMLAnchorElement>('a[href*=".torrent"]') ??
+      block.querySelector<HTMLAnchorElement>('a[href]');
+    if (!link) continue;
+
+    const href = extractPreferredTorrentUrl(link);
+    const title = link.textContent?.trim() || 'Torrent';
+    const gtid =
+      block.querySelector<HTMLInputElement>('input[name="gtid"]')?.value?.trim() ?? '';
+
+    const fullText = block.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const pick = (re: RegExp): string | null => fullText.match(re)?.[1]?.trim() ?? null;
+    const size = pick(/Size:\s*([0-9.]+\s*[KMGT]?i?B)/i);
+    const seeds = pick(/Seeds:\s*(\d+)/i);
+    const peers = pick(/Peers:\s*(\d+)/i);
+    const dls = pick(/Downloads:\s*(\d+)/i);
+    const posted = pick(/Posted:\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/i);
+    const uploader = pick(/Uploader:\s*(\S+)/i);
+
+    const pills = el('div', { className: 'ehx-pop-pills' });
+    if (size) pills.appendChild(buildStatPill('Size', size));
+    if (seeds !== null) {
+      pills.appendChild(buildStatPill('Seeds', seeds, (Number.parseInt(seeds, 10) || 0) > 0));
+    }
+    if (peers !== null) pills.appendChild(buildStatPill('Peers', peers));
+    if (dls !== null) pills.appendChild(buildStatPill('DLs', dls));
+    if (uploader) pills.appendChild(buildStatPill('By', uploader));
+    if (posted) pills.appendChild(buildStatPill('Posted', posted));
 
     const actions = el('div', { className: 'ehx-pop-actions' });
     if (href) {
       actions.appendChild(
         button({
-          label: t('enh.torrents'),
+          label: 'Download .torrent',
           href,
           target: '_blank',
           variant: 'default',
           size: 'sm',
+          onClick: markDl,
         }),
       );
       if (copyMagnet) {
@@ -212,6 +574,17 @@ function buildTorrentsContent(
         }
       }
     }
+    if (gtid && gParams.baseUrl && onNavigate) {
+      const detailUrl = `${gParams.baseUrl}&gtid=${encodeURIComponent(gtid)}`;
+      actions.appendChild(
+        button({
+          label: 'Details',
+          variant: 'ghost',
+          size: 'sm',
+          onClick: () => onNavigate(detailUrl),
+        }),
+      );
+    }
 
     const titleNode = href
       ? el('a', {
@@ -220,23 +593,20 @@ function buildTorrentsContent(
           rel: 'noopener noreferrer',
           className: 'ehx-pop-title',
           textContent: title,
+          onclick: markDl,
         })
       : el('div', { className: 'ehx-pop-title', textContent: title });
 
     list.appendChild(
       el('div', { className: 'ehx-pop-card' }, [
         titleNode,
-        metaParts.length > 0
-          ? el('div', { className: 'ehx-pop-meta' }, [
-              ...metaParts.map((part) => el('span', { textContent: part })),
-            ])
-          : null,
+        pills.childNodes.length > 0 ? pills : null,
         actions,
       ]),
     );
   }
 
-  if (list.children.length === 0) {
+  if (list.querySelectorAll('.ehx-pop-card').length === 0) {
     const emptyText =
       doc.querySelector('#torrentinfo')?.textContent?.trim() ||
       t('tracker.emptyTitle');
@@ -260,7 +630,16 @@ function buildArchiveContent(
     return container;
   }
 
+  const archiveKey =
+    extractGidToken(sourceUrl)?.key ?? extractGidToken(location.href)?.key ?? null;
+  const markArchiveDl = () => {
+    if (archiveKey) markDownloaded(archiveKey);
+  };
+  const isActiveFreeText = (txt: string): boolean =>
+    /click here to start downloading|already|free|continue/i.test(txt);
+
   const submitForm = async (form: HTMLFormElement, submitName: string, submitValue: string) => {
+    markArchiveDl();
     const action = resolveSameOriginUrl(form.getAttribute('action') || sourceUrl) ?? sourceUrl;
     const data = new URLSearchParams();
     for (const inputEl of Array.from(form.querySelectorAll<HTMLInputElement>('input'))) {
@@ -304,6 +683,7 @@ function buildArchiveContent(
             target: '_blank',
             variant: 'default',
             size: 'sm',
+            onClick: markArchiveDl,
           }),
         );
         continue;
@@ -380,8 +760,9 @@ function buildArchiveContent(
         label,
         href,
         target: '_blank',
-        variant: 'outline',
+        variant: isActiveFreeText(label) ? 'default' : 'outline',
         size: 'sm',
+        onClick: markArchiveDl,
       }),
     );
   }
@@ -442,36 +823,81 @@ export function mountPopups(
       handle.body.replaceChildren(node);
     };
 
-    try {
-      const res = await queuedRequest({ url, priority: 10 });
-      if (!handle.isOpen()) return;
-      const doc = parseHtmlDoc(res.text);
-      if (kind === 'torrents') {
-        setBody(buildTorrentsContent(doc, settings.copyMagnet));
-      } else {
-        setBody(buildArchiveContent(doc, res.finalUrl || url, setBody));
-      }
-    } catch {
-      if (!handle.isOpen()) return;
+    const loadUrl = async (targetUrl: string) => {
       setBody(
-        el('p', {
-          className: 'ehx-pop-muted',
-          textContent: t('auth.msg.networkError'),
+        el('div', {
+          className: 'ehx-pop-loading',
+          textContent: t('ts.loading'),
         }),
       );
-    }
+      try {
+        const res = await queuedRequest({ url: targetUrl, priority: 10 });
+        if (!handle.isOpen()) return;
+        const doc = parseHtmlDoc(res.text);
+        const finalUrl = res.finalUrl || targetUrl;
+        if (kind === 'torrents') {
+          setBody(
+            buildTorrentsContent(doc, settings.copyMagnet, finalUrl, (nextUrl) => {
+              void loadUrl(nextUrl);
+            }),
+          );
+        } else {
+          setBody(buildArchiveContent(doc, finalUrl, setBody));
+        }
+      } catch {
+        if (!handle.isOpen()) return;
+        setBody(
+          el('p', {
+            className: 'ehx-pop-muted',
+            textContent: t('auth.msg.networkError'),
+          }),
+        );
+      }
+    };
+
+    await loadUrl(url);
   };
 
-  const onDetailClick = (e: MouseEvent) => {
+  const openIframeModal = (title: string, url: string) => {
+    openDialog?.close();
+    const iframe = document.createElement('iframe');
+    iframe.className = 'ehx-pop-iframe';
+    iframe.src = url;
+    iframe.setAttribute('loading', 'eager');
+    const footer = el('div', { className: 'ehx-pop-frame-footer' }, [
+      button({
+        label: 'Open in new tab',
+        href: url,
+        target: '_blank',
+        variant: 'outline',
+        size: 'sm',
+      }),
+    ]);
+    const wrap = el('div', { className: 'ehx-pop-list' }, [iframe, footer]);
+    const handle = dialog({
+      title,
+      size: 'lg',
+      content: wrap,
+    });
+    openDialog = handle;
+    handle.open();
+  };
+
+  const onPopupClick = (e: MouseEvent) => {
     if (e.button !== 0 || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) {
       return;
     }
     const target = e.target as Element | null;
-    const anchor = target?.closest<HTMLAnchorElement>('a[onclick*="popUp("]');
+    const anchor = target?.closest<HTMLAnchorElement>(
+      'a[onclick*="popUp("], a[href*="gallerytorrents.php"], a[href*="archiver.php"], a[href*="gallerypopups.php"]',
+    );
     if (!anchor) return;
+    if (anchor.closest('#ehx-root')) return;
 
-    const rawUrl = extractPopUpUrl(anchor.getAttribute('onclick'));
-    if (!rawUrl) return;
+    const rawUrl =
+      extractPopUpUrl(anchor.getAttribute('onclick')) ||
+      anchor.getAttribute('href');
+    if (!rawUrl || rawUrl === '#') return;
     const resolved = resolveSameOriginUrl(rawUrl);
     if (!resolved) return;
 
@@ -481,7 +907,11 @@ export function mountPopups(
 
     if (isTorrents) {
       const label = anchor.textContent?.trim() ?? '';
-      if (settings.quickSingleTorrent && /\(1\)\s*$/.test(label)) {
+      if (
+        page === 'galleryDetail' &&
+        settings.quickSingleTorrent &&
+        /\(1\)\s*$/.test(label)
+      ) {
         e.preventDefault();
         e.stopImmediatePropagation();
         void queuedRequest({ url: resolved, priority: 10 })
@@ -519,14 +949,27 @@ export function mountPopups(
     }
 
     if (isAddFav && settings.betterPopups) {
-      const info = extractGidToken(location.href);
-      if (!info) return;
+      let gid = 0;
+      let token = '';
+      try {
+        const parsed = new URL(resolved);
+        gid = Number.parseInt(parsed.searchParams.get('gid') ?? '', 10) || 0;
+        token = parsed.searchParams.get('t') ?? '';
+      } catch {
+        // Fallback below
+      }
+      if (!gid || !token) {
+        const info = extractGidToken(location.href);
+        if (!info) return;
+        gid = info.gid;
+        token = info.token;
+      }
       e.preventDefault();
       e.stopImmediatePropagation();
       openDialog?.close();
       openDialog = openQuickFavDialog({
-        gid: info.gid,
-        token: info.token,
+        gid,
+        token,
         onUpdated: (_favcat, catName) => {
           const link = document.getElementById('favoritelink');
           if (link) {
@@ -534,14 +977,20 @@ export function mountPopups(
           }
         },
       });
+      return;
+    }
+
+    // Any other popUp(...) link (expunge/rename/report/HentaiVerse/etc.)
+    if (settings.betterPopups && anchor.getAttribute('onclick')?.includes('popUp(')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const label = anchor.textContent?.trim() || 'ExHentai';
+      openIframeModal(label, resolved);
     }
   };
 
-  if (
-    page === 'galleryDetail' &&
-    (settings.betterPopups || settings.copyMagnet || settings.quickSingleTorrent)
-  ) {
-    document.addEventListener('click', onDetailClick, true);
+  if (settings.betterPopups || settings.copyMagnet || settings.quickSingleTorrent) {
+    document.addEventListener('click', onPopupClick, true);
   }
 
   const bindCards = () => {
@@ -599,7 +1048,7 @@ export function mountPopups(
   return {
     bindCards,
     cleanup: () => {
-      document.removeEventListener('click', onDetailClick, true);
+      document.removeEventListener('click', onPopupClick, true);
       openDialog?.close();
       openDialog = null;
       for (const btn of createdButtons) {

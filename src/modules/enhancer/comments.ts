@@ -1,4 +1,6 @@
+import { translateText } from '@/core/translate';
 import { t } from '@/i18n';
+import { loadReaderSettings } from '@/modules/reader/settings';
 import { badge, kitScope, type BadgeVariant } from '@/ui/kit';
 import {
   computeAlternativeRating,
@@ -57,7 +59,73 @@ export function mountComments(settings: EnhancerSettings): () => void {
   const linkReplacements: TextReplacement[] = [];
   const linkifiedRoots: Element[] = [];
   const hiddenComments: Array<{ node: HTMLElement; prevDisplay: string }> = [];
+  const injectedNodes: HTMLElement[] = [];
   let ratingScope: HTMLElement | null = null;
+
+  // 0. Per-comment Translate button (using Google + Yandex fallback)
+  const allComments = Array.from(document.querySelectorAll<HTMLElement>('.c1'));
+  for (const comment of allComments) {
+    const header = comment.querySelector<HTMLElement>('.c2');
+    const bodyEl = comment.querySelector<HTMLElement>('.c6');
+    if (!header || !bodyEl || header.querySelector('[data-ehx-cmt-tr="1"]')) {
+      continue;
+    }
+    const rawText = (bodyEl.innerText || bodyEl.textContent || '').trim();
+    if (!rawText) continue;
+
+    const trBtn = document.createElement('button');
+    trBtn.type = 'button';
+    trBtn.className = 'ehx-cmt-translate-btn';
+    trBtn.dataset.ehxCmtTr = '1';
+    trBtn.textContent = t('comment.translate');
+
+    let translatedBox: HTMLElement | null = null;
+    let busy = false;
+
+    trBtn.addEventListener('click', () => {
+      if (busy) return;
+      if (translatedBox) {
+        translatedBox.hidden = !translatedBox.hidden;
+        trBtn.textContent = translatedBox.hidden
+          ? t('comment.translate')
+          : t('comment.showOriginal');
+        return;
+      }
+
+      const targetLang = loadReaderSettings().lensTargetLang || 'ru';
+      busy = true;
+      trBtn.disabled = true;
+      trBtn.textContent = t('comment.translating');
+
+      void translateText(rawText, targetLang)
+        .then((translated) => {
+          const box = document.createElement('div');
+          box.className = 'ehx-cmt-translated';
+          const head = document.createElement('div');
+          head.className = 'ehx-cmt-translated-head';
+          head.textContent = `${t('comment.translatedTo')} ${targetLang.toUpperCase()}`;
+          const content = document.createElement('div');
+          content.textContent = translated;
+          box.append(head, content);
+          bodyEl.insertAdjacentElement('afterend', box);
+          translatedBox = box;
+          injectedNodes.push(box);
+          trBtn.textContent = t('comment.showOriginal');
+        })
+        .catch(() => {
+          trBtn.textContent = t('comment.translateError');
+        })
+        .finally(() => {
+          busy = false;
+          trBtn.disabled = false;
+        });
+    });
+
+    const anchor = header.querySelector('.c4') || header.querySelector('.c5');
+    if (anchor) header.insertBefore(trBtn, anchor);
+    else header.appendChild(trBtn);
+    injectedNodes.push(trBtn);
+  }
 
   // 1. Linkify plain URLs inside .c6 comments
   if (settings.commentUrlLinks) {
@@ -187,6 +255,9 @@ export function mountComments(settings: EnhancerSettings): () => void {
     }
     for (const item of hiddenComments) {
       item.node.style.display = item.prevDisplay;
+    }
+    for (const node of injectedNodes) {
+      node.remove();
     }
     ratingScope?.remove();
     ratingScope = null;

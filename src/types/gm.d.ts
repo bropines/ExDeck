@@ -29,18 +29,23 @@ export interface GMXhrResponse {
   responseText: string;
   responseHeaders: string;
   finalUrl: string;
+  response?: unknown;
+  error?: string;
 }
 
 export interface GMXhrDetails {
   method: 'GET' | 'POST';
   url: string;
   headers?: Record<string, string>;
-  data?: string;
+  data?: string | ArrayBuffer | ArrayBufferView | Blob | FormData;
+  binary?: boolean;
+  responseType?: string;
+  overrideMimeType?: string;
   anonymous?: boolean;
   withCredentials?: boolean;
   timeout?: number;
   onload?: (response: GMXhrResponse) => void;
-  onerror?: (error: unknown) => void;
+  onerror?: (response: GMXhrResponse) => void;
   ontimeout?: () => void;
 }
 

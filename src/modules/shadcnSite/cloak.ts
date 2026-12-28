@@ -18,12 +18,17 @@ const CLOAK_CSS = [
 ].join('\n');
 
 let failsafeTimer: ReturnType<typeof setTimeout> | null = null;
+let cleanupStyleTimer: ReturnType<typeof setTimeout> | null = null;
 let revealRafId: number | null = null;
 
 function clearTimers(): void {
   if (failsafeTimer !== null) {
     clearTimeout(failsafeTimer);
     failsafeTimer = null;
+  }
+  if (cleanupStyleTimer !== null) {
+    clearTimeout(cleanupStyleTimer);
+    cleanupStyleTimer = null;
   }
   if (revealRafId !== null && typeof cancelAnimationFrame === 'function') {
     cancelAnimationFrame(revealRafId);
@@ -37,6 +42,10 @@ function applyReveal(): void {
   if (!root) return;
   root.removeAttribute(CLOAK_ATTR);
   root.setAttribute(READY_ATTR, '');
+  cleanupStyleTimer = setTimeout(() => {
+    cleanupStyleTimer = null;
+    document.getElementById(CLOAK_STYLE_ID)?.remove();
+  }, 180);
 }
 
 /**
@@ -45,7 +54,12 @@ function applyReveal(): void {
  */
 export function cloakPage(): void {
   if (typeof document === 'undefined') return;
-  if (document.readyState !== 'loading' || document.body) return;
+  if (
+    document.readyState !== 'loading' ||
+    (document.body && document.body.children.length > 0)
+  ) {
+    return;
+  }
 
   const root = document.documentElement;
   if (!root) return;

@@ -4,6 +4,7 @@ import { t } from '@/i18n';
 import { buildShadcnSiteCss } from './css';
 import { cloakPage, revealPage } from './cloak';
 import { enhanceSiteDom } from './enhanceDom';
+import { enhanceAllSelects } from './customSelect';
 import { mountGalleryHero } from './galleryHero';
 import {
   SHADCN_ACCENT_IDS,
@@ -181,17 +182,35 @@ export const shadcnSiteModule: EhxModule = {
   sites: ['exhentai', 'ehentai'],
   pages: 'any',
   defaultEnabled: true,
+  persistent: true,
   early() {
-    cloakPage();
     activate();
+    cloakPage();
   },
   mount(ctx) {
     activate();
-    const cleanupDom = enhanceSiteDom(ctx.page);
-    const cleanupHero =
+    let cleanupDom = enhanceSiteDom(ctx.page);
+    let cleanupSelects = enhanceAllSelects();
+    let cleanupHero =
       ctx.page === 'galleryDetail' ? mountGalleryHero() : () => {};
-    ctx.onCleanup(() => {
+
+    const onSoftNav = (ev: Event) => {
+      const nextPage = (ev as CustomEvent<{ page?: typeof ctx.page }>).detail?.page ?? ctx.page;
       cleanupHero();
+      cleanupSelects();
+      cleanupDom();
+      activate();
+      cleanupDom = enhanceSiteDom(nextPage);
+      cleanupSelects = enhanceAllSelects();
+      cleanupHero =
+        nextPage === 'galleryDetail' ? mountGalleryHero() : () => {};
+    };
+    window.addEventListener('ehx:soft-nav', onSoftNav);
+
+    ctx.onCleanup(() => {
+      window.removeEventListener('ehx:soft-nav', onSoftNav);
+      cleanupHero();
+      cleanupSelects();
       cleanupDom();
       deactivate();
     });

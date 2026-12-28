@@ -31,7 +31,7 @@ export function looksLikeSadPanda(): boolean {
   // Only treat an empty root/list/gallery page as Sad Panda (avoid false positives on bare pages)
   const text = (document.body.innerText || '').trim();
   const hasKnownShell = Boolean(
-    document.querySelector('#nb, #toppane, .ido, .gdt, .itg, #i1'),
+    document.querySelector('#nb, #toppane, .ido, #gdt, .itg, #i1'),
   );
   return !hasKnownShell && text.length === 0 && imgs.length <= 1;
 }

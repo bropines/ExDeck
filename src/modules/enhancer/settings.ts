@@ -8,6 +8,7 @@ export interface EnhancerSettings {
   betterPopups: boolean;
   copyMagnet: boolean;
   quickSingleTorrent: boolean;
+  torrentTableActions: boolean;
   japaneseTabTitle: boolean;
   thumbHoverPreview: boolean;
   hoverPreviewDelayMs: number;
@@ -29,8 +30,9 @@ export const DEFAULT_ENHANCER_SETTINGS: EnhancerSettings = {
   betterPopups: true,
   copyMagnet: true,
   quickSingleTorrent: false,
+  torrentTableActions: true,
   japaneseTabTitle: true,
-  thumbHoverPreview: true,
+  thumbHoverPreview: false,
   hoverPreviewDelayMs: 600,
   commentUrlLinks: true,
   commentHideUsers: '',
@@ -72,6 +74,7 @@ export function loadEnhancerSettings(): EnhancerSettings {
     betterPopups: asBool(raw?.betterPopups, d.betterPopups),
     copyMagnet: asBool(raw?.copyMagnet, d.copyMagnet),
     quickSingleTorrent: asBool(raw?.quickSingleTorrent, d.quickSingleTorrent),
+    torrentTableActions: asBool(raw?.torrentTableActions, d.torrentTableActions),
     japaneseTabTitle: asBool(raw?.japaneseTabTitle, d.japaneseTabTitle),
     thumbHoverPreview: asBool(raw?.thumbHoverPreview, d.thumbHoverPreview),
     hoverPreviewDelayMs: clampDelay(raw?.hoverPreviewDelayMs),
@@ -98,6 +101,7 @@ export function saveEnhancerSettings(
     betterPopups: asBool(patch.betterPopups, current.betterPopups),
     copyMagnet: asBool(patch.copyMagnet, current.copyMagnet),
     quickSingleTorrent: asBool(patch.quickSingleTorrent, current.quickSingleTorrent),
+    torrentTableActions: asBool(patch.torrentTableActions, current.torrentTableActions),
     japaneseTabTitle: asBool(patch.japaneseTabTitle, current.japaneseTabTitle),
     thumbHoverPreview: asBool(patch.thumbHoverPreview, current.thumbHoverPreview),
     hoverPreviewDelayMs:

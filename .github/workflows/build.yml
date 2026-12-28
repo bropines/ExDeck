@@ -40,8 +40,10 @@ jobs:
       - name: Upload built userscript artifact
         uses: actions/upload-artifact@v4
         with:
-          name: exhentai-auth-userscript
-          path: dist/exhentai-auth.user.js
+          name: exdeck-userscript
+          path: |
+            dist/exdeck.user.js
+            extras/ehx-preload.user.css
           if-no-files-found: error
 
   release:
@@ -55,11 +57,13 @@ jobs:
       - name: Download built userscript artifact
         uses: actions/download-artifact@v4
         with:
-          name: exhentai-auth-userscript
+          name: exdeck-userscript
           path: dist
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/exhentai-auth.user.js
+          files: |
+            dist/exdeck.user.js
+            dist/extras/ehx-preload.user.css
           generate_release_notes: true

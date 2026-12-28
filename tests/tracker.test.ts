@@ -349,4 +349,19 @@ describe('parseFilterRegexList & evaluateGalleryFilter', () => {
       }),
     ).toBeNull();
   });
+
+  test('formatRelativeTime clamps 360-364 days to 11mo instead of 0y', () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const ts362 = Date.now() - 362 * dayMs;
+    expect(formatRelativeTime(ts362, 'en')).toBe('11mo ago');
+    expect(formatRelativeTime(ts362, 'ru')).toBe('11мес назад');
+  });
+
+  test('importStoreText ignores short decimals and version strings', () => {
+    const added = importStoreText('visited', 'version 1.2 and 3.45 but 12345.abcdef1234:1700000000000;');
+    expect(added).toBe(1);
+    expect(isVisited('12345.abcdef1234')).toBe(true);
+    expect(isVisited('1.2')).toBe(false);
+    expect(isVisited('3.45')).toBe(false);
+  });
 });

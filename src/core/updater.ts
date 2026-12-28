@@ -6,7 +6,7 @@ const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const LATEST_RELEASE_API =
   'https://api.github.com/repos/bropines/exhentai-auth-userscript/releases/latest';
 const LATEST_SCRIPT_URL =
-  'https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/exhentai-auth.user.js';
+  'https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/exdeck.user.js';
 
 export interface UpdateInfo {
   currentVersion: string;
@@ -93,9 +93,9 @@ export async function checkForUpdates(
     const latestVersion = (data.tag_name ?? '').replace(/^v/i, '').trim();
     if (!latestVersion) return null;
 
-    const scriptAsset = data.assets?.find(
-      (a) => a.name === 'exhentai-auth.user.js',
-    );
+    const scriptAsset =
+      data.assets?.find((a) => a.name === 'exdeck.user.js') ??
+      data.assets?.find((a) => a.name === 'exhentai-auth.user.js');
     const nextCache: UpdateCache = {
       checkedAt: Date.now(),
       latestVersion,

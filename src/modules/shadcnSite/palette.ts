@@ -187,7 +187,9 @@ export function paletteTokens(
     '--ehx-secondary-foreground': theme.text,
     '--ehx-muted': secondary,
     '--ehx-muted-foreground': muted,
-    '--ehx-accent': accent ? mix(primary, secondary, 14) : secondary,
+    '--ehx-accent': accent
+      ? mix(primary, secondary, 14)
+      : mixHex(secondary, theme.text, dark ? 0.14 : 0.1),
     '--ehx-accent-foreground': theme.text,
     '--ehx-border': border,
     '--ehx-input': border,

@@ -1,0 +1,1415 @@
+import {
+  RateLimitError,
+  getRateLimitProfile,
+  isRateLimited,
+} from '@/core/queue';
+import { t } from '@/i18n';
+import { markVisited } from '@/modules/tracker/store';
+import {
+  addKitStyles,
+  button,
+  el,
+  lightbox,
+  setActionState,
+  svgEl,
+  toast,
+  tooltip,
+  type LightboxHandle,
+  type LightboxItem,
+  type LightboxOrigin,
+} from '@/ui/kit';
+import {
+  NothingToTranslate,
+  onLensDisplayChange,
+  renderTranslationCanvas,
+  translateImageToUrl,
+} from './lens';
+import { createLensPanel } from './lensPanel';
+import type { ReaderPageEntry } from './parser';
+import type { GalleryResolver } from './resolver';
+import {
+  saveReaderSettings,
+  type ReaderSettings,
+  type ReaderViewMode,
+  type ReaderWheelAction,
+} from './settings';
+import {
+  compositeSpreadCanvas,
+  computeSpreadStep,
+  getSpreadPartnerIndex,
+  isWideImage,
+} from './spread';
+import { wheelPager } from './wheelPager';
+
+const STYLE_ID = 'ehx-reader-lightbox';
+
+const PLACEHOLDER_SRC =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+  );
+
+const READER_CSS = `
+.__P__-reader-status {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--__P__-border);
+  background: color-mix(in srgb, var(--__P__-card) 92%, transparent);
+  color: var(--__P__-foreground);
+  font-family: var(--__P__-font);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--__P__-shadow);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.__P__-reader-status[hidden] {
+  display: none;
+}
+
+.__P__-reader-status--error {
+  border-color: var(--__P__-destructive);
+  color: var(--__P__-destructive);
+}
+
+/* When Scroll mode is active inside native lightbox(), keep floating chrome & hide canvas/arrows/strip */
+.__P__-reader-scroll-active .__P__-ui-zoom,
+.__P__-reader-scroll-active .__P__-ui-lightbox__nav,
+.__P__-reader-scroll-active .__P__-ui-lightbox__bottom {
+  display: none !important;
+}
+
+.__P__-lb-scroll-vp {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  scroll-behavior: auto;
+}
+
+.__P__-lb-scroll-vp[hidden] {
+  display: none !important;
+}
+
+.__P__-lb-scroll-vp[data-layout="scroll-h"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+}
+
+.__P__-lb-scroll-canvas {
+  box-sizing: border-box;
+  margin: 0 auto;
+  height: auto;
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-v"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 58px 12px 58px;
+  width: 100%;
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-h"] {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  height: 100%;
+  min-width: 100%;
+  vertical-align: top;
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-h"][data-rtl="1"] {
+  direction: rtl;
+}
+
+.__P__-lb-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+  min-height: 85vh;
+  background: rgba(17, 17, 20, 0.55);
+  border-radius: 6px;
+  overflow: hidden;
+  direction: ltr;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  transition: max-width 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot {
+  max-width: var(--__P__-scroll-max-w, 100%);
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-h"] .__P__-lb-slot {
+  width: auto;
+  min-width: 65vw;
+  min-height: 0;
+  height: calc(100vh - 36px);
+  max-width: none;
+}
+
+.__P__-lb-slot--loaded {
+  min-height: 0 !important;
+  height: auto;
+  background: transparent;
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-h"] .__P__-lb-slot--loaded {
+  min-width: 0;
+  width: auto;
+  height: calc(100vh - 36px);
+}
+
+.__P__-lb-slot img {
+  display: block;
+  border-radius: 4px;
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot[data-ehx-zoom="fit"] img {
+  max-width: 100%;
+  max-height: 92vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot:not([data-ehx-zoom="fit"]) img {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  max-height: none;
+}
+
+.__P__-lb-scroll-canvas[data-layout="scroll-h"] .__P__-lb-slot img {
+  height: 100%;
+  width: auto;
+  max-width: none;
+  max-height: 100%;
+}
+
+.__P__-lb-placeholder {
+  font-size: 12px;
+  color: var(--__P__-muted-foreground);
+  padding: 36px 12px;
+}
+
+.__P__-lb-error {
+  color: var(--__P__-destructive);
+}
+
+.__P__-lens-panel {
+  position: fixed;
+  right: 16px;
+  top: 64px;
+  width: 310px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  z-index: 25;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--__P__-border);
+  background: color-mix(in srgb, var(--__P__-card) 94%, transparent);
+  backdrop-filter: blur(12px);
+  color: var(--__P__-foreground);
+  box-shadow: var(--__P__-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: var(--__P__-font);
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.__P__-lens-panel[hidden] {
+  display: none !important;
+}
+
+.__P__-lens-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.__P__-lens-panel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.__P__-lens-panel-btn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0;
+}
+
+.__P__-lens-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.__P__-lens-group h4 {
+  margin: 2px 0 0;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--__P__-muted-foreground);
+}
+
+.__P__-lens-row {
+  transition: opacity 120ms ease;
+}
+
+.__P__-lens-row--inactive {
+  opacity: 0.42;
+}
+
+.__P__-lens-row--check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.__P__-lens-row--range {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+`;
+
+function iconSvg(
+  shapes: ReadonlyArray<
+    readonly [keyof SVGElementTagNameMap, Record<string, string | number>]
+  >,
+): SVGSVGElement {
+  const node = svgEl('svg', {
+    width: 16,
+    height: 16,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 2,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+  for (const [tag, attrs] of shapes) {
+    node.appendChild(svgEl(tag, attrs));
+  }
+  return node;
+}
+
+const ICONS = {
+  double: () =>
+    iconSvg([
+      ['path', { d: 'M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2z' }],
+      ['path', { d: 'M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z' }],
+    ]),
+  offset: () =>
+    iconSvg([
+      ['path', { d: 'M5 12h14' }],
+      ['path', { d: 'M12 5v14' }],
+    ]),
+  scrollV: () =>
+    iconSvg([
+      ['rect', { x: 4, y: 3, width: 9, height: 8, rx: 1.5 }],
+      ['rect', { x: 4, y: 13, width: 9, height: 8, rx: 1.5 }],
+      ['path', { d: 'M18 4v16' }],
+      ['path', { d: 'm15 17 3 3 3-3' }],
+    ]),
+  scrollH: () =>
+    iconSvg([
+      ['rect', { x: 3, y: 4, width: 8, height: 9, rx: 1.5 }],
+      ['rect', { x: 13, y: 4, width: 8, height: 9, rx: 1.5 }],
+      ['path', { d: 'M4 18h16' }],
+      ['path', { d: 'm17 15 3 3-3 3' }],
+    ]),
+  translate: () =>
+    iconSvg([
+      ['path', { d: 'm5 8 6 6' }],
+      ['path', { d: 'm4 14 6-6 2-3' }],
+      ['path', { d: 'M2 5h12' }],
+      ['path', { d: 'M7 2h1' }],
+      ['path', { d: 'm22 22-5-10-5 10' }],
+      ['path', { d: 'M14 18h6' }],
+    ]),
+  sliders: () =>
+    iconSvg([
+      ['line', { x1: 4, y1: 21, x2: 4, y2: 14 }],
+      ['line', { x1: 4, y1: 10, x2: 4, y2: 3 }],
+      ['line', { x1: 12, y1: 21, x2: 12, y2: 12 }],
+      ['line', { x1: 12, y1: 8, x2: 12, y2: 3 }],
+      ['line', { x1: 20, y1: 21, x2: 20, y2: 16 }],
+      ['line', { x1: 20, y1: 12, x2: 20, y2: 3 }],
+      ['line', { x1: 1, y1: 14, x2: 7, y2: 14 }],
+      ['line', { x1: 9, y1: 8, x2: 15, y2: 8 }],
+      ['line', { x1: 17, y1: 16, x2: 23, y2: 16 }],
+    ]),
+  wheel: () =>
+    iconSvg([
+      ['rect', { x: 6, y: 2, width: 12, height: 20, rx: 6 }],
+      ['line', { x1: 12, y1: 6, x2: 12, y2: 10 }],
+    ]),
+  rtl: () =>
+    iconSvg([
+      ['path', { d: 'm17 2 4 4-4 4' }],
+      ['path', { d: 'M3 11v-1a4 4 0 0 1 4-4h14' }],
+      ['path', { d: 'm7 22-4-4 4-4' }],
+      ['path', { d: 'M21 13v1a4 4 0 0 1-4 4H3' }],
+    ]),
+  reload: () =>
+    iconSvg([
+      ['path', { d: 'M21 12a9 9 0 1 1-2.64-6.36' }],
+      ['path', { d: 'M21 3v6h-6' }],
+    ]),
+  external: () =>
+    iconSvg([
+      ['path', { d: 'M15 3h6v6' }],
+      ['path', { d: 'M10 14 21 3' }],
+      ['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }],
+    ]),
+  download: () =>
+    iconSvg([
+      ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }],
+      ['polyline', { points: '7 10 12 15 17 10' }],
+      ['line', { x1: 12, y1: 15, x2: 12, y2: 3 }],
+    ]),
+};
+
+function loadHtmlImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Image load failed'));
+    img.src = url;
+  });
+}
+
+function toLightboxItem(entry: ReaderPageEntry): LightboxItem<ReaderPageEntry> {
+  return {
+    src: entry.resolvedSrc || PLACEHOLDER_SRC,
+    thumb: entry.thumbSrc,
+    width: entry.width,
+    height: entry.height,
+    alt: `Page ${entry.page}`,
+    data: entry,
+  };
+}
+
+let activeBox: LightboxHandle<ReaderPageEntry> | null = null;
+
+export function closeActiveReader(): void {
+  if (!activeBox) return;
+  const box = activeBox;
+  activeBox = null;
+  box.close();
+}
+
+export const closeActiveLightbox = closeActiveReader;
+
+export interface OpenGalleryLightboxOptions {
+  resolver: GalleryResolver;
+  startIndex: number;
+  galleryKey: string | null;
+  origin?: LightboxOrigin<ReaderPageEntry>;
+  settings: ReaderSettings;
+}
+
+export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
+  closeActiveReader();
+  addKitStyles(STYLE_ID, READER_CSS);
+
+  const { resolver, galleryKey, settings } = opts;
+  if (resolver.pages.length === 0) return;
+
+  let viewMode: ReaderViewMode = settings.viewMode;
+  let wheelAction: ReaderWheelAction = settings.wheelAction;
+  let rtl = settings.rtl;
+  let offset = 0;
+  let translateMode = false;
+  let showingSpread = false;
+  let renderToken = 0;
+  let currentHasPartner = false;
+  let scrollZoomPct = 0; // 0 = Fit
+  let currentScrollIdx = Math.max(
+    0,
+    Math.min(resolver.pages.length - 1, opts.startIndex),
+  );
+  let wheelAbort: AbortController | null = null;
+  let progressTimer: ReturnType<typeof setTimeout> | null = null;
+  let reloadingNl = false;
+  let disposed = false;
+
+  const isScrollMode = (m: ReaderViewMode) => m === 'scroll-v' || m === 'scroll-h';
+
+  const items: LightboxItem<ReaderPageEntry>[] = resolver.pages.map(toLightboxItem);
+  const clampedStart = Math.max(0, Math.min(items.length - 1, opts.startIndex));
+
+  const statusPill = el('div', { className: 'ehx-reader-status' });
+  statusPill.hidden = true;
+
+  const showStatus = (message: string, isError = false): void => {
+    statusPill.textContent = message;
+    statusPill.classList.toggle('ehx-reader-status--error', isError);
+    statusPill.hidden = false;
+  };
+
+  const hideStatus = (): void => {
+    statusPill.hidden = true;
+    statusPill.classList.remove('ehx-reader-status--error');
+  };
+
+  // Scroll container mounted INSIDE lightbox()'s root element (preserving native floating chrome!)
+  const scrollVp = el('div', { className: 'ehx-lb-scroll-vp' });
+  const scrollCanvas = el('div', { className: 'ehx-lb-scroll-canvas' });
+  scrollVp.hidden = true;
+  scrollVp.appendChild(scrollCanvas);
+
+  const slotNodes: HTMLElement[] = [];
+  const slotImgs = new Map<number, HTMLImageElement>();
+  const slotOrigSrc = new Map<number, string>();
+  const loadingSlots = new Set<number>();
+  const translatingSlots = new Set<number>();
+  const visibleIndices = new Set<number>();
+  let scrollPumping = false;
+  let scrollObserving = false;
+  let scrollBuilt = false;
+
+  let box: LightboxHandle<ReaderPageEntry> | null = null;
+  let nativeLinkBtn: HTMLAnchorElement | null = null;
+  let downloadBtn: HTMLAnchorElement | null = null;
+  let doubleBtn: HTMLButtonElement | null = null;
+  let offsetBtn: HTMLButtonElement | null = null;
+  let scrollVBtn: HTMLButtonElement | null = null;
+  let scrollHBtn: HTMLButtonElement | null = null;
+  let wheelBtn: HTMLButtonElement | null = null;
+  let rtlBtn: HTMLButtonElement | null = null;
+  let translateBtn: HTMLButtonElement | null = null;
+  let lensPanelBtn: HTMLButtonElement | null = null;
+  let lensPanelEl: HTMLElement | null = null;
+  let lensPanelOpen = false;
+  let peekingOriginal = false;
+  let unsubLensDisplay: (() => void) | null = null;
+  let peekAbort: AbortController | null = null;
+
+  const syncLinks = (entry: ReaderPageEntry | undefined): void => {
+    if (!entry) return;
+    if (nativeLinkBtn) nativeLinkBtn.href = entry.pageUrl;
+    if (downloadBtn) {
+      downloadBtn.href = entry.fullImgUrl || entry.resolvedSrc || entry.pageUrl;
+    }
+  };
+
+  const syncFloatingCounter = (idx: number): void => {
+    const counterEl = box?.element()?.querySelector<HTMLElement>('.ehx-ui-lightbox__counter');
+    if (counterEl) {
+      counterEl.textContent = `${idx + 1} / ${resolver.getTotalPages()}`;
+      counterEl.hidden = resolver.getTotalPages() < 2;
+    }
+  };
+
+  const scheduleProgress = (pageNumber: number): void => {
+    if (!galleryKey || pageNumber <= 0) return;
+    if (progressTimer !== null) clearTimeout(progressTimer);
+    progressTimer = setTimeout(() => {
+      progressTimer = null;
+      markVisited(galleryKey, {
+        lastPage: pageNumber,
+        totalPages: resolver.getTotalPages(),
+      });
+    }, 1500);
+  };
+
+  const updateScrollZoom = (nextPct: number) => {
+    scrollZoomPct =
+      nextPct === 0 ? 0 : Math.max(40, Math.min(200, Math.round(nextPct)));
+    const mode = scrollZoomPct === 0 ? 'fit' : 'custom';
+    scrollCanvas.style.setProperty(
+      '--ehx-scroll-max-w',
+      scrollZoomPct === 0 ? '100%' : `${scrollZoomPct}vw`,
+    );
+    for (const slot of slotNodes) slot.dataset.ehxZoom = mode;
+  };
+
+  const translateSlotIfNeeded = async (idx: number, forceRefresh = false): Promise<void> => {
+    if (!translateMode || disposed) return;
+    const img = slotImgs.get(idx);
+    const orig = slotOrigSrc.get(idx);
+    if (!img || !orig || translatingSlots.has(idx)) return;
+    translatingSlots.add(idx);
+    try {
+      const translatedUrl = await translateImageToUrl(orig, forceRefresh);
+      if (disposed || !translateMode) return;
+      if (slotImgs.get(idx) === img) img.src = translatedUrl;
+    } catch (err) {
+      if (!(err instanceof NothingToTranslate)) {
+        toast({
+          title: err instanceof Error ? err.message : t('reader.lensTranslate'),
+          variant: 'destructive',
+          duration: 2400,
+        });
+      }
+    } finally {
+      translatingSlots.delete(idx);
+    }
+  };
+
+  const restoreOriginalSlots = () => {
+    for (const [idx, img] of slotImgs.entries()) {
+      const orig = slotOrigSrc.get(idx);
+      if (orig && img.src !== orig) img.src = orig;
+    }
+  };
+
+  const loadSlot = async (idx: number): Promise<void> => {
+    if (disposed || loadingSlots.has(idx) || slotImgs.has(idx)) return;
+    const slot = slotNodes[idx];
+    const entry = resolver.pages[idx];
+    if (!slot || !entry) return;
+    loadingSlots.add(idx);
+    try {
+      const resolved = await resolver.resolvePage(idx);
+      if (disposed || !resolved.resolvedSrc) return;
+      items[idx] = toLightboxItem(resolved);
+      const img = document.createElement('img');
+      img.alt = `Page ${resolved.page}`;
+      img.loading = 'eager';
+      const loaded = new Promise<void>((res) => {
+        img.addEventListener('load', () => res(), { once: true });
+        img.addEventListener('error', () => res(), { once: true });
+      });
+      img.src = resolved.resolvedSrc;
+      slot.replaceChildren(img);
+      slot.classList.add('ehx-lb-slot--loaded');
+      slotImgs.set(idx, img);
+      slotOrigSrc.set(idx, resolved.resolvedSrc);
+      await loaded;
+      if (translateMode) void translateSlotIfNeeded(idx);
+    } catch (err) {
+      if (disposed) return;
+      const msg =
+        err instanceof RateLimitError
+          ? err.message
+          : `${t('reader.loadingPage')} ${entry.page} failed`;
+      slot.replaceChildren(
+        el('div', { className: 'ehx-lb-placeholder ehx-lb-error', textContent: msg }),
+      );
+    } finally {
+      loadingSlots.delete(idx);
+    }
+  };
+
+  const pumpScrollLoads = async (): Promise<void> => {
+    if (scrollPumping || disposed || !isScrollMode(viewMode)) return;
+    scrollPumping = true;
+    try {
+      while (!disposed && isScrollMode(viewMode) && !isRateLimited()) {
+        const lookahead = getRateLimitProfile() === 'safe' ? 0 : 2;
+        const candidates = new Set<number>([currentScrollIdx, ...visibleIndices]);
+        for (let d = 1; d <= lookahead; d += 1) {
+          const next = currentScrollIdx + d;
+          if (next < resolver.pages.length) candidates.add(next);
+        }
+        const pending = Array.from(candidates)
+          .filter(
+            (i) =>
+              i >= 0 &&
+              i < resolver.pages.length &&
+              !slotImgs.has(i) &&
+              !loadingSlots.has(i),
+          )
+          .sort((a, b) => {
+            const aAhead = a >= currentScrollIdx ? 0 : 1;
+            const bAhead = b >= currentScrollIdx ? 0 : 1;
+            if (aAhead !== bAhead) return aAhead - bAhead;
+            return Math.abs(a - currentScrollIdx) - Math.abs(b - currentScrollIdx);
+          });
+        const nextIdx = pending[0];
+        if (nextIdx === undefined) break;
+        await loadSlot(nextIdx);
+        void resolver.loadMoreThumbPagesIfNeeded(nextIdx).then((added) => {
+          if (added && !disposed) {
+            appendScrollSlots();
+            syncItemsWithResolver();
+          }
+        });
+      }
+    } finally {
+      scrollPumping = false;
+    }
+  };
+
+  const visibilityObserver = new IntersectionObserver(
+    (entries) => {
+      for (const obs of entries) {
+        const idx = Number.parseInt(
+          (obs.target as HTMLElement).dataset.ehxIdx || '-1',
+          10,
+        );
+        if (idx < 0) continue;
+        if (obs.isIntersecting) visibleIndices.add(idx);
+        else visibleIndices.delete(idx);
+      }
+      if (isScrollMode(viewMode) && visibleIndices.size > 0) {
+        void pumpScrollLoads();
+      }
+    },
+    { root: scrollVp, rootMargin: '250px 250px', threshold: 0.01 },
+  );
+
+  const currentObserver = new IntersectionObserver(
+    (entries) => {
+      if (!isScrollMode(viewMode)) return;
+      for (const obs of entries) {
+        if (!obs.isIntersecting) continue;
+        const idx = Number.parseInt(
+          (obs.target as HTMLElement).dataset.ehxIdx || '-1',
+          10,
+        );
+        if (idx >= 0) {
+          currentScrollIdx = idx;
+          syncFloatingCounter(idx);
+          const entry = resolver.pages[idx];
+          syncLinks(entry);
+          if (entry) scheduleProgress(entry.page);
+          void pumpScrollLoads();
+        }
+      }
+    },
+    { root: scrollVp, threshold: 0.35 },
+  );
+
+  const appendScrollSlots = () => {
+    for (let i = slotNodes.length; i < resolver.pages.length; i += 1) {
+      const entry = resolver.pages[i];
+      if (!entry) continue;
+      const slot = el(
+        'div',
+        {
+          className: 'ehx-lb-slot',
+          dataset: {
+            ehxIdx: String(i),
+            ehxZoom: scrollZoomPct === 0 ? 'fit' : 'custom',
+          },
+        },
+        [
+          el('div', {
+            className: 'ehx-lb-placeholder',
+            textContent: `${t('reader.loadingPage')} ${entry.page}...`,
+          }),
+        ],
+      );
+      slotNodes.push(slot);
+      scrollCanvas.appendChild(slot);
+      if (scrollObserving) {
+        visibilityObserver.observe(slot);
+        currentObserver.observe(slot);
+      }
+    }
+  };
+
+  const syncModeUI = () => {
+    const root = box?.element();
+    const scrollActive = isScrollMode(viewMode);
+    if (root) {
+      root.classList.toggle('ehx-reader-scroll-active', scrollActive);
+    }
+    scrollVp.hidden = !scrollActive;
+    if (doubleBtn) setActionState(doubleBtn, viewMode === 'double');
+    if (offsetBtn) offsetBtn.hidden = viewMode !== 'double';
+    if (scrollVBtn) setActionState(scrollVBtn, viewMode === 'scroll-v');
+    if (scrollHBtn) setActionState(scrollHBtn, viewMode === 'scroll-h');
+    if (wheelBtn) wheelBtn.hidden = scrollActive;
+  };
+
+  const activateScrollMode = (startIdx: number) => {
+    currentScrollIdx = Math.max(0, Math.min(resolver.pages.length - 1, startIdx));
+    if (!scrollBuilt) {
+      scrollBuilt = true;
+      appendScrollSlots();
+    }
+    scrollVp.dataset.layout = viewMode;
+    scrollCanvas.dataset.layout = viewMode;
+    scrollCanvas.dataset.rtl = rtl ? '1' : '0';
+    updateScrollZoom(scrollZoomPct);
+    hideStatus();
+    syncModeUI();
+    syncFloatingCounter(currentScrollIdx);
+
+    const target = slotNodes[currentScrollIdx];
+    if (target) target.scrollIntoView({ block: 'start', inline: 'center' });
+
+    requestAnimationFrame(() => {
+      if (disposed || !isScrollMode(viewMode)) return;
+      if (target) target.scrollIntoView({ block: 'start', inline: 'center' });
+      if (!scrollObserving) {
+        scrollObserving = true;
+        for (const slot of slotNodes) {
+          visibilityObserver.observe(slot);
+          currentObserver.observe(slot);
+        }
+      }
+      if (translateMode) {
+        void translateSlotIfNeeded(currentScrollIdx);
+        void translateSlotIfNeeded(currentScrollIdx + 1);
+      }
+      void pumpScrollLoads();
+    });
+  };
+
+  const setViewMode = (next: ReaderViewMode) => {
+    const prevScroll = isScrollMode(viewMode);
+    const nextScroll = isScrollMode(next);
+    const anchorIdx = prevScroll ? currentScrollIdx : (box?.index() ?? clampedStart);
+
+    viewMode = next;
+    saveReaderSettings({ viewMode: next });
+
+    if (nextScroll) {
+      renderToken += 1;
+      activateScrollMode(anchorIdx);
+    } else {
+      syncModeUI();
+      if (box && box.isOpen()) {
+        if (prevScroll) {
+          box.go(anchorIdx);
+          box.view()?.resize();
+        } else {
+          recomposeCurrent();
+        }
+      }
+    }
+  };
+
+  const stepPage = (direction: 1 | -1): void => {
+    if (!box || !box.isOpen()) return;
+    if (isScrollMode(viewMode)) {
+      const nextIdx = Math.max(
+        0,
+        Math.min(resolver.pages.length - 1, currentScrollIdx + direction),
+      );
+      currentScrollIdx = nextIdx;
+      slotNodes[nextIdx]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+        inline: 'center',
+      });
+      syncFloatingCounter(nextIdx);
+      return;
+    }
+    const idx = box.index();
+    const total = items.length;
+    if (viewMode === 'double') {
+      const nextIdx = computeSpreadStep(idx, direction, total, {
+        firstPageSingle: settings.firstPageSingle,
+        offset,
+        hasPartner: currentHasPartner,
+      });
+      if (nextIdx !== idx) box.go(nextIdx);
+      return;
+    }
+    if (direction > 0) box.next();
+    else box.prev();
+  };
+
+  const composeDisplay = async (
+    idx: number,
+    img: HTMLImageElement,
+    draft = false,
+  ): Promise<void> => {
+    if (!box || !box.isOpen() || box.index() !== idx || isScrollMode(viewMode)) return;
+    const token = ++renderToken;
+    currentHasPartner = false;
+
+    const primaryEntry = resolver.pages[idx];
+    const primarySrc = primaryEntry?.resolvedSrc || img.src;
+    if (!primarySrc || primarySrc === PLACEHOLDER_SRC) {
+      box.setDisplay(null);
+      return;
+    }
+
+    const wantDouble = viewMode === 'double';
+    const currentIsWide =
+      settings.autoWideSingle && isWideImage(img.naturalWidth, img.naturalHeight);
+    const partnerIdx = wantDouble
+      ? getSpreadPartnerIndex(idx, resolver.pages.length, {
+          firstPageSingle: settings.firstPageSingle,
+          offset,
+          currentIsWide,
+        })
+      : null;
+
+    if (!wantDouble && (!translateMode || peekingOriginal)) {
+      if (showingSpread) {
+        showingSpread = false;
+        box.view()?.setSource(img, {
+          size: { width: img.naturalWidth || img.width, height: img.naturalHeight || img.height },
+          transition: { type: 'fade' },
+        });
+      }
+      box.setDisplay(null);
+      return;
+    }
+
+    if (translateMode && !peekingOriginal && !draft) showStatus(t('reader.lensTranslating'));
+
+    let partnerImg: HTMLImageElement | null = null;
+    let partnerSrc: string | null = null;
+
+    if (partnerIdx !== null) {
+      try {
+        const partnerEntry = await resolver.resolvePage(partnerIdx);
+        if (token !== renderToken || !box.isOpen() || box.index() !== idx) return;
+        if (partnerEntry.resolvedSrc) {
+          items[partnerIdx] = toLightboxItem(partnerEntry);
+          const loadedPartner = await loadHtmlImage(partnerEntry.resolvedSrc);
+          if (token !== renderToken || !box.isOpen() || box.index() !== idx) return;
+          const nextWide =
+            settings.autoWideSingle &&
+            isWideImage(loadedPartner.naturalWidth, loadedPartner.naturalHeight);
+          if (!nextWide) {
+            partnerImg = loadedPartner;
+            partnerSrc = partnerEntry.resolvedSrc;
+            currentHasPartner = true;
+          }
+        }
+      } catch {
+        // Fall back to single page
+      }
+    }
+
+    let primaryDrawable: HTMLImageElement | HTMLCanvasElement = img;
+    let partnerDrawable: HTMLImageElement | HTMLCanvasElement | null = partnerImg;
+
+    if (translateMode && !peekingOriginal) {
+      try {
+        primaryDrawable = await renderTranslationCanvas(primarySrc, draft);
+      } catch (err) {
+        if (token !== renderToken || !box.isOpen()) return;
+        if (err instanceof NothingToTranslate && !partnerImg) {
+          hideStatus();
+          toast({ title: t('reader.lensNoText'), duration: 2000 });
+          box.setDisplay(null);
+          return;
+        }
+      }
+      if (partnerImg && partnerSrc) {
+        try {
+          partnerDrawable = await renderTranslationCanvas(partnerSrc, draft);
+        } catch {
+          // Keep original partner
+        }
+      }
+      if (token !== renderToken || !box.isOpen() || box.index() !== idx) return;
+      hideStatus();
+    }
+
+    if (partnerDrawable) {
+      const spread = compositeSpreadCanvas(primaryDrawable, partnerDrawable, rtl);
+      showingSpread = true;
+      box.setDisplay(null);
+      box.view()?.setSource(spread, {
+        size: { width: spread.width, height: spread.height },
+        transition: { type: 'fade' },
+      });
+    } else {
+      if (showingSpread) {
+        showingSpread = false;
+        box.view()?.setSource(img, {
+          size: { width: img.naturalWidth || img.width, height: img.naturalHeight || img.height },
+          transition: { type: 'fade' },
+        });
+      }
+      box.setDisplay(primaryDrawable !== img ? primaryDrawable : null);
+    }
+  };
+
+  const recomposeCurrent = (draft = false): void => {
+    if (!box || !box.isOpen() || isScrollMode(viewMode)) return;
+    const img = box.image();
+    if (!img || !box.loaded() || img.src === PLACEHOLDER_SRC) return;
+    void composeDisplay(box.index(), img, draft);
+  };
+
+  const toggleLensPanel = (force?: boolean): void => {
+    if (!settings.lensEnabled || !box) return;
+    const next = force !== undefined ? force : !lensPanelOpen;
+    lensPanelOpen = next;
+    if (lensPanelBtn) setActionState(lensPanelBtn, next);
+    if (next) {
+      if (!lensPanelEl) {
+        lensPanelEl = createLensPanel(() => toggleLensPanel(false));
+        box.element()?.appendChild(lensPanelEl);
+      }
+      lensPanelEl.hidden = false;
+    } else if (lensPanelEl) {
+      lensPanelEl.hidden = true;
+    }
+  };
+
+  const handleReloadNl = async (): Promise<void> => {
+    if (!box || !box.isOpen() || reloadingNl) return;
+    const idx = isScrollMode(viewMode) ? currentScrollIdx : box.index();
+    const entry = resolver.pages[idx];
+    if (!entry) return;
+    reloadingNl = true;
+    showStatus(`${t('reader.loadingPage')} ${entry.page}...`);
+    try {
+      const updated = await resolver.resolvePage(idx, { forceNl: true });
+      if (!box.isOpen()) return;
+      if (updated.resolvedSrc) {
+        items[idx] = toLightboxItem(updated);
+        syncLinks(updated);
+        if (isScrollMode(viewMode)) {
+          slotImgs.delete(idx);
+          slotOrigSrc.delete(idx);
+          slotNodes[idx]?.classList.remove('ehx-lb-slot--loaded');
+          void loadSlot(idx);
+        } else if (box.index() === idx) {
+          box.setItems(items, idx);
+        }
+      }
+      hideStatus();
+    } catch (err) {
+      const msg =
+        err instanceof RateLimitError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : t('reader.reloadNl');
+      showStatus(msg, true);
+      toast({ title: msg, variant: 'destructive' });
+    } finally {
+      reloadingNl = false;
+    }
+  };
+
+  const syncItemsWithResolver = (): void => {
+    if (!box || !box.isOpen()) return;
+    if (resolver.pages.length <= items.length) return;
+    for (let i = items.length; i < resolver.pages.length; i += 1) {
+      const p = resolver.pages[i];
+      if (p) items.push(toLightboxItem(p));
+    }
+    if (!isScrollMode(viewMode)) {
+      box.setItems(items, box.index());
+    }
+  };
+
+  const toggleTranslate = (): void => {
+    if (!settings.lensEnabled) return;
+    translateMode = !translateMode;
+    if (translateBtn) setActionState(translateBtn, translateMode);
+    if (isScrollMode(viewMode)) {
+      if (translateMode) {
+        void translateSlotIfNeeded(currentScrollIdx);
+        void translateSlotIfNeeded(currentScrollIdx + 1);
+      } else {
+        restoreOriginalSlots();
+      }
+    } else {
+      recomposeCurrent();
+    }
+  };
+
+  box = lightbox<ReaderPageEntry>({
+    items,
+    index: clampedStart,
+    preload: 0,
+    loop: false,
+    counter: true,
+    thumbnails: settings.showThumbnails && items.some((it) => !!it.thumb),
+    animate: settings.animations,
+    controls: ['zoom', 'rotate', 'fullscreen', 'slideshow'],
+    actions: () => {
+      doubleBtn = tooltip(
+        button({
+          icon: ICONS.double(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.modeDouble'),
+          onClick: () => setViewMode(viewMode === 'double' ? 'single' : 'double'),
+        }),
+        { text: t('reader.modeDouble'), side: 'bottom' },
+      );
+      setActionState(doubleBtn, viewMode === 'double');
+
+      offsetBtn = tooltip(
+        button({
+          icon: ICONS.offset(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.offsetToggle'),
+          onClick: () => {
+            offset = offset ? 0 : 1;
+            if (offsetBtn) setActionState(offsetBtn, offset === 1);
+            recomposeCurrent();
+          },
+        }),
+        { text: t('reader.offsetToggle'), side: 'bottom' },
+      );
+      offsetBtn.hidden = viewMode !== 'double';
+      setActionState(offsetBtn, offset === 1);
+
+      scrollVBtn = tooltip(
+        button({
+          icon: ICONS.scrollV(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.modeScrollV'),
+          onClick: () => setViewMode(viewMode === 'scroll-v' ? 'single' : 'scroll-v'),
+        }),
+        { text: t('reader.modeScrollV'), side: 'bottom' },
+      );
+      setActionState(scrollVBtn, viewMode === 'scroll-v');
+
+      scrollHBtn = tooltip(
+        button({
+          icon: ICONS.scrollH(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.modeScrollH'),
+          onClick: () => setViewMode(viewMode === 'scroll-h' ? 'single' : 'scroll-h'),
+        }),
+        { text: t('reader.modeScrollH'), side: 'bottom' },
+      );
+      setActionState(scrollHBtn, viewMode === 'scroll-h');
+
+      translateBtn = settings.lensEnabled
+        ? tooltip(
+            button({
+              icon: ICONS.translate(),
+              variant: 'secondary',
+              size: 'icon',
+              ariaLabel: t('reader.lensTranslate'),
+              onClick: toggleTranslate,
+            }),
+            { text: `${t('reader.lensTranslate')} (T)`, side: 'bottom' },
+          )
+        : null;
+      if (translateBtn) setActionState(translateBtn, translateMode);
+
+      lensPanelBtn = settings.lensEnabled
+        ? tooltip(
+            button({
+              icon: ICONS.sliders(),
+              variant: 'secondary',
+              size: 'icon',
+              ariaLabel: t('reader.panel.title'),
+              onClick: () => toggleLensPanel(),
+            }),
+            { text: t('reader.panel.title'), side: 'bottom' },
+          )
+        : null;
+      if (lensPanelBtn) setActionState(lensPanelBtn, lensPanelOpen);
+
+      wheelBtn = tooltip(
+        button({
+          icon: ICONS.wheel(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.wheelAction'),
+          onClick: () => {
+            wheelAction = wheelAction === 'zoom' ? 'page' : 'zoom';
+            saveReaderSettings({ wheelAction });
+            if (wheelBtn) setActionState(wheelBtn, wheelAction === 'page');
+            toast({
+              title: `${t('reader.wheelAction')}: ${wheelAction === 'zoom' ? t('reader.wheelZoom') : t('reader.wheelPage')}`,
+              duration: 1500,
+            });
+          },
+        }),
+        { text: t('reader.wheelToggleHint'), side: 'bottom' },
+      );
+      wheelBtn.hidden = isScrollMode(viewMode);
+      setActionState(wheelBtn, wheelAction === 'page');
+
+      rtlBtn = tooltip(
+        button({
+          icon: ICONS.rtl(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.rtlToggle'),
+          onClick: () => {
+            rtl = !rtl;
+            if (rtlBtn) setActionState(rtlBtn, rtl);
+            saveReaderSettings({ rtl });
+            scrollCanvas.dataset.rtl = rtl ? '1' : '0';
+            recomposeCurrent();
+          },
+        }),
+        { text: t('reader.rtlToggle'), side: 'bottom' },
+      );
+      setActionState(rtlBtn, rtl);
+
+      const reloadBtn = tooltip(
+        button({
+          icon: ICONS.reload(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.reloadNl'),
+          onClick: () => {
+            void handleReloadNl();
+          },
+        }),
+        { text: t('reader.reloadNl'), side: 'bottom' },
+      );
+
+      nativeLinkBtn = tooltip(
+        button({
+          href: resolver.pages[clampedStart]?.pageUrl || '#',
+          target: '_blank',
+          icon: ICONS.external(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.openNative'),
+        }),
+        { text: t('reader.openNative'), side: 'bottom' },
+      );
+
+      downloadBtn = tooltip(
+        button({
+          href:
+            resolver.pages[clampedStart]?.fullImgUrl ||
+            resolver.pages[clampedStart]?.resolvedSrc ||
+            '#',
+          target: '_blank',
+          icon: ICONS.download(),
+          variant: 'secondary',
+          size: 'icon',
+          ariaLabel: t('reader.downloadPage'),
+        }),
+        { text: t('reader.downloadPage'), side: 'bottom' },
+      );
+
+      return [
+        doubleBtn,
+        offsetBtn,
+        scrollVBtn,
+        scrollHBtn,
+        ...(translateBtn ? [translateBtn] : []),
+        ...(lensPanelBtn ? [lensPanelBtn] : []),
+        wheelBtn,
+        rtlBtn,
+        reloadBtn,
+        nativeLinkBtn,
+        downloadBtn,
+      ];
+    },
+    layer: () => statusPill,
+    ownsKey: (event) => {
+      if (!box) return false;
+      if (event.ctrlKey || event.metaKey || event.altKey) return false;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepPage(rtl ? 1 : -1);
+        return true;
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepPage(rtl ? -1 : 1);
+        return true;
+      }
+      if (event.key === ' ') {
+        event.preventDefault();
+        stepPage(1);
+        return true;
+      }
+      if ((event.key === 't' || event.key === 'T') && settings.lensEnabled) {
+        event.preventDefault();
+        toggleTranslate();
+        return true;
+      }
+      return false;
+    },
+    onOpen: (handle) => {
+      const root = handle.element();
+      const zoomEl = handle.view()?.element;
+      if (root && zoomEl && zoomEl.parentNode === root) {
+        root.insertBefore(scrollVp, zoomEl.nextSibling);
+      }
+
+      wheelAbort = new AbortController();
+      const page = wheelPager(
+        () => stepPage(rtl ? 1 : -1),
+        () => stepPage(rtl ? -1 : 1),
+      );
+      zoomEl?.addEventListener(
+        'wheel',
+        (event) => {
+          if (wheelAction === 'page') {
+            if (event.ctrlKey) return;
+            page(event);
+            return;
+          }
+          if (event.shiftKey) page(event);
+        },
+        { capture: true, passive: false, signal: wheelAbort.signal },
+      );
+
+      scrollVp.addEventListener(
+        'wheel',
+        (event) => {
+          if (!isScrollMode(viewMode)) return;
+          if (event.ctrlKey) {
+            event.preventDefault();
+            const base = scrollZoomPct === 0 ? 100 : scrollZoomPct;
+            updateScrollZoom(base + (event.deltaY < 0 ? 10 : -10));
+            return;
+          }
+          if (viewMode === 'scroll-h' && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+            event.preventDefault();
+            scrollVp.scrollLeft += rtl ? -event.deltaY : event.deltaY;
+          }
+        },
+        { passive: false, signal: wheelAbort.signal },
+      );
+
+      if (isScrollMode(viewMode)) {
+        activateScrollMode(clampedStart);
+      } else {
+        syncModeUI();
+      }
+
+      if (settings.lensEnabled) {
+        unsubLensDisplay = onLensDisplayChange((draft) => {
+          if (!translateMode || disposed) return;
+          if (isScrollMode(viewMode)) {
+            if (!draft) {
+              const targets = new Set<number>([currentScrollIdx, ...visibleIndices]);
+              for (const idx of targets) void translateSlotIfNeeded(idx, true);
+            }
+          } else {
+            recomposeCurrent(draft);
+          }
+        });
+
+        peekAbort = new AbortController();
+        window.addEventListener(
+          'keydown',
+          (ev) => {
+            if (ev.code === 'Backquote' && !ev.repeat && translateMode && !isScrollMode(viewMode)) {
+              peekingOriginal = true;
+              recomposeCurrent(true);
+            }
+          },
+          { signal: peekAbort.signal },
+        );
+        window.addEventListener(
+          'keyup',
+          (ev) => {
+            if (ev.code === 'Backquote' && peekingOriginal) {
+              peekingOriginal = false;
+              recomposeCurrent(false);
+            }
+          },
+          { signal: peekAbort.signal },
+        );
+      }
+    },
+    onChange: (idx, item, handle) => {
+      if (isScrollMode(viewMode)) return;
+      renderToken += 1;
+      currentHasPartner = false;
+      showingSpread = false;
+      const entry = item.data ?? resolver.pages[idx];
+      if (!entry) return;
+
+      syncLinks(entry);
+      scheduleProgress(entry.page);
+
+      void resolver.loadMoreThumbPagesIfNeeded(idx).then((added) => {
+        if (added) {
+          syncItemsWithResolver();
+          if (scrollBuilt) appendScrollSlots();
+        }
+      });
+
+      if (!entry.resolvedSrc) {
+        showStatus(`${t('reader.loadingPage')} ${entry.page}...`);
+        void resolver
+          .resolvePage(idx)
+          .then((resolved) => {
+            if (!handle.isOpen()) return;
+            items[idx] = toLightboxItem(resolved);
+            if (handle.index() === idx) {
+              syncLinks(resolved);
+              hideStatus();
+              if (resolved.resolvedSrc) {
+                handle.setItems(items, idx);
+              }
+            }
+          })
+          .catch((err) => {
+            if (!handle.isOpen() || handle.index() !== idx) return;
+            const msg =
+              err instanceof RateLimitError
+                ? err.message
+                : err instanceof Error
+                  ? err.message
+                  : `Failed to load page ${entry.page}`;
+            showStatus(msg, true);
+          });
+      } else {
+        hideStatus();
+      }
+    },
+    onLoad: (img, item, handle) => {
+      if (isScrollMode(viewMode) || img.src === PLACEHOLDER_SRC) return;
+      hideStatus();
+      const idx = handle.index();
+      const entry = item.data ?? resolver.pages[idx];
+      syncLinks(entry);
+      void composeDisplay(idx, img);
+      resolver.prefetchNext(idx, settings.prefetchNext, (nextIdx, resolved) => {
+        items[nextIdx] = toLightboxItem(resolved);
+      });
+    },
+    onClose: () => {
+      disposed = true;
+      renderToken += 1;
+      wheelAbort?.abort();
+      wheelAbort = null;
+      peekAbort?.abort();
+      peekAbort = null;
+      unsubLensDisplay?.();
+      unsubLensDisplay = null;
+      lensPanelEl?.remove();
+      lensPanelEl = null;
+      lensPanelOpen = false;
+      peekingOriginal = false;
+      visibilityObserver.disconnect();
+      currentObserver.disconnect();
+      scrollVp.remove();
+      if (progressTimer !== null) {
+        clearTimeout(progressTimer);
+        progressTimer = null;
+      }
+      if (activeBox === box) activeBox = null;
+    },
+  });
+
+  activeBox = box;
+  box.open(clampedStart, opts.origin ? { from: opts.origin } : undefined);
+}

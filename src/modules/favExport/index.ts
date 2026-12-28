@@ -1,27 +1,53 @@
 import type { EhxModule, ModuleContext } from '@/core/types';
 import { t } from '@/i18n';
-import { button, el, ensureKit, kitScope } from '@/ui/kit';
+import { button, ensureKit, kitScope } from '@/ui/kit';
 import { closeFavExportModal, openFavExportModal } from './modal';
 
 export * from './formatters';
 export { openFavExportModal };
 
 function injectTrigger(ctx: ModuleContext): void {
-  const navBar = document.querySelector('#nb');
-  if (navBar) {
-    const link = el('a', {
-      href: '#',
-      textContent: t('fav.exportBtn'),
-      onClick: (e: MouseEvent) => {
-        e.preventDefault();
-        openFavExportModal();
-      },
+  document.querySelectorAll('[data-ehx-fav-export="1"]').forEach((node) => {
+    const wrappedShowAll = node.querySelector<HTMLElement>('.fp:not(:has(.i))');
+    if (wrappedShowAll && node.parentNode) {
+      node.parentNode.insertBefore(wrappedShowAll, node);
+    }
+    node.remove();
+  });
+
+  const nosel = document.querySelector<HTMLElement>('.ido > .nosel');
+  if (nosel) {
+    const showAll = nosel.querySelector<HTMLElement>('.fp:not(:has(.i))');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ehx-fav-export-btn';
+    btn.dataset.ehxFavExportBtn = '1';
+    btn.textContent = t('fav.exportBtn');
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      openFavExportModal();
     });
-    link.setAttribute('role', 'button');
-    const wrapper = el('div', { dataset: { ehxFavExport: '1' } }, [link]);
-    navBar.appendChild(wrapper);
+
+    if (showAll && showAll.parentNode) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'ehx-fav-nosel-actions';
+      wrapper.dataset.ehxFavExport = '1';
+      showAll.parentNode.insertBefore(wrapper, showAll);
+      wrapper.appendChild(showAll);
+      wrapper.appendChild(btn);
+      ctx.onCleanup(() => {
+        if (wrapper.parentNode) {
+          wrapper.parentNode.insertBefore(showAll, wrapper);
+        }
+        wrapper.remove();
+      });
+      return;
+    }
+
+    btn.dataset.ehxFavExport = '1';
+    nosel.appendChild(btn);
     ctx.onCleanup(() => {
-      wrapper.remove();
+      btn.remove();
     });
     return;
   }

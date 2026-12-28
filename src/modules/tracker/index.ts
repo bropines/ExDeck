@@ -55,9 +55,9 @@ const TRACKER_KIT_CSS = `
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 8px auto;
-  padding: 6px 10px;
+  gap: 6px 8px;
+  margin: 6px auto;
+  padding: 4px 10px;
   width: 100%;
   max-width: 1220px;
   border-radius: var(--__P__-radius);
@@ -65,8 +65,12 @@ const TRACKER_KIT_CSS = `
   background: var(--__P__-card);
   color: var(--__P__-card-foreground);
   font-family: var(--__P__-font);
-  font-size: 12px;
+  font-size: 11px;
   box-sizing: border-box;
+}
+
+.__P__-tr-bar[hidden] {
+  display: none;
 }
 
 .__P__-tr-stats {
@@ -88,6 +92,10 @@ const TRACKER_KIT_CSS = `
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.__P__-tr-actions [hidden] {
+  display: none !important;
 }
 
 .__P__-tr-preview {
@@ -242,14 +250,36 @@ const PAGE_CSS = `
 
 .ehx-tr-meta {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  margin-left: 6px;
-  margin-top: 2px;
+  margin-left: 4px;
+  margin-top: 6px;
   vertical-align: middle;
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 10px;
   line-height: 1;
+  opacity: 0.42;
+  transition: opacity 140ms ease;
+}
+
+.gl1t:hover .ehx-tr-meta,
+tr:hover .ehx-tr-meta,
+.ehx-tr-meta:focus-within {
+  opacity: 1;
+}
+
+.ehx-tr-sel-cb {
+  width: 14px;
+  height: 14px;
+  margin: 0 2px 0 0;
+  cursor: pointer;
+  accent-color: var(--ehx-primary, #3b82f6);
+}
+
+.ehx-tr-sel-cb[hidden] {
+  display: none;
 }
 
 .ehx-tr-badge {
@@ -354,11 +384,11 @@ function getCardAnchor(card: HTMLElement): HTMLAnchorElement | null {
 
 function getBadgeMountTarget(card: HTMLElement, anchor: HTMLAnchorElement): HTMLElement {
   return (
-    card.querySelector<HTMLElement>('.gl4t') ??
+    card.querySelector<HTMLElement>('.gl3e') ??
     card.querySelector<HTMLElement>('.gl5t') ??
-    card.querySelector<HTMLElement>('.glname') ??
+    card.querySelector<HTMLElement>('.gl4t') ??
     card.querySelector<HTMLElement>('.gl3m') ??
-    card.querySelector<HTMLElement>('.gl3e > div') ??
+    card.querySelector<HTMLElement>('.glname') ??
     card.querySelector<HTMLElement>('.gl2e') ??
     anchor.parentElement ??
     card
@@ -502,12 +532,86 @@ function mountListTracker(): () => void {
     onClick: () => openHistoryModal('visited'),
   });
 
+  let selectMode = false;
+  const selectedKeys = new Set<string>();
+  let lastSelectedKey: string | null = null;
+
+  const selectBtn = button({
+    label: t('tracker.selectMode'),
+    size: 'sm',
+    variant: 'outline',
+    onClick: () => {
+      selectMode = !selectMode;
+      if (!selectMode) {
+        selectedKeys.clear();
+        lastSelectedKey = null;
+      }
+      scanAndRender();
+    },
+  });
+
+  const openSelectedBtn = button({
+    label: t('tracker.openSelected'),
+    size: 'sm',
+    variant: 'default',
+    onClick: () => {
+      if (isRateLimited()) {
+        toast({ title: t('antiban.toast'), variant: 'destructive' });
+        return;
+      }
+      const chosen: Array<{ key: string; href: string; card: HTMLElement }> = [];
+      for (const card of getGalleryCards()) {
+        const key = card.dataset['ehxKey'];
+        if (!key || !selectedKeys.has(key)) continue;
+        const anchor = getCardAnchor(card);
+        if (!anchor) continue;
+        chosen.push({ key, href: anchor.href, card });
+      }
+      if (chosen.length === 0) return;
+      toast({ title: `${t('tracker.batchOpened')}: ${chosen.length}`, variant: 'success' });
+      chosen.forEach((item, index) => {
+        const jitter = index === 0 ? 0 : Math.floor(Math.random() * 350);
+        const timerId = window.setTimeout(() => {
+          batchTimers.delete(timerId);
+          if (isRateLimited()) return;
+          markVisited(item.key);
+          window.open(item.href, '_blank', 'noopener,noreferrer');
+          updateCardUI(item.card, loadTrackerSettings());
+          recountFilteredAndBar(loadTrackerSettings());
+        }, index * BATCH_OPEN_INTERVAL_MS + jitter);
+        batchTimers.add(timerId);
+      });
+      selectedKeys.clear();
+      lastSelectedKey = null;
+      selectMode = false;
+      scanAndRender();
+    },
+  });
+  openSelectedBtn.hidden = true;
+
+  const hideSelectedBtn = button({
+    label: t('tracker.hideSelected'),
+    size: 'sm',
+    variant: 'outline',
+    onClick: () => {
+      for (const key of selectedKeys) {
+        if (!isHidden(key)) toggleHidden(key);
+      }
+      selectedKeys.clear();
+      lastSelectedKey = null;
+      selectMode = false;
+      scanAndRender();
+    },
+  });
+  hideSelectedBtn.hidden = true;
+
   const batchBtn = button({
     label: t('tracker.batchOpen'),
     size: 'sm',
     variant: 'secondary',
     onClick: () => runBatchOpen(),
   });
+  batchBtn.title = 'Open first 5 unvisited galleries on this page';
 
   const bar = kitScope(
     [
@@ -530,6 +634,9 @@ function mountListTracker(): () => void {
         showHiddenBtn,
         filtersBtn,
         historyBtn,
+        selectBtn,
+        openSelectedBtn,
+        hideSelectedBtn,
         batchBtn,
       ]),
     ],
@@ -537,6 +644,7 @@ function mountListTracker(): () => void {
   );
 
   if (firstItg) {
+    document.querySelectorAll('.ehx-tr-bar').forEach((n) => n.remove());
     firstItg.insertAdjacentElement('beforebegin', bar);
   }
 
@@ -544,6 +652,7 @@ function mountListTracker(): () => void {
   getKitRoot().appendChild(previewPopup);
 
   const updateControlBar = (settings: TrackerSettings) => {
+    bar.hidden = !settings.showBar;
     statsVisited.textContent = String(countStore('visited'));
     statsHidden.textContent = String(countStore('hidden'));
     statsFiltered.textContent = String(filteredOnPage);
@@ -557,6 +666,16 @@ function mountListTracker(): () => void {
     filtersBtn.textContent = settings.filtersEnabled
       ? t('tracker.filtersOn')
       : t('tracker.filtersOff');
+
+    selectBtn.textContent = selectMode
+      ? t('common.close')
+      : t('tracker.selectMode');
+    const selCount = selectedKeys.size;
+    openSelectedBtn.hidden = !selectMode || selCount === 0;
+    hideSelectedBtn.hidden = !selectMode || selCount === 0;
+    openSelectedBtn.textContent = `${t('tracker.openSelected')} (${selCount})`;
+    hideSelectedBtn.textContent = `${t('tracker.hideSelected')} (${selCount})`;
+    batchBtn.hidden = selectMode;
   };
 
   const updateCardUI = (card: HTMLElement, settings: TrackerSettings): boolean => {
@@ -592,12 +711,55 @@ function mountListTracker(): () => void {
           recountFilteredAndBar(curSettings);
         },
       });
+      const selCb = document.createElement('input');
+      selCb.type = 'checkbox';
+      selCb.className = 'ehx-tr-sel-cb';
+      selCb.dataset.ehxKey = key;
+      selCb.hidden = !selectMode;
+      selCb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.shiftKey && lastSelectedKey && lastSelectedKey !== key) {
+          const all = Array.from(
+            document.querySelectorAll<HTMLInputElement>('.ehx-tr-sel-cb'),
+          ).filter((cb) => !cb.hidden && cb.offsetParent !== null);
+          const a = all.findIndex((cb) => cb.dataset.ehxKey === lastSelectedKey);
+          const b = all.findIndex((cb) => cb.dataset.ehxKey === key);
+          if (a >= 0 && b >= 0) {
+            const [start, end] = a < b ? [a, b] : [b, a];
+            const targetState = selCb.checked;
+            for (let i = start; i <= end; i += 1) {
+              const cb = all[i];
+              if (!cb) continue;
+              cb.checked = targetState;
+              const k = cb.dataset.ehxKey;
+              if (k) {
+                if (targetState) selectedKeys.add(k);
+                else selectedKeys.delete(k);
+              }
+            }
+            updateControlBar(loadTrackerSettings());
+          }
+        }
+        lastSelectedKey = key;
+      });
+      selCb.addEventListener('change', () => {
+        if (selCb.checked) selectedKeys.add(key);
+        else selectedKeys.delete(key);
+        updateControlBar(loadTrackerSettings());
+      });
       metaWrap = el('span', { className: 'ehx-tr-meta' }, [
+        selCb,
         visitedBadge,
         downBadge,
         hideBtn,
       ]);
       getBadgeMountTarget(card, anchor).appendChild(metaWrap);
+    }
+
+    const selCb = metaWrap.querySelector<HTMLInputElement>('.ehx-tr-sel-cb');
+    if (selCb) {
+      selCb.hidden = !selectMode;
+      selCb.checked = selectedKeys.has(key);
     }
 
     const visitedBadge = metaWrap.querySelector<HTMLElement>('.ehx-tr-badge--visited');
@@ -1029,6 +1191,12 @@ export const trackerModule: EhxModule = {
       activeCleanup = null;
     }
 
+    void import('./store').then(({ hydrateTrackerFromIdb }) =>
+      hydrateTrackerFromIdb().then((changed) => {
+        if (changed) window.dispatchEvent(new CustomEvent('ehx:tracker-changed'));
+      }),
+    );
+
     let cleanup: (() => void) | null = null;
     const isArchiver = location.pathname.includes('/archiver.php');
     const isTorrents =
@@ -1043,6 +1211,38 @@ export const trackerModule: EhxModule = {
       cleanup = mountDownloadTracker();
     } else if (isGalleryListLike(ctx.page)) {
       cleanup = mountListTracker();
+    }
+
+    if (ctx.page === 'favorites') {
+      const favForm = document.getElementById('favform');
+      if (favForm) {
+        let lastFavCb: HTMLInputElement | null = null;
+        const onFavClick = (e: MouseEvent) => {
+          const target = e.target;
+          if (!(target instanceof HTMLInputElement)) return;
+          if (target.type !== 'checkbox' || target.name !== 'modifygids[]') return;
+          if (e.shiftKey && lastFavCb && lastFavCb !== target) {
+            const boxes = Array.from(
+              favForm.querySelectorAll<HTMLInputElement>(
+                'input[type="checkbox"][name="modifygids[]"]',
+              ),
+            );
+            const a = boxes.indexOf(lastFavCb);
+            const b = boxes.indexOf(target);
+            if (a >= 0 && b >= 0) {
+              const [start, end] = a < b ? [a, b] : [b, a];
+              const state = target.checked;
+              for (let i = start; i <= end; i += 1) {
+                const cb = boxes[i];
+                if (cb) cb.checked = state;
+              }
+            }
+          }
+          lastFavCb = target;
+        };
+        favForm.addEventListener('click', onFavClick);
+        ctx.onCleanup(() => favForm.removeEventListener('click', onFavClick));
+      }
     }
 
     if (cleanup) {

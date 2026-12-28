@@ -74,6 +74,14 @@ export function detectDisplayMode(doc: Document = document): DisplayMode | null 
   return null;
 }
 
+export function isPopupPage(
+  loc: Pick<Location, 'pathname'> = location,
+): boolean {
+  return /^\/(?:gallerypopups|gallerytorrents|archiver)\.php$/i.test(
+    loc.pathname,
+  );
+}
+
 export function isGalleryListLike(page: PageType): boolean {
   return page === 'galleryList' || page === 'favorites';
 }
