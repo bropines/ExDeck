@@ -148,6 +148,8 @@ const AUTOPAGER_KIT_CSS = `
   position: fixed;
   left: 12px;
   bottom: 12px;
+  max-width:calc(100vw - 24px);
+  flex-wrap:wrap;
   z-index: 80;
   display: inline-flex;
   align-items: center;
@@ -202,6 +204,7 @@ const AUTOPAGER_KIT_CSS = `
 
 .__P__-ap-pill-actions {
   display: inline-flex;
+  flex-wrap:wrap;
   align-items: center;
   gap: 4px;
 }
@@ -339,6 +342,7 @@ function setupListAutopager(): () => void {
   let isLoading = false;
   let isDone = !nextUrl;
   let disposed = false;
+  const requests = new AbortController();
   let lastLoadEndMs = 0;
   let delayTimer: number | null = null;
   let urlTimer: number | null = null;
@@ -535,9 +539,9 @@ function setupListAutopager(): () => void {
     if (prefetchInFlightUrl === targetUrl) return;
 
     prefetchInFlightUrl = targetUrl;
-    prefetchPromise = queuedRequest({ url: targetUrl, priority: 2 })
+    prefetchPromise = queuedRequest({ url: targetUrl, signal: requests.signal, redirect:'error', priority: 2 })
       .then((res) => {
-        if (disposed || res.status < 200 || res.status >= 300) return null;
+        if (disposed || res.status < 200 || res.status >= 300 || new URL(res.finalUrl || targetUrl).origin !== location.origin) return null;
         const result = { url: targetUrl, html: res.text };
         if (prefetchInFlightUrl === targetUrl) {
           prefetched = result;
@@ -578,9 +582,10 @@ function setupListAutopager(): () => void {
       if (!topmost) return;
       const updated = buildNextGidUrl(topmost.href, location.href);
       if (updated && updated !== lastReplacedUrl) {
-        lastReplacedUrl = updated;
+        if (location.href !== lastReplacedUrl) return;
         try {
-          history.replaceState(null, '', updated);
+          history.replaceState(history.state, '', updated);
+          lastReplacedUrl = updated;
         } catch {
           // Ignore restricted history updates
         }
@@ -638,8 +643,9 @@ function setupListAutopager(): () => void {
         return res.html;
       }
     }
-    const res = await queuedRequest({ url: targetUrl, priority: 4 });
-    if (res.status < 200 || res.status >= 300) return null;
+    if (disposed || paused || isRateLimited()) return null;
+    const res = await queuedRequest({ url: targetUrl, signal: requests.signal, redirect:'error', priority: 4 });
+    if (res.status < 200 || res.status >= 300 || new URL(res.finalUrl || targetUrl).origin !== location.origin) return null;
     return res.text;
   }
 
@@ -659,7 +665,7 @@ function setupListAutopager(): () => void {
       if (delayTimer === null) {
         delayTimer = window.setTimeout(() => {
           delayTimer = null;
-          void loadNextPage();
+          if(sentinelVisible) void loadNextPage();
         }, waitMs);
       }
       return;
@@ -677,7 +683,7 @@ function setupListAutopager(): () => void {
 
     try {
       const html = await fetchPageHtml(targetUrl);
-      if (disposed) return;
+      if (disposed || paused) { loadedUrls.delete(key); return; }
       if (!html) {
         isDone = true;
         return;
@@ -729,7 +735,7 @@ function setupListAutopager(): () => void {
   }
 
   function scheduleLoadIfVisible(): void {
-    if (disposed || paused || isLoading || isDone || !nextUrl) return;
+    if (!sentinelVisible || disposed || paused || isLoading || isDone || !nextUrl) return;
     if (hasReachedMaxPages()) {
       isDone = true;
       return;
@@ -778,6 +784,7 @@ function setupListAutopager(): () => void {
 
   return () => {
     disposed = true;
+    requests.abort();
     clearDelayTimer();
     clearUrlTimer();
     unsubLang();
@@ -804,7 +811,11 @@ function setupGalleryThumbAutopager(): () => void {
   const gdt = document.querySelector<HTMLElement>('#gdt');
   if (!gdt) return () => {};
 
-  const ptb = document.querySelector<HTMLElement>('table.ptb');
+  // Legacy galleries may only have a top paginator, or hide the bottom one.
+  const sentinel = el('div', {className:'ehx-ap-sentinel'});
+  sentinel.style.cssText='height:1px;pointer-events:none';
+  sentinel.setAttribute('aria-hidden','true');
+  if(settings.moreThumbs)gdt.insertAdjacentElement('afterend',sentinel);
   const loadedUrls = new Set<string>([canonicalUrl(location.href)]);
   const appendedThumbs: Element[] = [];
 
@@ -820,6 +831,7 @@ function setupGalleryThumbAutopager(): () => void {
   let isLoading = false;
   let isDone = !settings.moreThumbs || !nextUrl;
   let disposed = false;
+  const requests = new AbortController();
   let lastLoadEndMs = 0;
   let delayTimer: number | null = null;
   let inFlightPromise: Promise<void> | null = null;
@@ -945,9 +957,9 @@ function setupGalleryThumbAutopager(): () => void {
     if (prefetchInFlightUrl === targetUrl) return;
 
     prefetchInFlightUrl = targetUrl;
-    prefetchPromise = queuedRequest({ url: targetUrl, priority: 2 })
+    prefetchPromise = queuedRequest({ url: targetUrl, signal: requests.signal, redirect:'error', priority: 2 })
       .then((res) => {
-        if (disposed || res.status < 200 || res.status >= 300) return null;
+        if (disposed || res.status < 200 || res.status >= 300 || new URL(res.finalUrl || targetUrl).origin !== location.origin) return null;
         const result = { url: targetUrl, html: res.text };
         if (prefetchInFlightUrl === targetUrl) {
           prefetched = result;
@@ -977,8 +989,9 @@ function setupGalleryThumbAutopager(): () => void {
         return res.html;
       }
     }
-    const res = await queuedRequest({ url: targetUrl, priority: 4 });
-    if (res.status < 200 || res.status >= 300) return null;
+    if (disposed || paused || isRateLimited()) return null;
+    const res = await queuedRequest({ url: targetUrl, signal: requests.signal, redirect:'error', priority: 4 });
+    if (res.status < 200 || res.status >= 300 || new URL(res.finalUrl || targetUrl).origin !== location.origin) return null;
     return res.text;
   }
 
@@ -1023,7 +1036,7 @@ function setupGalleryThumbAutopager(): () => void {
       if (delayTimer === null) {
         delayTimer = window.setTimeout(() => {
           delayTimer = null;
-          void loadNextThumbPage();
+          if (triggerVisible) void loadNextThumbPage();
         }, waitMs);
       }
       return;
@@ -1044,7 +1057,7 @@ function setupGalleryThumbAutopager(): () => void {
     const task = (async () => {
       try {
         const html = await fetchPageHtml(targetUrl);
-        if (disposed) return;
+        if (disposed || paused) { loadedUrls.delete(key); return; }
         if (!html) {
           isDone = true;
           return;
@@ -1099,7 +1112,7 @@ function setupGalleryThumbAutopager(): () => void {
   let observer: IntersectionObserver | null = null;
 
   function connectObserver(): void {
-    if (!settings.moreThumbs || !ptb || observer || typeof IntersectionObserver === 'undefined') {
+    if (!settings.moreThumbs || !sentinel.isConnected || disposed || observer || typeof IntersectionObserver === 'undefined') {
       return;
     }
     observer = new IntersectionObserver(
@@ -1113,7 +1126,7 @@ function setupGalleryThumbAutopager(): () => void {
       },
       { rootMargin: '0px 0px 400px 0px' },
     );
-    observer.observe(ptb);
+    observer.observe(sentinel);
   }
 
   function disconnectObserver(): void {
@@ -1186,8 +1199,10 @@ function setupGalleryThumbAutopager(): () => void {
 
   return () => {
     disposed = true;
+    requests.abort();
     clearDelayTimer();
     disconnectObserver();
+    sentinel.remove();
     window.removeEventListener('hashchange', onHashChange);
     unsubLang();
     unsubRateLimit();

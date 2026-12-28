@@ -17,6 +17,7 @@ import {
   rememberGalleryShowkey,
 } from './cache';
 import {
+  extractFilename,
   extractNextThumbPageUrl,
   extractThumbEntriesFromDoc,
   parseShowPageHtml,
@@ -32,10 +33,13 @@ export interface GalleryResolverInit {
   nextThumbPageUrl: string | null;
   initialShowkey?: string | null;
   cacheImages?: boolean;
+  // Dedicated batch exports share existing reader blobs but do not evict them.
+  archiveSignal?: AbortSignal;
 }
 
 export interface ResolvePageOptions {
   forceNl?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface GalleryResolver {
@@ -64,11 +68,12 @@ function appendNlParam(url: string, nl: string): string {
 }
 
 export function createGalleryResolver(init: GalleryResolverInit): GalleryResolver {
-  const session = getGallerySessionCache(init.gid);
+  const {archiveSignal}=init;
+  const session = archiveSignal ? undefined : getGallerySessionCache(init.gid);
   const cacheImages = init.cacheImages !== false;
   const pages = init.pages.map((p) => ({ ...p }));
   let totalPages = Math.max(init.totalPages || 0, pages.at(-1)?.page ?? 0, pages.length);
-  let showkey: string | null = init.initialShowkey || session.showkey || null;
+  let showkey: string | null = init.initialShowkey || session?.showkey || null;
   if (init.initialShowkey) rememberGalleryShowkey(init.gid, init.initialShowkey);
   let nextThumbPageUrl: string | null = init.nextThumbPageUrl;
   let loadingMorePromise: Promise<boolean> | null = null;
@@ -76,7 +81,7 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
   let prefetching = false;
 
   function persistResolvedMeta(entry: ReaderPageEntry): void {
-    if (!entry.resolvedSrc) return;
+    if (archiveSignal || !entry.resolvedSrc) return;
     rememberGalleryPageMeta(entry.gid, entry.page, {
       resolvedSrc: entry.resolvedSrc,
       nl: entry.nl,
@@ -93,13 +98,14 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
     const res = await queuedRequest({
       method: 'GET',
       url: targetUrl,
+      signal:archiveSignal,
       priority: 10,
       kind: 'page',
     });
     const parsed = parseShowPageHtml(res.text);
     if (parsed.showkey) {
       showkey = parsed.showkey;
-      rememberGalleryShowkey(init.gid, parsed.showkey);
+      if(!archiveSignal)rememberGalleryShowkey(init.gid, parsed.showkey);
     }
     if (parsed.src) entry.resolvedSrc = parsed.src;
     if (parsed.nl) entry.nl = parsed.nl;
@@ -127,7 +133,7 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
         entry.resolvedSrc = undefined;
       }
       if (entry.resolvedSrc) return entry;
-      const meta = getGallerySessionCache(entry.gid).pages.get(entry.page);
+      const meta = archiveSignal ? undefined : getGallerySessionCache(entry.gid).pages.get(entry.page);
       if (meta) {
         entry.nl ??= meta.nl;
         entry.fullImgUrl ??= meta.fullImgUrl;
@@ -144,12 +150,14 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
       return fetchViaPageHtml(entry, forceNl);
     }
 
+    archiveSignal?.throwIfAborted();
     const resp = await fetchShowPage({
       gid: entry.gid,
       page: entry.page,
       imgkey: entry.imgkey,
       showkey,
     });
+    archiveSignal?.throwIfAborted();
     const parsed = parseShowPageJson(resp);
 
     if (parsed.error && /showkey/i.test(parsed.error)) {
@@ -175,6 +183,7 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
     index: number,
     opts?: ResolvePageOptions,
   ): Promise<ReaderPageEntry> {
+    if(opts?.signal?.aborted) return Promise.reject(opts.signal.reason);
     const forceNl = !!opts?.forceNl;
     const existing = inFlight.get(index);
     if (existing) return existing;
@@ -183,12 +192,18 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
       const entry = pages[index]!;
       const url = resolved.resolvedSrc;
       if (!url) throw new Error('Missing gallery image');
+      if(archiveSignal){
+        archiveSignal.throwIfAborted();
+        return resolved;
+      }
+      entry.filename ??= extractFilename(getGallerySessionCache(entry.gid).pages.get(entry.page)?.resolvedSrc ?? url);
       if (url.startsWith('blob:') || (!forceNl && init.pages[index]?.resolvedSrc === url)) {
         return entry;
       }
       // Never expose a remote src to the lightbox while downloading the blob.
       entry.resolvedSrc = undefined;
       const key = makePageCacheKey(entry.gid, entry.page, entry.imgkey);
+      opts?.signal?.throwIfAborted();
       try {
         entry.resolvedSrc = await cachePageImage(key, url, cacheImages);
       } catch (error) {
@@ -241,6 +256,7 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
         const res = await queuedRequest({
           method: 'GET',
           url: targetUrl,
+          signal:archiveSignal,
           priority: 6,
           kind: 'page',
         });

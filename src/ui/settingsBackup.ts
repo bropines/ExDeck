@@ -1,6 +1,9 @@
 import { getRateLimitProfile } from '@/core/queue';
 import { listModules } from '@/core/registry';
-import { readModuleSetting } from '@/core/storage';
+import { deviceSettings } from '@/modules/reader/readerDevice';
+import { readOrder } from '@/modules/shadcnSite/navOrder';
+import { readSets, tagKey } from '@/modules/tagSuggest/localTags';
+import { readStored, readModuleSetting } from '@/core/storage';
 import {
   ACTIVE_TRANSLATE_PROVIDERS, loadTranslateSettings, TRANSLATE_MODULE_ID,
 } from '@/core/translateSettings';
@@ -33,6 +36,11 @@ function snapshot() {
   const hidden = readModuleSetting<string[]>('settings', 'hiddenModules', []);
   const {provider, language, fallback, fallbackOrder, deeplTier} = loadTranslateSettings();
   return {
+    extras: {
+      desktop: readOrder('desktop'), mobile: readOrder('mobile'), device: deviceSettings(),
+      filters: readStored('tracker.localFilters', {limit:0, ai:'all', torrents:'all'}),
+      localSets: readSets(),
+    },
     format: FORMAT, version: VERSION,
     language: getLangPref(), dock: getDockPosition(), profile: getRateLimitProfile(),
     modules: Object.fromEntries(modules.filter(m => !m.locked).map(m => [m.id, m.enabled])),
@@ -79,7 +87,38 @@ function unchanged(input: object, normalized: object) {
 export function parseBackup(text: string): Backup {
   check(text.length <= MAX_BACKUP_BYTES && new TextEncoder().encode(text).length <= MAX_BACKUP_BYTES);
   const data = JSON.parse(text) as Backup;
-  shape(data, snapshot(), ['hidden', 'bookmarks', 'tags']);
+  object(data);
+  const sample = snapshot();
+  if (!Object.hasOwn(data,'extras')) Object.assign(data,{extras:sample.extras});
+  shape(data, sample, ['hidden', 'bookmarks', 'tags', 'extras']);
+  const extra=data.extras;
+  shape(extra,sample.extras,['desktop','mobile','localSets']);
+  for(const order of [extra.desktop,extra.mobile]){
+    check(Array.isArray(order)&&order.length<=128&&new Set(order).size===order.length);
+    check(order.every(id=>typeof id==='string'&&/^[a-z0-9._/-]{1,128}$/i.test(id)));
+  }
+  for(const mode of [extra.device.portrait,extra.device.landscape])
+    check(['default','single','double','scroll-v','scroll-h'].includes(mode));
+  const {limit,ai,torrents}=extra.filters;
+  check(Number.isInteger(limit)&&limit>=0&&limit<=99999);
+  check(['all','without','only'].includes(ai)&&['all','yes','no'].includes(torrents));
+  const local=extra.localSets;
+  shape(local,sample.extras.localSets,['sets']);
+  check(Array.isArray(local.sets));
+  const names=new Set<string>();
+  for(const set of local.sets){
+    shape(set,{name:'',rules:[]},['rules']);
+    check(set.name.trim()&&!names.has(set.name)&&Array.isArray(set.rules));
+    names.add(set.name);
+    const keys=new Set<string>();
+    for(const rule of set.rules){
+      shape(rule,{key:'',weight:0,color:''});
+      check(rule.key&&tagKey(rule.key)===rule.key&&!keys.has(rule.key));
+      keys.add(rule.key);
+      check(Number.isInteger(rule.weight)&&Math.abs(rule.weight)<=9999&&/^#[a-f0-9]{6}$/i.test(rule.color));
+    }
+  }
+  check(!local.active||names.has(local.active));
   check(data.format === FORMAT && data.version === VERSION);
   check(['auto','ru','en'].includes(data.language) && ['br','bl','tr','tl'].includes(data.dock));
   check(['safe','balanced','fast'].includes(data.profile));
@@ -147,6 +186,10 @@ export function restoreBackup(text: string) {
   const data = parseBackup(text);
   const writes: [string, unknown][] = [
     ['core.lang', data.language], ['core.dockPosition', data.dock], ['core.queue.profile', data.profile],
+    ['nav.order.desktop',data.extras.desktop], ['nav.order.mobile',data.extras.mobile],
+    ['tracker.localFilters',data.extras.filters],
+    ['mod.' + READER_MODULE_ID + '.device',data.extras.device],
+    ['mod.' + TAG_SUGGEST_MODULE_ID + '.localSets',data.extras.localSets],
     ['mod.settings.hiddenModules', data.hidden],
     ['mod.' + SHADCN_MODULE_ID + '.state', data.appearance],
     ['mod.' + AUTOPAGER_MODULE_ID + '.state', data.autopager],

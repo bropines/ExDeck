@@ -26,7 +26,9 @@ import {
   renderTranslationCanvas,
   translateImageToUrl,
 } from './lens';
-import { activePageUrl, makePageCacheKey } from './cache';
+import { imageClients } from '../imageClients';
+import { nextGif } from './parser';
+import { activeBlob, activePageUrl, makePageCacheKey, getGallerySessionCache } from './cache';
 import { createLensPanel } from './lensPanel';
 import { editableTranslation } from './lens';
 import { openLensEditor } from './lensEditor';
@@ -47,6 +49,8 @@ import {
 } from './spread';
 import { wheelPager } from './wheelPager';
 import { actions, createAutoScroll, isLongPage } from './readingControls';
+import { archivePanel } from './archivePanel';
+import { deviceSettings, devicePanel, orientationKey, wakeManager, holdLoupe } from './readerDevice';
 import { readingPanel } from './readingPanel';
 
 const STYLE_ID = 'ehx-reader-lightbox';
@@ -58,6 +62,31 @@ const PLACEHOLDER_SRC =
   );
 
 const READER_CSS = `
+@media (max-width: 1030px) {
+  .__P__-reader-window .__P__-ui-lightbox__actions {
+    left: max(12px,env(safe-area-inset-left));
+    right: max(12px,env(safe-area-inset-right));
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    scrollbar-width: thin;
+    gap: 5px;
+  }
+  .__P__-reader-window .__P__-ui-lightbox__actions > * { flex: none; }
+  .__P__-reader-window .__P__-ui-lightbox__actions > :last-child {
+    position:sticky; right:0; z-index:2; margin-left:auto; box-shadow:-5px 0 0 #09090b;
+  }
+  .__P__-reader-window .__P__-ui-lightbox__counter {
+    top: calc(max(16px,env(safe-area-inset-top)) + 48px);
+  }
+  .__P__-reader-window .__P__-reader-name {
+    left: auto; right:max(16px,env(safe-area-inset-right));
+    top:calc(max(16px,env(safe-area-inset-top)) + 48px);
+  }
+}
+.__P__-reader-name {left:16px;top:56px}
 .__P__-reader-status {
   position: fixed;
   left: 50%;
@@ -469,7 +498,16 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   const { resolver, galleryKey, settings } = opts;
   if (resolver.pages.length === 0) return;
 
-  let viewMode: ReaderViewMode = settings.viewMode;
+  const device=deviceSettings();
+  const orientationMode = ():ReaderViewMode => {
+    const mode=device[orientationKey()];
+    return mode==='default'?settings.viewMode:mode;
+  };
+  let viewMode: ReaderViewMode = orientationMode();
+  let refreshWake: (()=>Promise<void>) | undefined;
+  const filename=el('div',{className:'ehx-reader-name'});
+  filename.style.cssText='position:fixed;z-index:10;max-width:min(360px,55vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;color:white;background:#111b;padding:4px 8px;font-size:12px;border-radius:6px';
+  filename.hidden=true;
   let wheelAction: ReaderWheelAction = settings.wheelAction;
   let rtl = settings.rtl;
   let offset = 0;
@@ -486,7 +524,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   let progressTimer: ReturnType<typeof setTimeout> | null = null;
   let reloadingNl = false;
   let disposed = false;
-  let manualMode = false;
+  let manualMode = device[orientationKey()]!=='default';
   const ru = resolveLang() === 'ru';
   const controlsTitle = ru ? 'Управление чтением' : 'Reading controls';
   const slideLabel = ru ? 'Слайд-шоу' : 'Slideshow';
@@ -577,9 +615,16 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
 
   const syncLinks = (entry: ReaderPageEntry | undefined): void => {
     if (!entry) return;
+    const blob = activeBlob(makePageCacheKey(entry.gid,entry.page,entry.imgkey));
+    if(blob?.type==='image/gif')entry.originalType='gif';
+    const gif = entry.originalType==='gif' || /\.gif$/i.test(entry.filename??'');
+    filename.textContent=(gif?'GIF · ':'')+(entry.filename || (gif?'#'+entry.page:''));
+    filename.hidden=!device.filename || !filename.textContent;
     if (nativeLinkBtn) nativeLinkBtn.href = entry.pageUrl;
     if (downloadBtn) {
       downloadBtn.href = entry.fullImgUrl || entry.resolvedSrc || entry.pageUrl;
+      if(entry.filename && downloadBtn.href.startsWith('blob:')) downloadBtn.download=entry.filename;
+      else downloadBtn.removeAttribute('download');
     }
   };
 
@@ -656,6 +701,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       const resolved = await resolver.resolvePage(idx);
       if (disposed || !resolved.resolvedSrc) return;
       items[idx] = toLightboxItem(resolved);
+      if(idx===currentScrollIdx) syncLinks(resolved);
       const img = document.createElement('img');
       img.alt = `Page ${resolved.page}`;
       img.loading = 'eager';
@@ -886,7 +932,10 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     viewMode = next;
     if (persist) {
       manualMode = true;
-      saveReaderSettings({ viewMode: next });
+      if(device[orientationKey()]==='default') {
+        settings.viewMode=next;
+        saveReaderSettings({ viewMode:next });
+      }
     }
 
     if (nextScroll) {
@@ -1154,15 +1203,44 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     box?.pause();
     const wasAutoLong = settings.autoLongPages;
     controlsBtn.setAttribute('aria-expanded', 'true');
+    const archive=archivePanel(resolver,rtl,ru,()=>{
+      if(disposed) return;
+      syncItemsWithResolver();
+      if(scrollBuilt) appendScrollSlots();
+    });
+    let selected=device[orientationKey()];
+    const display=devicePanel(device,ru,()=>{
+      void refreshWake?.();
+      if(selected!==device[orientationKey()]) {
+        selected=device[orientationKey()];
+        manualMode=selected!=='default';
+        setViewMode(orientationMode(),false);
+      }
+      syncLinks(resolver.pages[isScrollMode(viewMode)?currentScrollIdx:box?.index()??0]);
+    });
+    const currentIndex=()=>isScrollMode(viewMode)?currentScrollIdx:box?.index()??0;
+    const clients=imageClients(()=>{
+      const entry=resolver.pages[currentIndex()];
+      if(!entry)return;
+      const blob=activeBlob(makePageCacheKey(entry.gid,entry.page,entry.imgkey));
+      const url=getGallerySessionCache(entry.gid).pages.get(entry.page)?.resolvedSrc||entry.resolvedSrc||'';
+      if(url||blob)return {url,name:entry.filename,blob};
+    },ru);
+    const jump=(idx:number)=>{
+      if (!isScrollMode(viewMode)) return box?.go(idx);
+      currentScrollIdx = idx;
+      slotNodes[idx]?.scrollIntoView({block:'start',inline:'center'});
+    };
+    const gifIndex=nextGif(resolver.pages,currentIndex());
+    const gif=button({label:(ru?'Следующий GIF':'Next GIF')+' · #'+resolver.pages[gifIndex]?.page,
+      variant:'outline',size:'sm',onClick:()=>{panel?.close();jump(gifIndex)}});
     panel = readingPanel({
+      extras:[...(gifIndex<0?[]:[gif]),display,archive.panel,clients],
       root, trigger:controlsBtn, settings, start:toggleAuto,
       chapters:commentChapters(resolver.pages, resolver.getTotalPages()),
-      jump:idx => {
-        if (!isScrollMode(viewMode)) return box?.go(idx);
-        currentScrollIdx = idx;
-        slotNodes[idx]?.scrollIntoView({block:'start',inline:'center'});
-      },
+      jump,
       onClose:() => {
+        archive.cancel();
         panel = undefined;
         controlsBtn?.setAttribute('aria-expanded', 'false');
         if (disposed || settings.autoLongPages === wasAutoLong) return;
@@ -1438,6 +1516,51 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       }
 
       wheelAbort = new AbortController();
+      const signal=wheelAbort.signal;
+      refreshWake=wakeManager(device,ru,signal);
+      if(root) {
+        root.classList.add('ehx-reader-window');
+        root.append(filename);
+        holdLoupe(root,handle.view()?.canvas,device,signal);
+      }
+      let orientation=orientationKey();
+      let anchor={idx:currentScrollIdx,fraction:0.5};
+      const capture=()=>{
+        if(!isScrollMode(viewMode) || orientationKey()!==orientation) return;
+        const bounds=scrollVp.getBoundingClientRect();
+        const horizontal=viewMode==='scroll-h';
+        const center=horizontal?bounds.left+bounds.width/2:bounds.top+bounds.height/2;
+        for(const idx of inViewport) {
+          const rect=slotNodes[idx]?.getBoundingClientRect();
+          if(!rect) continue;
+          const extent=horizontal?rect.width:rect.height;
+          const fraction=(center-(horizontal?rect.left:rect.top))/extent;
+          if(fraction>=0 && fraction<=1) { anchor={idx,fraction}; break; }
+        }
+      };
+      scrollVp.addEventListener('scroll',capture,{signal,passive:true});
+      matchMedia('(orientation: portrait)').addEventListener('change',()=>{
+        orientation=orientationKey();
+        const wasScroll=isScrollMode(viewMode);
+        const oldMode=viewMode;
+        const prev=anchor;
+        if(wasScroll && inViewport.has(prev.idx)) currentScrollIdx=prev.idx;
+        manualMode=device[orientation]!=='default';
+        const next=orientationMode();
+        if(next!==viewMode) setViewMode(next,false);
+        if(!wasScroll || !isScrollMode(viewMode)) return;
+        const idx=currentScrollIdx;
+        requestAnimationFrame(()=>{
+          if(disposed || viewMode!==next) return;
+          const slot=slotNodes[idx];
+          if(!slot) return;
+          const bounds=scrollVp.getBoundingClientRect();
+          const rect=slot.getBoundingClientRect();
+          const fraction=idx===prev.idx && oldMode===next ? prev.fraction : .5;
+          if(next==='scroll-h') scrollVp.scrollLeft+=rect.left+rect.width*fraction-bounds.left-bounds.width/2;
+          else scrollVp.scrollTop+=rect.top+rect.height*fraction-bounds.top-bounds.height/2;
+        });
+      },{signal});
       const unsubscribe = onRateLimitChange(() => { if (isRateLimited()) auto.stop(); });
       wheelAbort.signal.addEventListener('abort', unsubscribe, { once:true });
       const stopOptions = { signal:wheelAbort.signal, passive:true };

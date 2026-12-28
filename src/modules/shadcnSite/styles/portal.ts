@@ -1,6 +1,6 @@
 export const PORTAL_CSS = `
 dialog.ehx-portal {
-  width: min(1160px, 96vw); max-width: 96vw; height: min(840px, 90dvh);
+  box-sizing:border-box; width:96vw; max-width:96vw; height:94dvh; max-height:94dvh;
   margin: auto; padding: 0; border: 1px solid var(--ehx-border);
   border-radius: var(--ehx-radius); background: var(--ehx-background);
   color: var(--ehx-foreground); overflow: hidden;
@@ -8,7 +8,7 @@ dialog.ehx-portal {
 dialog.ehx-portal[open] { display: flex; flex-direction: column; }
 dialog.ehx-portal::backdrop { background: rgb(0 0 0 / 62%); }
 .ehx-portal > header {
-  display: flex; gap: 10px; align-items: center; padding: 10px 14px;
+  flex:none; display: flex; gap: 10px; align-items: center; padding: 10px 14px;
   background: var(--ehx-card); border-bottom: 1px solid var(--ehx-border);
 }
 .ehx-portal > header strong { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background:transparent !important; }
@@ -27,7 +27,7 @@ dialog.ehx-portal > header .ehx-portal-action:is(:hover,:focus-visible) {
   stroke-linecap:round; stroke-linejoin:round; fill:none; pointer-events:none; }
 .ehx-portal-links .ehx-new-tab::after { content:"↗"; margin-left:4px; }
 .ehx-portal > header button[hidden] { display: none !important; }
-.ehx-portal > section { overflow: auto; overscroll-behavior: contain; padding: 12px; flex: 1; line-height: 1.55; }
+.ehx-portal > section { min-height:0; min-width:0; scrollbar-gutter:stable both-edges; overflow: auto; overscroll-behavior: contain; padding: 12px; flex: 1; line-height: 1.55; }
 .ehx-portal > section table { margin-inline: auto; }
 .ehx-portal-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .ehx-portal-links > * { display: contents; }

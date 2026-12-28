@@ -161,6 +161,17 @@ describe('normalizeAutopagerSettings & storage', () => {
 });
 
 describe('findNextListUrl', () => {
+  test('legacy bottom pagination, root search fallbacks, and invalid candidates', () => {
+    const doc = makeDoc({
+      '#dnext': [makeEl('a', {href:'https://example.com/?next=3'})],
+      '#unext': [makeEl('a', {href:'/home.php?next=1'})],
+      '.ptb td.ptds + td > a': [makeEl('a', {href:'/?next=45'})],
+    });
+    expect(findNextListUrl(doc, 'https://exhentai.org/manga')).toBe('https://exhentai.org/?next=45');
+    expect(findNextGalleryThumbUrl(doc, 'https://exhentai.org/g/123/abc/')).toBeNull();
+    const bottom = makeDoc({'.ptb td:last-child > a':[makeEl('a',{href:'?p=3'})]});
+    expect(findNextGalleryThumbUrl(bottom, 'https://e-hentai.org/g/321/def/')).toBe('https://e-hentai.org/g/321/def/?p=3');
+  });
   const base = 'https://exhentai.org/?next=2000';
 
   test('prefers #dnext then #unext then .searchnav then .ptt selectors', () => {

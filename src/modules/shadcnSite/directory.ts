@@ -1,4 +1,5 @@
 import { resolveLang } from '@/i18n';
+import { enableBountySort } from './bountySort';
 
 type Cleanup = () => void;
 
@@ -80,6 +81,9 @@ export function enhanceDirectory(root: ParentNode, url: URL): Cleanup {
     }
   }
   if (path === '/bounty.php') {
+    for (const table of root.querySelectorAll<HTMLTableElement>('table.itg')) {
+      undo.push(enableBountySort(table, ru));
+    }
     const panel = root.querySelector('#b.stuffbox > #c');
     if (panel) {
       const groups = Array.from(panel.querySelectorAll<HTMLElement>(':scope > :is(#a,#g,#h)'));

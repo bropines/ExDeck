@@ -11,6 +11,7 @@ export function readingPanel(options: {
   start: () => void;
   chapters: ReturnType<typeof chapterLinks>;
   jump: (idx:number) => void;
+  extras?: HTMLElement[];
   onClose: () => void;
 }) {
   const { root, trigger, settings, start } = options;
@@ -81,6 +82,7 @@ export function readingPanel(options: {
     ]),
     hint,
   );
+  if(options.extras) panel.firstElementChild?.after(...options.extras);
   if (options.chapters.length) {
     const details = document.createElement('details');
     const summary = document.createElement('summary');

@@ -85,6 +85,14 @@ export class NavLruCache {
 const navCache = new NavLruCache(NAV_MAX_CACHE_ENTRIES);
 const loadedExternalScripts = new Set<string>();
 let navSeq = 0;
+let pending: AbortController | null = null;
+let swapSeq = 0;
+function cancelPending() {
+  pending?.abort();
+  pending = null;
+  ++navSeq;
+  showProgress(false);
+}
 let displayedUrl: string | null = null;
 const scrollPositions = new Map<string, number>();
 
@@ -128,7 +136,7 @@ export function isSoftNavEligible(
     return false;
   }
 
-  if (parsed.protocol !== 'https:') return false;
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
   if (parsed.origin !== loc.origin) return false;
 
   const site = detectSite(parsed.hostname);
@@ -162,7 +170,7 @@ function showProgress(active: boolean): void {
     bar.style.opacity = '1';
     bar.style.width = '30%';
     requestAnimationFrame(() => {
-      if (bar) bar.style.width = '78%';
+      if (bar?.style.opacity === '1') bar.style.width = '78%';
     });
   } else if (bar) {
     bar.style.width = '100%';
@@ -255,9 +263,10 @@ async function loadExternalScriptOnce(src: string): Promise<void> {
   });
 }
 
-async function hydrateScripts(entry: NavCacheEntry): Promise<void> {
+async function hydrateScripts(entry: NavCacheEntry, swap: number): Promise<void> {
   for (const src of entry.scripts) {
     await loadExternalScriptOnce(src);
+    if (swap !== swapSeq) return;
   }
   const hasRangebarScript = entry.inlineScripts.some((code) =>
     code.includes('rangebar'),
@@ -327,6 +336,7 @@ export async function softNavigate(
     restoreScroll?: boolean;
   } = {},
 ): Promise<boolean> {
+  cancelPending();
   const normUrl = normalizeNavUrl(rawUrl);
   if (!normUrl || !isSoftNavEligible(normUrl)) {
     location.href = rawUrl;
@@ -344,14 +354,16 @@ export async function softNavigate(
     }
   }
 
-  const seq = ++navSeq;
+  const seq = navSeq;
   let entry = opts.forceRefresh ? null : navCache.get(normUrl);
 
   if (!entry) {
+    const request = pending = new AbortController();
     showProgress(true);
     try {
       const res = await queuedRequest({
         method: 'GET',
+        signal: request.signal,
         url: normUrl,
         priority: 15,
         kind: 'page',
@@ -382,6 +394,8 @@ export async function softNavigate(
       }
       location.href = rawUrl;
       return false;
+    } finally {
+      if (pending === request) pending = null;
     }
     showProgress(false);
   }
@@ -407,9 +421,11 @@ export async function softNavigate(
   const watchdog = setTimeout(release, 4000);
   try {
     swapBodyPreservingPersistent(entry.bodyHtml);
-    await hydrateScripts(entry);
-
-    if (seq !== navSeq) return false;
+    // A newer request may still fail. Keep the current DOM mounted until
+    // another successful response has actually replaced it.
+    const swap = ++swapSeq;
+    await hydrateScripts(entry, swap);
+    if (swap !== swapSeq) return false;
 
     remountForSoftNav(entry.page);
 
@@ -418,7 +434,10 @@ export async function softNavigate(
         detail: { url: normUrl, page: entry.page },
       }),
     );
-    window.scrollTo({
+    const hash = new URL(rawUrl, location.href).hash.slice(1);
+    const target = hash && document.getElementById(hash === 'comments' ? 'cdiv' : hash);
+    if (target && !opts.restoreScroll) target.scrollIntoView({block:'start', behavior:'instant'});
+    else window.scrollTo({
       top: opts.restoreScroll ? (scrollPositions.get(normUrl) ?? entry.scrollY) : 0,
       behavior: 'instant',
     });
@@ -442,7 +461,9 @@ export function installSoftNav(): () => void {
       return;
     }
     const anchor = cell.querySelector<HTMLAnchorElement>('a[href]');
-    if (!anchor) return;
+    if (!anchor || anchor.hasAttribute('download') ||
+        (anchor.target && anchor.target !== '_self') ||
+        anchor.getAttribute('href')?.trim().startsWith('#')) return;
     if (!isSoftNavEligible(anchor.href)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -488,8 +509,7 @@ export function installSoftNav(): () => void {
 
   const onPopState = () => {
     if (displayedUrl === normalizeNavUrl(location.href)) {
-      ++navSeq;
-      showProgress(false);
+      cancelPending();
       return;
     }
     if (isSoftNavEligible(location.href)) {
@@ -507,6 +527,7 @@ export function installSoftNav(): () => void {
   window.addEventListener('popstate', onPopState);
 
   return () => {
+    cancelPending();
     document.removeEventListener('click', onPaginationCapture, true);
     document.removeEventListener('click', onClick);
     window.removeEventListener('popstate', onPopState);

@@ -5,7 +5,8 @@ import {
   postFavorite,
   scrapeFavCategoriesFromDocument,
 } from '@/core/api';
-import { t } from '@/i18n';
+import { t, resolveLang } from '@/i18n';
+import { activeRules, appendTags, galleryTags } from '../tagSuggest/localTags';
 import {
   addKitStyles,
   button,
@@ -90,6 +91,15 @@ export function openQuickFavDialog(params: {
   });
 
   const grid = el('div', { className: 'ehx-qf-grid' });
+  const ru=resolveLang()==='ru';
+  const tags=extractGidToken(location.href)?.gid===params.gid ? galleryTags() : [];
+  const addTags=button({label:ru?'Дополнить тегами':'Append tags',size:'sm',variant:'outline',onClick:()=>{
+    const {value,skipped}=appendTags(noteInput.value,tags,activeRules());
+    noteInput.value=value;
+    noteInput.dispatchEvent(new Event('input',{bubbles:true}));
+    noteInput.focus();
+    if(skipped) toast({title:(ru?'Не поместилось тегов: ':'Tags omitted: ')+skipped});
+  }});
   const catButtons: HTMLButtonElement[] = [];
 
   let handle: DialogHandle | null = null;
@@ -98,6 +108,7 @@ export function openQuickFavDialog(params: {
     busy = next;
     for (const btn of catButtons) btn.disabled = next;
     removeBtn.disabled = next;
+    addTags.disabled = next;
   };
 
   const submit = async (favcat: number | 'favdel') => {
@@ -161,6 +172,7 @@ export function openQuickFavDialog(params: {
   const content = el('div', {}, [
     grid,
     el('div', { className: 'ehx-qf-note' }, [noteInput]),
+    tags.length ? addTags : null,
   ]);
 
   handle = dialog({

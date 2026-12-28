@@ -33,6 +33,9 @@ function makeEntry(
 }
 
 describe('normalizeNavUrl & isSoftNavEligible', () => {
+  test('credentials in same-host links never enter the navigation cache', () => {
+    expect(isSoftNavEligible('https://example@exhentai.org/', EX_LOC)).toBe(false);
+  });
   test('strips hash and preserves origin, path, and query', () => {
     expect(normalizeNavUrl('/g/123/abcdef/#comments', 'https://exhentai.org/')).toBe(
       'https://exhentai.org/g/123/abcdef/',

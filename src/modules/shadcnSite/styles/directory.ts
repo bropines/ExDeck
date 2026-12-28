@@ -26,6 +26,16 @@ body .ehx-ranking .tdo tr:nth-child(-n+3) td.pso {color:var(--ehx-primary) !impo
 .ehx-slice { font-variant-numeric:tabular-nums; background:var(--ehx-layer-2); border-radius:var(--ehx-radius); }
 .ehx-slice output { min-width:90px; text-align:center; }
 .ehx-slice button:disabled { opacity:.45; cursor:default; }
+.ehx-reward-sort {
+  border-radius:var(--ehx-radius); background:var(--ehx-layer-2);
+  gap:8px; margin-block:10px;
+}
+.ehx-reward-sort small, .ehx-reward-estimate {
+  display:block; font-size:12px; color:var(--ehx-muted-foreground);
+  font-variant-numeric:tabular-nums;
+}
+.ehx-reward-sort small { flex:1 0 100%; text-align:center; }
+.ehx-reward-estimate { margin-top:3px; }
 #s.stuffbox :is(form:has(input[name=search]), .ehx-portal-form) {
   width: 100% !important;
   max-width: 930px;

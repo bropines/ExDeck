@@ -5,6 +5,8 @@ import { enhanceCommentEditor } from './commentEditor';
 import { enhanceUploads } from './uploads';
 import { enhanceNavigation } from './navigation';
 import { installPortal } from './portal';
+import { moreNav,dateJump } from './moreNav';
+import { mountCommentHistory } from './commentHistory';
 import { mountEncounters } from './encounters';
 import type { PageType } from '@/core/types';
 import { enhanceReaderPage } from './readerPage';
@@ -381,10 +383,13 @@ function enhanceFileSearch(): () => void {
   };
 }
 
+import {localBadges} from './libraryIndex';
 export function enhanceSiteDom(page: PageType): () => void {
   const cleanups: Array<() => void> = [];
 
   cleanups.push(enhanceNavigation(), installPortal(), enhanceUploads());
+  cleanups.push(moreNav(),dateJump());
+  if(document.querySelector('.itg'))cleanups.push(localBadges());
   cleanups.push(mountEncounters(page === 'galleryDetail'));
   cleanups.push(enhanceAccountPage(document, new URL(location.href)));
   if (location.pathname === '/bounty_post.php') cleanups.push(enhanceNativeBounty());
@@ -407,7 +412,7 @@ export function enhanceSiteDom(page: PageType): () => void {
   }
 
   if (page === 'galleryDetail') {
-    cleanups.push(enhanceCommentEditor(), enhanceCommentList());
+    cleanups.push(enhanceCommentEditor(), enhanceCommentList(), mountCommentHistory());
   }
 
   if (page === 'favorites') {

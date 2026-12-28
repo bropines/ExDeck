@@ -3,6 +3,7 @@ import type { EhxModule } from '@/core/types';
 import { t } from '@/i18n';
 import { buildShadcnSiteCss } from './css';
 import { cloakPage, revealPage } from './cloak';
+import { MOBILE_NAV } from './navOrder';
 import { enhanceSiteDom } from './enhanceDom';
 import { enhanceAllSelects } from './customSelect';
 import { mountGalleryHero } from './galleryHero';
@@ -28,7 +29,7 @@ export type ShadcnNavMode = typeof SHADCN_NAV_MODES[number];
 
 const ATTR = 'data-ehx-ui';
 const NAV_MODE_ATTR = 'data-ehx-nav-mode';
-const MOBILE_NAV = '(max-width: 760px)';
+
 const FLAG = 'shadcn';
 const SCOPE = `html[${ATTR}~="${FLAG}"]`;
 const BASE_STYLE_ID = 'ehx-shadcn-base';

@@ -1,3 +1,7 @@
+import { onStoredChange } from '@/core/storage';
+import { archiveQueueButton } from './archiveQueue';
+import { deviceSettings } from './readerDevice';
+import { thumbnailMetadata } from './parser';
 import { extractGidToken } from '@/core/api';
 import type { EhxModule, ModuleContext } from '@/core/types';
 import { t } from '@/i18n';
@@ -163,13 +167,45 @@ function mountGalleryDetail(ctx: ModuleContext): void {
       }
     });
 
-    targetHost.appendChild(btn);
-    ctx.onCleanup(() => btn.remove());
+    const queue=archiveQueueButton(()=>new Set([galleryInfo.key]));
+    targetHost.append(btn);
+    (document.querySelector('.ehx-hero-head-meta')??targetHost).append(queue.button);
+    ctx.onCleanup(() => {btn.remove();queue.cancel();queue.button.remove()});
   }
 
   // Intercept thumbnail clicks on #gdt when enabled
   const gdt = document.getElementById('gdt');
   if (gdt) {
+    const style=document.createElement('style');
+    style.textContent=`
+      #gdt a.ehx-file-thumb {position:relative;display:inline-block}
+      #gdt .ehx-file-label {position:absolute;bottom:4px;left:4px;right:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;border-radius:5px;font:500 11px/1.5 system-ui;color:#fafafa;background:#09090bd9;padding:2px 5px;text-align:center}
+    `;
+    document.head.append(style);
+    const refresh=()=>{
+      const visible=deviceSettings().filename;
+      for(const a of gdt.querySelectorAll<HTMLAnchorElement>('a[href*="/s/"]')){
+        const {filename,originalType}=thumbnailMetadata(a);
+        const label=a.querySelector('.ehx-file-label');
+        if(!visible||(!filename&&!originalType)){
+          label?.remove();a.classList.remove('ehx-file-thumb');continue;
+        }
+        const value=filename||originalType!.toUpperCase();
+        if(label?.textContent===value)continue;
+        const span=label??document.createElement('span');
+        span.className='ehx-file-label';span.textContent=value;
+        a.classList.add('ehx-file-thumb');if(!label)a.append(span);
+      }
+    };
+    refresh();
+    ctx.onCleanup(onStoredChange(key=>{if(key==='mod.'+READER_MODULE_ID+'.device')refresh()}));
+    const observer=new MutationObserver(refresh);
+    observer.observe(gdt,{childList:true,subtree:true,attributes:true,attributeFilter:['title','data-orgtype']});
+    ctx.onCleanup(()=>{
+      observer.disconnect();style.remove();
+      gdt.querySelectorAll('.ehx-file-label').forEach(el=>el.remove());
+      gdt.querySelectorAll('.ehx-file-thumb').forEach(el=>el.classList.remove('ehx-file-thumb'));
+    });
     const onThumbClick = (e: MouseEvent) => {
       if (isModifiedClick(e)) return;
       const settings = loadReaderSettings();

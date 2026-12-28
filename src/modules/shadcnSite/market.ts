@@ -2,9 +2,18 @@ import { resolveLang } from '@/i18n';
 import { readStored, writeStored } from '@/core/storage';
 
 const GP_KEY = 'market.lastGpBid';
+const HATH_KEY = 'market.lastHathBid';
 
 export function lastGpBid(now = Date.now()) {
-  const saved = readStored<{ price: number; seenAt: number } | null>(GP_KEY, null);
+  return lastBid(GP_KEY, now);
+}
+
+export function lastHathBid(now = Date.now()) {
+  return lastBid(HATH_KEY, now);
+}
+
+function lastBid(key: string, now: number) {
+  const saved = readStored<{ price: number; seenAt: number } | null>(key, null);
   if (!saved || !Number.isSafeInteger(saved.price) || saved.price <= 0 ||
       !Number.isSafeInteger(saved.seenAt) || saved.seenAt > now ||
       now - saved.seenAt >= 86_400_000) return null;
@@ -94,7 +103,7 @@ export function enhanceMarket(root: ParentNode): () => void {
     style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero',
   }).format;
   const unit = bid.stats.unit;
-  if (unit === 'kGP') writeStored(GP_KEY, { price: bid.stats.best, seenAt: Date.now() });
+  writeStored(unit === 'kGP' ? GP_KEY : HATH_KEY, { price: bid.stats.best, seenAt: Date.now() });
   const spread = ask.stats.best - bid.stats.best;
   const panel = document.createElement('aside');
   panel.className = 'ehx-market';

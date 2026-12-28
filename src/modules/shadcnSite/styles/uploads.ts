@@ -558,7 +558,7 @@ body[data-ehx-upload=managegallery] #reorderform > div > .stuffbox {
   }
   #uploadform .ehx-gallery-status #d table td { padding:5px 3px; white-space:normal; }
   #uploadform .ehx-gallery-status #d table td.v { text-align:right; font-size:14px; }
-  body[data-ehx-upload=managegallery] #ui:has(#uploadform > .ehx-gallery-status) #reorderform {
+  body[data-ehx-upload=managegallery] #ui:has(#uploadform > .ehx-gallery-status) :is(#reorderform,.ehx-upload-reorder) {
     width:calc(100% - var(--gallery-rail) - var(--gallery-gap)) !important;
     margin-inline: auto 0;
   }
@@ -697,6 +697,45 @@ body[data-ehx-upload=managegallery] #reorderform > div > .stuffbox {
   border-radius: var(--ehx-radius);
 }
 #uploadform #u #progress_readout p { margin: 3px 8px; line-height:1.45; }
+#uploadform #u .ehx-batches {
+  margin-block:6px; padding:10px 12px; background:var(--ehx-layer-2);
+  border:1px solid var(--ehx-border); border-radius:var(--ehx-radius);
+  color:var(--ehx-foreground); overflow-wrap:anywhere; font-size:13px;
+}
+#uploadform .ehx-batches [hidden], #uploadform #u .ehx-batches[hidden] {display:none !important;}
+#uploadform #u:has(.ehx-batches[open]:not([hidden],[data-batch-active])) .ehx-upload-summary {display:none !important;}
+.ehx-upload-reorder {
+  padding:12px; margin-block:10px; box-sizing:border-box; max-width:100%; text-align:left;
+  background:var(--ehx-layer-1); border-radius:var(--ehx-radius); border:1px solid var(--ehx-border);
+  overflow-wrap:anywhere;
+}
+.ehx-upload-reorder summary {cursor:pointer;font-weight:600;}
+.ehx-upload-reorder :is(ol,p):empty {display:none;}
+.ehx-upload-reorder ol:not(:empty) {
+  margin:8px 0; padding:8px 12px; list-style:decimal inside;
+  background:var(--ehx-layer-2); border-radius:var(--ehx-radius);
+}
+.ehx-upload-reorder p {color:var(--ehx-muted-foreground);}
+@media(max-width:560px){
+  #uploadform #u .ehx-batches button, .ehx-upload-reorder button {
+    flex:1 1 124px;min-height:36px;max-width:100%;white-space:normal!important;height:auto!important;
+  }
+  #uploadform #u .ehx-batches-row label {flex:1 1 180px;justify-content:space-between;}
+}
+#uploadform .ehx-batches summary {cursor:pointer; font-weight:600; padding-block:4px;}
+#uploadform .ehx-batches-row, #uploadform .ehx-batches-row label {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+}
+#uploadform .ehx-batches-row {margin-top:8px;}
+#uploadform .ehx-batches input[type=number] {width:80px !important;min-width:0;}
+#uploadform .ehx-batches [role=status] {color:var(--ehx-muted-foreground);line-height:1.55;}
+#uploadform .ehx-batches > ol {
+  background:var(--ehx-layer-1); border-radius:var(--ehx-radius);
+  max-height:220px; overflow:auto; list-style:none; margin:10px 0; padding:6px 12px;
+  font-variant-numeric:tabular-nums;
+}
+#uploadform .ehx-batches > ol:empty {display:none;}
+#uploadform .ehx-batches details ol {list-style:decimal inside; padding:0 6px; margin:4px 0; line-height:1.65;}
 /* The disabled picker has no running transfer. Keep the native status and
    release its reserved progress row again once uploads are enabled. */
 #uploadform #u:has(#uploadfiles:disabled) #progress_readout {

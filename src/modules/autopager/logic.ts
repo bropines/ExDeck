@@ -118,10 +118,16 @@ function resolveCandidateHref(
       resolved.hash = '';
       const current = new URL(base);
       current.hash = '';
-      if (resolved.href === current.href) return null;
+      if (resolved.href === current.href || resolved.origin !== current.origin ||
+          resolved.protocol !== 'https:' || resolved.username || resolved.password) return null;
+      const pathChanged = resolved.pathname.replace(/\/$/,'') !== current.pathname.replace(/\/$/,'');
+      // Category and tag searches can paginate via the root search endpoint.
+      if (pathChanged && (current.pathname.startsWith('/g/') || resolved.pathname !== '/' ||
+          !resolved.searchParams.has('next'))) return null;
+      if (['inline_set','logout','act'].some(key=>resolved.searchParams.has(key))) return null;
       return resolved.href;
     } catch {
-      // Fall through to raw comparison
+      return null;
     }
   }
 
@@ -156,11 +162,15 @@ const LIST_NEXT_SELECTORS = [
   '.searchnav a[href*="next="]',
   '.ptt td.ptds + td > a',
   '.ptt td:last-child > a',
+  '.ptb td.ptds + td > a',
+  '.ptb td:last-child > a',
 ] as const;
 
 const THUMB_NEXT_SELECTORS = [
   '.ptt td.ptds + td > a',
   '.ptt td:last-child > a',
+  '.ptb td.ptds + td > a',
+  '.ptb td:last-child > a',
 ] as const;
 
 export function findNextListUrl(
@@ -203,7 +213,7 @@ export function countComments(doc: Document): number {
 }
 
 export function isCommentHash(hash: string): boolean {
-  return /^#(?:comments|c\d+)$/i.test(hash);
+  return /^#(?:comments|cdiv|c\d+)$/i.test(hash);
 }
 
 export function buildNextGidUrl(

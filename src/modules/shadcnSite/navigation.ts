@@ -313,6 +313,12 @@ function organizeNavBar(): () => void {
       const parsed = new URL(href, location.href);
       const norm = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}${parsed.search}`.toLowerCase();
 
+      // A domain switch is a separate command even when it points at
+      // the same path as an in-page account tab.
+      if (child.hasAttribute('data-ehx-nav') && ['e-hentai.org','exhentai.org'].includes(parsed.hostname)) {
+        markExt(child);
+        continue;
+      }
       if (seenHrefs.has(norm)) {
         hiddenDupes.push({ el: child, prev: child.getAttribute('data-ehx-replaced') });
         child.setAttribute('data-ehx-replaced', '1');

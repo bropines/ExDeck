@@ -1,4 +1,6 @@
 import type { EhxModule, ModuleContext } from '@/core/types';
+import { mountLocalTags } from './tagOverlay';
+import { activeRules, findTranslations, translation } from './localTags';
 import { onLanguageChange, t } from '@/i18n';
 import {
   addKitStyles,
@@ -983,6 +985,16 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     const seq = ++requestSeq;
     lastQuery = query;
 
+    const weights = activeRules();
+    if (/\p{Script=Cyrillic}/u.test(query)) {
+      if (document.activeElement !== inputEl) return;
+      items = findTranslations(activeToken?.term ?? query,activeToken?.namespace ?? '',weights);
+      mode = items.length ? 'suggestions' : 'empty';
+      activeIndex = items.length ? 0 : -1;
+      render();
+      return;
+    }
+
     const cached = !bypassCache && hasCachedTagSuggestions(query);
     if (!cached) {
       loadingTimer = window.setTimeout(() => {
@@ -1007,7 +1019,8 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
           activeIndex = -1;
         } else {
           mode = 'suggestions';
-          items = suggestions.map((s) => ({
+          const weight = (s: TagSuggestion) => weights.get((s.ns+':'+s.tn).toLowerCase())?.weight ?? 0;
+          items = [...suggestions].sort((a,b)=>weight(b)-weight(a)).map((s) => ({
             ns: s.ns,
             tn: s.tn,
             mns: s.mns,
@@ -1091,6 +1104,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
 
     const list = el('div', { className: 'ehx-ts-list' });
     const highlightTerm = mode === 'suggestions' ? (activeToken?.term ?? '') : '';
+    const rules = activeRules();
 
     items.forEach((item, index) => {
       const saved = isBookmarked(item.ns, item.tn);
@@ -1113,9 +1127,10 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
       });
       updateStarButton(starBtn, saved);
 
+      const localKey = (item.ns+':'+item.tn).toLowerCase();
       const aliasText = item.mtn
         ? `→ ${item.mns ? `${item.mns}:` : ''}${item.mtn}`
-        : null;
+        : translation(localKey);
 
       const row = el(
         'div',
@@ -1152,6 +1167,11 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
         ],
       );
       row.setAttribute('role', 'option');
+      const rule=rules.get(localKey);
+      if (rule) {
+        row.style.borderLeft='3px solid '+rule.color;
+        starBtn.before(el('small',{textContent:String(rule.weight)}));
+      }
       row.setAttribute('aria-selected', String(index === activeIndex));
 
       list.appendChild(row);
@@ -1189,6 +1209,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
   }
 
   function scheduleLookup(): void {
+    requestSeq += 1;
     clearDebounce();
     clearLoadingTimer();
     const cursor = inputEl.selectionStart ?? inputEl.value.length;
@@ -1196,20 +1217,17 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     activeToken = token;
 
     if (!token.shouldAutocomplete) {
-      requestSeq += 1;
       items = [];
       closeMenu();
       return;
     }
 
     if (token.query.trim().length === 0) {
-      requestSeq += 1;
       showBookmarks();
       return;
     }
 
     if (token.query.trim().length < 2) {
-      requestSeq += 1;
       items = [];
       closeMenu();
       return;
@@ -1254,7 +1272,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     pasteTimer = window.setTimeout(() => {
       pasteTimer = null;
       const val = inlineInput.value;
-      if (val.includes(':') || /\s/.test(val.trim())) {
+      if (!/\p{Script=Cyrillic}/u.test(val) && (val.includes(':') || /\s/.test(val.trim()))) {
         commitInlinePending(val);
       }
     }, 0);
@@ -1473,7 +1491,7 @@ export const tagSuggestModule: EhxModule = {
   name: () => t('mod.search.tagSuggest.name'),
   description: () => t('mod.search.tagSuggest.desc'),
   sites: ['exhentai', 'ehentai'],
-  pages: ['galleryList', 'favorites'],
+  pages: ['galleryList', 'favorites', 'galleryDetail', 'mytags'],
   defaultEnabled: true,
 
   mount(ctx: ModuleContext) {
@@ -1483,9 +1501,9 @@ export const tagSuggestModule: EhxModule = {
     }
 
     const inputEl = document.querySelector<HTMLInputElement>('input[name="f_search"]');
-    if (!inputEl) return;
-
-    const cleanup = attachTagSuggest(inputEl, ctx);
+    const detachInput = inputEl ? attachTagSuggest(inputEl, ctx) : undefined;
+    const detachTools = mountLocalTags(ctx);
+    const cleanup = () => { detachTools(); detachInput?.(); };
     activeCleanup = cleanup;
     ctx.onCleanup(() => {
       if (activeCleanup === cleanup) {

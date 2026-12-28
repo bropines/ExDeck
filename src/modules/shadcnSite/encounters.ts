@@ -7,7 +7,34 @@ const CHECK = 'ehx.hv.nextCheck';
 const CHANGE = 'ehx:encounter';
 const WINDOW = 30 * 60_000;
 const NEWS = 'https://e-hentai.org/news.php';
-type Encounter = { href: string; expires: number };
+type Encounter = { href: string; expires: number; dismissed?: boolean };
+
+function isDismissed(href:string){
+  const saved=gmGetValue<Encounter|null>(KEY,null);
+  return saved?.href===href && saved.dismissed && saved.expires>Date.now();
+}
+
+function addClose(pane:Element,href:string){
+  const close=document.createElement('button');
+  close.type='button';
+  close.className='ehx-encounter-close';
+  close.title=resolveLang()==='ru'?'Скрыть это событие':'Dismiss this encounter';
+  close.setAttribute('aria-label',close.title);
+  close.textContent='×';
+  const update=()=>pane.classList.toggle('ehx-dismissed',!!isDismissed(href));
+  close.onclick=e=>{
+    e.stopPropagation();
+    pane.classList.add('ehx-dismissed');
+    const saved=gmGetValue<Encounter|null>(KEY,null);
+    if(saved?.href!==href)return;
+    gmSetValue(KEY,{...saved,dismissed:true});
+    window.dispatchEvent(new Event(CHANGE));
+  };
+  pane.append(close);
+  update();
+  window.addEventListener('focus',update);
+  return ()=>{window.removeEventListener('focus',update);close.remove();pane.classList.remove('ehx-dismissed')};
+}
 
 export function battleUrl(raw: string): string {
   try {
@@ -20,7 +47,7 @@ export function battleUrl(raw: string): string {
 
 function remember(pane: Element) {
   const href = battleUrl(pane.querySelector('a[href]')?.getAttribute('href') ?? '');
-  if (!href) return '';
+  if (!href || isDismissed(href)) return href;
   const expires = Date.now() + WINDOW;
   gmSetValue(KEY, { href, expires });
   gmSetValue(CHECK, expires);
@@ -50,15 +77,18 @@ export function mountEncounters(gallery: boolean) {
     const href = remember(native);
     const link = native.querySelector('a');
     if (!href || !link) return noop;
+    const removeClose=addClose(native,href);
     const used = (e: Event) => { if ((e as MouseEvent).button !== 2) consume(href); };
     link.addEventListener('click', used);
     link.addEventListener('auxclick', used);
     return () => {
+      removeClose();
       link.removeEventListener('click', used);
       link.removeEventListener('auxclick', used);
     };
   }
   if (location.hostname !== 'exhentai.org') return noop;
+  let removeClose=noop;
   let banner: HTMLElement | undefined;
   let timer: number | undefined;
   function place() {
@@ -68,11 +98,12 @@ export function mountEncounters(gallery: boolean) {
   }
   function sync() {
     const saved = gmGetValue<Encounter | null>(KEY, null);
-    if (saved && saved.expires > Date.now() && banner?.isConnected &&
+    if (saved && !saved.dismissed && saved.expires > Date.now() && banner?.isConnected &&
       banner.querySelector('a')?.href === saved.href) return;
     clearTimeout(timer);
+    removeClose();
     banner?.remove();
-    if (!saved) return;
+    if (!saved || saved.dismissed) return;
     const left = saved.expires - Date.now();
     const href = battleUrl(saved.href);
     if (!href || !(left > 0 && left <= WINDOW)) {
@@ -97,6 +128,7 @@ export function mountEncounters(gallery: boolean) {
     link.addEventListener('auxclick', e => { if (e.button === 1) consume(href); });
     action.append(link);
     banner.append(title, action);
+    removeClose=addClose(banner,href);
     nav.after(banner);
     place();
     timer = window.setTimeout(sync, left);
@@ -126,6 +158,7 @@ export function mountEncounters(gallery: boolean) {
     window.removeEventListener('focus', sync);
     document.removeEventListener('visibilitychange', visible);
     clearTimeout(timer);
+    removeClose();
     banner?.remove();
   };
 }

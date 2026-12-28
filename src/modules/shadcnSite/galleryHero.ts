@@ -1,3 +1,4 @@
+import { mountEditions } from './editions';
 import { FAVCAT_COLORS } from '@/core/api';
 import { gmCopy } from '@/core/gm';
 import { isSoftNavEligible, softNavigate } from '@/core/nav';
@@ -190,6 +191,11 @@ function buildHero(
   find.onclick = () => { catalogue = catalogueDialog(titleText,jpText); };
   cleanups.push(() => catalogue?.close());
   headMeta.append(find);
+  const identity = document.createElement('div');
+  identity.className = 'ehx-hero-identity';
+  identity.append(...headMeta.childNodes);
+  headMeta.append(identity);
+  cleanups.push(mountEditions(headMeta,titleText,jpText));
   if (headMeta.childNodes.length > 0) {
     head.appendChild(headMeta);
   }
@@ -563,6 +569,15 @@ function buildHero(
       closeTagPopover();
     });
     popover.appendChild(searchLink);
+    if (/^artist:$/i.test(nativeAnchor.closest('tr')?.querySelector('.tc')?.textContent.trim() || '') || nativeAnchor.id.startsWith('ta_artist:')) {
+      const artistLink = document.createElement('a');
+      artistLink.className = 'ehx-tag-pop-btn';
+      artistLink.href = 'https://nhentai.net/search/?q=' + encodeURIComponent('artist:"' + nativeAnchor.textContent.trim() + '"');
+      artistLink.target = '_blank';
+      artistLink.rel = 'noopener noreferrer';
+      artistLink.textContent = 'nhentai ↗';
+      popover.append(artistLink);
+    }
 
     const proxyTagMenuAction = (selector: string, label: string, cls?: string) => {
       const btn = document.createElement('button');

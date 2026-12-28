@@ -35,7 +35,7 @@ export interface ReaderCacheStats {
 }
 
 const sessionCache = new Map<number, GallerySessionCache>();
-const objectUrls = new Map<string, { url: string; size: number; cachedAt: number }>();
+const objectUrls = new Map<string, { url: string; size: number; cachedAt: number; blob: Blob }>();
 const inFlightCacheWrites = new Map<string, Promise<string>>();
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
@@ -165,7 +165,7 @@ function registerObjectUrl(key: string, blob: Blob, cachedAt: number): string | 
       bytes -= entry.size;
       revokeObjectUrl(oldKey);
     }
-    objectUrls.set(key, { url, size: blob.size, cachedAt });
+    objectUrls.set(key, { url, size: blob.size, cachedAt, blob });
     return url;
   } catch {
     return null;
@@ -211,7 +211,11 @@ function isImageBlob(blob: unknown): blob is Blob {
     /^(?:image\/(?:jpeg|jpg|gif|png|webp|avif|bmp)|application\/octet-stream)(?:;|$)/i.test(blob.type);
 }
 
-async function fetchImageAsBlob(url: string): Promise<Blob> {
+export function activeBlob(key:string): Blob | undefined {
+  return activePageUrl(key) ? objectUrls.get(key)?.blob : undefined;
+}
+
+export async function fetchImageAsBlob(url: string, signal?:AbortSignal): Promise<Blob> {
   const parsed = new URL(url);
   if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password ||
       !/(^|\.)(?:hath\.network|ehgt\.org|e-hentai\.org|exhentai\.org)$/i.test(parsed.hostname)) {
@@ -221,7 +225,7 @@ async function fetchImageAsBlob(url: string): Promise<Blob> {
     throw new RateLimitError(triggerRateLimitCooldown());
   }
   const { status, blob } = await queuedRequest({
-    url, responseType: 'blob', timeout: 25000, priority: 8,
+    url, signal, responseType: 'blob', timeout: 25000, priority: 8,
     withCredentials: /(^|\.)(?:e-hentai\.org|exhentai\.org)$/i.test(parsed.hostname),
   });
   if (status !== 200 || !isImageBlob(blob)) {

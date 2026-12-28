@@ -1,4 +1,4 @@
-import { onStoredChange, readModuleSetting, writeModuleSetting } from '@/core/storage';
+import { readStored, writeStored, onStoredChange, readModuleSetting, writeModuleSetting } from '@/core/storage';
 import { idbClearStore, idbDeleteEntry, idbPutEntry, idbReadAll } from './idb';
 
 export const TRACKER_MODULE_ID = 'gallery.tracker';
@@ -206,6 +206,12 @@ export function deleteRecord(store: StoreName, key: string): boolean {
   const map = getStoreMap(store);
   if (!(norm in map)) return false;
   delete map[norm];
+  if(store==='visited'){
+    const titles=readStored<Record<string,string>>('reader.titles',{});
+    delete titles[norm];writeStored('reader.titles',titles);
+    const stamps=readStored<Record<string,unknown>>('reader.commentStamps',{});
+    delete stamps[norm.split('.')[0]!];writeStored('reader.commentStamps',stamps);
+  }
   persistStoreMap(store, map);
   idbDeleteEntry(store, norm);
   return true;
@@ -223,6 +229,10 @@ export function listStoreEntries(store: StoreName): StoreEntry[] {
 }
 
 export function clearStore(store: StoreName): void {
+  if(store==='visited'){
+    writeStored('reader.titles',{});
+    writeStored('reader.commentStamps',{});
+  }
   persistStoreMap(store, {});
   idbClearStore(store);
 }

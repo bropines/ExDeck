@@ -5,6 +5,10 @@ import {
   parseRatingSprite,
   type GDataItem,
 } from '@/core/api';
+import { archiveQueueButton } from '../reader/archiveQueue';
+import { LIST_OPTION_CSS } from './listOptions';
+import { createShelf } from './shelf';
+import { readStored, writeStored } from '@/core/storage';
 import { isRateLimited } from '@/core/queue';
 import { isGalleryListLike } from '@/core/router';
 import type { EhxModule, ModuleContext } from '@/core/types';
@@ -103,7 +107,33 @@ const TRACKER_KIT_CSS = `
   .__P__-tr-actions {
     display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:5px;
   }
-  .__P__-tr-actions button { min-width:0; padding-inline:3px; white-space:normal; line-height:1.2; }
+  .__P__-tr-actions button.__P__-ui-btn {
+    min-width:0; height:auto; min-height:34px; padding:4px 3px;
+    white-space:normal; line-height:1.2; overflow-wrap:anywhere; text-align:center;
+  }
+  .__P__-tr-actions button.__P__-ui-btn > span { min-width:0; white-space:normal; }
+}
+@media (max-width:359px) {
+  .__P__-tr-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.__P__-tr-shelf .__P__-ui-seg {
+  display:flex; flex-wrap:wrap; height:auto; min-width:0; width:100%; overflow:clip;
+}
+.__P__-tr-shelf .__P__-ui-seg__item {
+  padding:4px 6px; min-height:30px; height:auto; font-size:13px;
+}
+.__P__-tr-shelf .__P__-ui-btn {
+  max-width:100%; min-width:0; min-height:32px; height:auto;
+  padding-block:6px; overflow-wrap:anywhere; white-space:normal; line-height:1.25;
+}
+@media (max-width:620px) {
+  .__P__-tr-shelf > .__P__-ui-seg {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .__P__-tr-shelf .__P__-ui-seg__item { padding:4px 2px; font-size:12px; }
+}
+@media (max-width:409px) {
+  .__P__-tr-shelf > .__P__-ui-seg { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 .__P__-tr-preview {
@@ -230,7 +260,7 @@ const TRACKER_KIT_CSS = `
 }
 `;
 
-const PAGE_CSS = `
+const PAGE_CSS = LIST_OPTION_CSS + `
 .ehx-tr-soft {
   opacity: 0.22 !important;
   transition: opacity 150ms ease;
@@ -278,6 +308,14 @@ const PAGE_CSS = `
   accent-color: var(--ehx-primary, #3b82f6);
 }
 
+html[data-ehx-ui] .ehx-tr-meta > input.ehx-tr-sel-cb:checked {
+  background-color:var(--ehx-primary)!important; border-color:var(--ehx-primary)!important;
+}
+@media (max-width:760px) {
+  html[data-ehx-ui] .ehx-tr-meta > input.ehx-tr-sel-cb {
+    min-width:20px; min-height:20px;
+  }
+}
 .ehx-tr-sel-cb[hidden], .ehx-tr-meta:not(:has(> :not([hidden]))) {
   display: none !important;
 }
@@ -625,6 +663,13 @@ function mountListTracker(): () => void {
   });
   hideSelectedBtn.hidden = true;
 
+  const shelf=createShelf(()=>scanAndRender(),selectedKeys);
+  const ru=resolveLang()==='ru';
+  const shelfBtn=button({label:ru?'Библиотека':'Library',variant:'outline',size:'sm',onClick:()=>shelf.open()});
+  const copyBtn=button({label:ru?'Ссылки':'Copy URLs',variant:'outline',size:'sm',onClick:()=>shelf.copy()});
+  const copyBbBtn=button({label:'BBCode',variant:'outline',size:'sm',onClick:()=>shelf.copy(true)});
+  const collectionBtn=button({label:ru?'+ В коллекцию':'+ Collection',variant:'outline',size:'sm',onClick:()=>shelf.open('collections')});
+  const queue=archiveQueueButton(()=>selectedKeys);
   const batchBtn = button({
     label: t('tracker.batchOpen'),
     size: 'sm',
@@ -654,6 +699,11 @@ function mountListTracker(): () => void {
         showHiddenBtn,
         filtersBtn,
         historyBtn,
+        shelfBtn,
+        queue.button,
+        copyBtn,
+        copyBbBtn,
+        collectionBtn,
         selectBtn,
         openSelectedBtn,
         hideSelectedBtn,
@@ -666,6 +716,9 @@ function mountListTracker(): () => void {
   if (firstItg) {
     document.querySelectorAll('.ehx-tr-bar').forEach((n) => n.remove());
     firstItg.insertAdjacentElement('beforebegin', bar);
+  } else {
+    // An empty favorite category still has local names and collection controls.
+    document.querySelector('.ido > .nosel:has(> .fp, > .fps)')?.insertAdjacentElement('afterend', bar);
   }
 
   const previewPopup = el('div', { className: 'ehx-tr-preview', hidden: true });
@@ -692,6 +745,7 @@ function mountListTracker(): () => void {
       : t('tracker.selectMode');
     const selCount = selectedKeys.size;
     openSelectedBtn.hidden = !selectMode || selCount === 0;
+    copyBtn.hidden=copyBbBtn.hidden=collectionBtn.hidden=!selectMode || !selCount;
     hideSelectedBtn.hidden = !selectMode || selCount === 0;
     openSelectedBtn.textContent = `${t('tracker.openSelected')} (${selCount})`;
     hideSelectedBtn.textContent = `${t('tracker.hideSelected')} (${selCount})`;
@@ -707,6 +761,7 @@ function mountListTracker(): () => void {
 
     card.dataset['ehxTracked'] = '1';
     card.dataset['ehxKey'] = key;
+    shelf.cover(card);
 
     let metaWrap = card.querySelector<HTMLElement>(':scope .ehx-tr-meta');
     if (!metaWrap) {
@@ -815,7 +870,16 @@ function mountListTracker(): () => void {
     }
 
     const meta = extractCardMeta(card, key);
-    const reason = evaluateGalleryFilter(meta, settings);
+    const cache=getCachedGData(parsed.gid,parsed.token);
+    if(visitedBadge && visit?.lastPage) visitedBadge.textContent+=' · '+visit.lastPage+'/'+(visit.totalPages||meta.pages||'?');
+    let fresh=metaWrap.querySelector<HTMLElement>('.ehx-tr-fresh');
+    if(shelf.isNew(parsed.gid)){
+      if(!fresh)metaWrap.append(el('span',{className:'ehx-tr-badge ehx-tr-fresh',textContent:ru?'Новое':'New'}));
+    }else fresh?.remove();
+    const tags=cache?.tags ?? meta.tags;
+    const ai=tags.some(t=>/^(?:misc:|other:)?ai generated$/i.test(t)) ? true : tags.length?false:null;
+    const torrents=cache? Number(cache.torrentcount)>0 : card.querySelector('a[href*="gallerytorrents.php"]')?true:card.querySelector('img[src$="/td.png"]')?false:null;
+    const reason = evaluateGalleryFilter(meta, settings) ?? (settings.filtersEnabled?shelf.reason(meta.pages||Number(cache?.filecount),ai,torrents):null);
     card.dataset['ehxFilterReason'] = reason ?? '';
 
     card.classList.toggle('ehx-tr-visited', visited);
@@ -932,7 +996,12 @@ function mountListTracker(): () => void {
     previewPopup.style.top = `${Math.round(top)}px`;
   };
 
+  const thumbnailTitles = new Map<HTMLImageElement,string>();
   const hidePreview = () => {
+    for (const [image,title] of thumbnailTitles) {
+      if (!image.title) image.title=title;
+    }
+    thumbnailTitles.clear();
     if (hoverTimer !== null) {
       window.clearTimeout(hoverTimer);
       hoverTimer = null;
@@ -975,6 +1044,11 @@ function mountListTracker(): () => void {
       el('div', { className: 'ehx-tr-pv-meta', textContent: metaParts.join(' | ') }),
       el('div', { className: 'ehx-tr-pv-groups' }, groupNodes),
     );
+    for (const image of hoveredCard?.querySelectorAll<HTMLImageElement>('a[href*="/g/"] img[title]') ?? []) {
+      if(!image.title)continue;
+      thumbnailTitles.set(image,image.title);
+      image.title='';
+    }
     previewPopup.hidden = false;
     positionPreview(lastPointerX, lastPointerY);
   };
@@ -1061,10 +1135,22 @@ function mountListTracker(): () => void {
   };
 
   const scheduleScan = () => {
-    if (mutationTimer !== null) window.clearTimeout(mutationTimer);
+    // Appending a page fires both a DOM mutation and a custom event.
+    // Coalesce both, and keep the work bounded to newly arrived cards.
+    if (mutationTimer !== null) return;
     mutationTimer = window.setTimeout(() => {
       mutationTimer = null;
-      scanAndRender();
+      const settings = loadTrackerSettings();
+      const cards = getGalleryCards();
+      let filtered = 0;
+      for (const card of cards) {
+        if (!card.dataset.ehxTracked || !card.querySelector('.ehx-tr-meta')) {
+          updateCardUI(card, settings);
+        }
+        if (card.dataset.ehxFilterReason) filtered++;
+      }
+      filteredOnPage = filtered;
+      updateControlBar(settings);
     }, MUTATION_DEBOUNCE_MS);
   };
 
@@ -1074,7 +1160,12 @@ function mountListTracker(): () => void {
     if (isScanning) return;
     let relevant = false;
     for (const m of mutations) {
-      if (m.type !== 'childList' || m.addedNodes.length === 0) continue;
+      if (m.type !== 'childList') continue;
+      if (Array.from(m.removedNodes).some(node=>node instanceof Element &&
+          (node.hasAttribute('data-ehx-tracked') || node.querySelector('[data-ehx-tracked]')))) {
+        relevant = true;
+        break;
+      }
       for (const node of m.addedNodes) {
         if (node instanceof Element) {
           if (node.classList.contains('ehx-tr-meta') || node.classList.contains('ehx-tr-bar')) {
@@ -1132,6 +1223,8 @@ function mountListTracker(): () => void {
     window.removeEventListener('ehx:page-appended', scheduleScan);
     window.removeEventListener('ehx:tracker-changed', scanAndRender);
 
+    queue.cancel();
+    shelf.close();
     bar.remove();
     previewPopup.remove();
     pageStyle?.remove();
@@ -1233,6 +1326,8 @@ export const trackerModule: EhxModule = {
       const parsed = extractGidToken(location.href);
       if (parsed && !document.querySelector('body > div > p > a[href*="nw=session"]')) {
         markVisited(parsed.key);
+        const title=document.querySelector("#gn")?.textContent.trim();
+        if(title){const titles=readStored<Record<string,string>>("reader.titles",{});delete titles[parsed.key];writeStored("reader.titles",Object.fromEntries([...Object.entries(titles).slice(-999),[parsed.key,title]]));}
       }
     } else if (isTorrents || isArchiver) {
       cleanup = mountDownloadTracker();

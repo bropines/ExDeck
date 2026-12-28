@@ -479,6 +479,7 @@ function buildGeneralPanel(refs: SyncRefs): HTMLElement {
   ]);
 }
 
+import {libraryIndexPanel} from '@/modules/shadcnSite/libraryIndex';
 function clientsCard() {
   const ru = resolveLang() === 'ru';
   const qb = input({ariaLabel:'qBittorrent',placeholder:'http://127.0.0.1:8080',autocomplete:'off'});
@@ -499,7 +500,7 @@ function clientsCard() {
     el('p',{className:'ehx-hub-muted',textContent:ru
       ? 'Введите адрес доверенного сервера и войдите в него в браузере. В Torrents можно отправить magnet на паузе, в поиске по названию — найти архив. Очистите адрес для отключения.'
       : 'Enter a trusted server address and sign in through your browser. Send a stopped magnet from Torrents or search archives from Find by title. Clear an address to disable.'}),
-    el('strong',{textContent:'qBittorrent Web UI'}),qb,el('strong',{textContent:'LANraragi'}),lrr,save,status]});
+    el('strong',{textContent:'qBittorrent Web UI'}),qb,el('strong',{textContent:'LANraragi'}),lrr,save,status,libraryIndexPanel()]});
 }
 
 function catalogueCard() {

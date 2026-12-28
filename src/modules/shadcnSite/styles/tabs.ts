@@ -50,9 +50,7 @@ body #nb a[data-ehx-nav-active="1"] {
 }
 ${item}:focus-visible {outline:2px solid var(--ehx-ring);outline-offset:-2px;}
 body .ehx-sp-seg {padding:2px !important;}
-body .ehx-portal:is([data-page=news],[data-page=home],[data-page=exchange]) {
-  width:96vw; height:94dvh;
-}
+
 @media (max-width:760px) {
   body ${rows} :is(a:not(:has(> div)),a > div,button[type=button]) {
     font-size:12px !important; padding:6px 8px !important;

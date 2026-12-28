@@ -19,7 +19,7 @@ export const EVENTS_CSS = `
 :is(body,dialog.ehx-portal) > #eventpane > div:first-child { font-size:15px !important; }
 :is(body,dialog.ehx-portal) > #eventpane:has(a[href*="hentaiverse.org" i]) {
   display:grid;
-  grid-template-columns:42px minmax(0,1fr) auto;
+  grid-template-columns:42px minmax(0,1fr) auto auto;
   align-items:center;
   gap:10px 14px;
   text-align:left !important;
@@ -42,9 +42,17 @@ export const EVENTS_CSS = `
 :is(body,dialog.ehx-portal) > #eventpane a[href*="hentaiverse.org" i]:is(:hover,:focus-visible) {
   background:var(--ehx-primary); color:var(--ehx-primary-foreground); text-decoration:none;
 }
+#eventpane.ehx-dismissed {display:none !important;}
+#eventpane button.ehx-encounter-close {
+  width:32px !important; height:32px; min-width:32px; display:grid;place-items:center;
+  color:var(--ehx-foreground);background:var(--ehx-secondary);padding:0 !important;
+  border:1px solid var(--ehx-control-border);border-radius:var(--ehx-radius);font:20px/1 system-ui;cursor:pointer;
+}
+#eventpane button.ehx-encounter-close:hover {background:var(--ehx-accent)}
 @media (max-width:680px) {
+  #eventpane .ehx-encounter-close {grid-row:1;grid-column:3}
   :is(body,dialog.ehx-portal) > #eventpane:has(a[href*="hentaiverse.org" i]) {
-    grid-template-columns:36px minmax(0,1fr);
+    grid-template-columns:36px minmax(0,1fr) auto;
     padding:12px !important;
   }
   :is(body,dialog.ehx-portal) > #eventpane > div:has(a[href*="hentaiverse.org" i]) { grid-column:1/-1; }

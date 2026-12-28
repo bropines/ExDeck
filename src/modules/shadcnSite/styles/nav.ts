@@ -1,4 +1,29 @@
 export const NAV_CSS = `
+#nb > div.ehx-in-more { display:none !important; }
+#nb a { user-select:none; -webkit-touch-callout:none; }
+#nb a.ehx-grabbing {cursor:grabbing;opacity:.5}
+#nb a.ehx-drop {outline:2px solid var(--ehx-primary);outline-offset:-2px}
+.searchnav > button.ehx-jump-date {display:inline-flex;align-items:center;gap:7px;min-width:0;margin:0 6px;font-size:12px;color:var(--ehx-foreground);background:var(--ehx-layer-2);border:1px solid var(--ehx-control-border);border-radius:var(--ehx-radius);padding:6px 9px;cursor:pointer}
+.searchnav > button.ehx-jump-date:hover {background:var(--ehx-accent)}
+@media(max-width:780px){
+  .searchnav > button.ehx-jump-date { width:34px !important; padding:6px; margin:0;justify-content:center; }
+  .searchnav > button.ehx-jump-date span { display:none; }
+}
+.ehx-comment-filters {
+ display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:10px; margin:12px auto; max-width:1220px; box-sizing:border-box;
+ background:var(--ehx-layer-2);border-radius:var(--ehx-radius);
+}
+.ehx-comment-filters input { width:155px !important; max-width:45%; }
+.ehx-comment-filters input[type=number] { width:110px !important; }
+.ehx-comment-filters small { margin-left:auto; }
+#gdt a:has([data-orgtype="gif" i]) { position:relative; }
+#gdt a:has([data-orgtype="gif" i])::after {
+ content:"GIF"; position:absolute; top:6px; left:6px; pointer-events:none; padding:3px 7px;
+ background:var(--ehx-background);color:var(--ehx-foreground);border-radius:6px;font-size:12px;font-weight:700;
+}
+#cdiv .c1.ehx-cmt-filtered {display:none !important}
+.ehx-cmt-update,.ehx-tr-fresh {padding:3px 7px; border-radius:6px; background:var(--ehx-primary); color:var(--ehx-primary-foreground);}
+
 /* Shared subnavigation for My Home, Bounties and Uploads. */
 body #lb {
   width: auto !important;

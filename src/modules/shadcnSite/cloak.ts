@@ -92,8 +92,9 @@ export function cloakPage(): void {
 
   clearTimers();
   failsafeTimer = setTimeout(() => {
+    // A throttled tab may have a pending animation frame indefinitely.
     failsafeTimer = null;
-    revealPage();
+    applyReveal();
   }, FAILSAFE_MS);
 }
 

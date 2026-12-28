@@ -133,3 +133,22 @@ test('storage failures restore earlier preferences', () => {
   expect(() => restoreBackup(text)).toThrow();
   expect(db.get('core.lang')).toBe('ru');
 });
+
+test('portable profiles preserve separate orders and accept older snapshots',()=>{
+  const legacy=JSON.parse(exportBackup());
+  delete legacy.extras;
+  db.set('nav.order.desktop','["/popular","/"]');
+  db.set('nav.order.mobile','["/","/popular"]');
+  const current=exportBackup();
+  db.clear();
+  restoreBackup(current);
+  restoreBackup(JSON.stringify(legacy));
+  expect(db.get('nav.order.mobile')).toBe('["/","/popular"]');
+  expect(db.get('nav.order.desktop')).toBe('["/popular","/"]');
+  const bad=JSON.parse(current);
+  bad.extras.mobile=['/','/'];
+  expect(()=>restoreBackup(JSON.stringify(bad))).toThrow();
+  bad.extras.mobile=[];
+  bad.extras.localSets={active:'x',sets:[{name:'x',rules:[{key:'language:english',weight:2,color:'url(x)'}]}]};
+  expect(()=>restoreBackup(JSON.stringify(bad))).toThrow();
+});

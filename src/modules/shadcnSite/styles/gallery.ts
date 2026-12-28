@@ -473,6 +473,49 @@ p.gpc {
   color: var(--ehx-muted-foreground);
 }
 
+.ehx-hero-identity { display: contents; }
+@media (max-width: 600px) {
+  .ehx-hero-cover {
+    width:min(204px, 30dvh);
+  }
+  .ehx-hero-cover-img {max-height:38dvh;object-fit:contain}
+  .ehx-hero-head-meta, .ehx-hero-head-meta button {scroll-margin-block:54px 126px}
+  .ehx-hero-head-meta {
+    display:grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items:stretch;
+    gap:6px;
+  }
+  .ehx-hero-identity {
+    grid-column:1/-1;
+    display:flex;
+    align-items:center;
+    gap:5px;
+    flex-wrap:wrap;
+    margin-bottom:2px;
+  }
+  .ehx-hero-identity .ehx-hero-copy { flex:none; }
+  .ehx-hero-identity .ehx-hero-copy:first-of-type { margin-inline-start:auto; }
+  .ehx-hero-identity .ehx-hero-uploader {
+    min-width:0;
+    max-width:calc(100% - 166px);
+    box-sizing:border-box;
+  }
+  .ehx-hero-uploader .ehx-hero-uploader-k {flex:none;white-space:nowrap}
+  .ehx-hero-uploader :last-child {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .ehx-hero-head-meta > .ehx-scope { margin:0 !important;min-width:0; }
+  .ehx-hero-head-meta > button, .ehx-hero-head-meta > .ehx-scope > button {
+    width:100%;
+    min-width:0;
+    height:auto;
+    min-height:36px;
+    padding:5px 4px;
+    line-height:1.25;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .ehx-hero-head-meta button span {white-space:normal}
+}
 .ehx-hero-head-meta .ehx-hero-copy {
   display:inline-grid; place-items:center; box-sizing:border-box; width:30px; height:30px;
   padding:0 !important; color:var(--ehx-foreground); cursor:pointer;

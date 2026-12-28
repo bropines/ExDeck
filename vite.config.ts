@@ -39,6 +39,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @connect      e-hentai.org
 // @connect      upld.e-hentai.org
 // @connect      api.e-hentai.org
+// @connect      panda.chaika.moe
 // @connect      nhentai.net
 // @connect      nyaa.si
 // @connect      sukebei.nyaa.si

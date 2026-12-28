@@ -1,4 +1,5 @@
 import { resolveLang } from '@/i18n';
+import { karmaLink } from '../enhancer/forum';
 
 function logDelta(cell: HTMLTableCellElement): bigint | null {
   const text = cell.textContent.trim().replace(/−/g, '-');
@@ -123,6 +124,15 @@ export function enhanceRecords(root: ParentNode, path: string): () => void {
   const added: HTMLElement[] = [];
   const records = rows.map(row => {
     const data = [...row.cells].map(cell => cell.textContent.trim());
+    if (karma) {
+      const profile = row.cells[2]?.querySelector<HTMLAnchorElement>('a[href*="showuser="]');
+      const reply = profile && karmaLink(profile.href, ru);
+      if (profile && reply) {
+        reply.title = (ru ? 'Ответить — ' : 'Reply to ') + profile.textContent.trim();
+        profile.after(reply);
+        added.push(reply);
+      }
+    }
     const delta = perks ? null : logDelta(row.cells[1]!);
     const group = perks ? perkGroup(row.cells[2]!) :
       delta === null || delta === 0n ? '' : delta > 0n ? 'gain' : 'loss';

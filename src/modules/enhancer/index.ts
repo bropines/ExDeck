@@ -149,6 +149,7 @@ function findPaginationLink(dir: 'prev' | 'next'): HTMLAnchorElement | null {
 
 let activeCleanup: (() => void) | null = null;
 
+import { mountForum } from './forum';
 function mountEnhancer(ctx: ModuleContext): () => void {
   const settings = loadEnhancerSettings();
   const cleanups: Array<() => void> = [];
@@ -556,12 +557,12 @@ export const enhancerModule: EhxModule = {
   id: ENHANCER_MODULE_ID,
   name: () => t('mod.gallery.enhancer.name'),
   description: () => t('mod.gallery.enhancer.desc'),
-  sites: ['exhentai', 'ehentai'],
+  sites: ['exhentai', 'ehentai', 'forums'],
   pages: 'any',
   defaultEnabled: true,
   mount(ctx) {
     activeCleanup?.();
-    const cleanup = mountEnhancer(ctx);
+    const cleanup = ctx.site === 'forums' ? mountForum() : mountEnhancer(ctx);
     activeCleanup = cleanup;
     ctx.onCleanup(() => {
       cleanup();

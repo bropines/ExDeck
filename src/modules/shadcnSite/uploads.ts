@@ -1,5 +1,6 @@
 import { resolveLang } from '@/i18n';
 import { enhanceCommentEditor } from './commentEditor';
+import { uploadQueue } from './uploadQueue';
 
 function status(className: string) {
   const node = document.createElement('span');
@@ -183,7 +184,7 @@ export function enhanceUploads(): () => void {
     const form = document.querySelector<HTMLFormElement>('form#uploadform');
     if (form) cleanups.push(galleryStatus(form, ru));
     const upload = form?.querySelector<HTMLInputElement>('input[type="file"]#uploadfiles');
-    if (upload?.form) cleanups.push(uploadRequirements(upload, ru), fileSummary(upload, ru));
+    if (upload?.form) cleanups.push(uploadRequirements(upload, ru), fileSummary(upload, ru), uploadQueue(upload, ru));
   }
   return () => {
     for (const cleanup of cleanups) cleanup();

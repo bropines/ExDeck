@@ -1,5 +1,5 @@
 export const NEWS_CSS = `
-dialog.ehx-portal[data-page=news] { width: 96vw; }
+
 #newsouter, #newsouter #newsinner { max-width: none !important; }
 #newsinner #nt [data-ehx-news-grid] {
   display: grid;

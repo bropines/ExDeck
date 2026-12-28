@@ -6,6 +6,8 @@ export interface ReaderPageEntry {
   gid: number;
   pageUrl: string;
   thumbSrc?: string;
+  filename?: string;
+  originalType?:string;
   resolvedSrc?: string;
   nl?: string;
   fullImgUrl?: string;
@@ -74,6 +76,28 @@ export function parseReaderPageUrl(
   return { imgkey: m[1].toLowerCase(), gid, page };
 }
 
+export function extractFilename(raw:string) {
+  let name = raw.split(/[?#]/)[0]?.split('/').pop() || '';
+  try { name = decodeURIComponent(name); } catch { /* use readable part */ }
+  return name.replace(/^Page\s+\d+\s*[:–-]\s*/i,'').trim().match(/^[^<>\\/]{1,200}\.(?:gif|webp|jpe?g|png|bmp|avif)$/i)?.[0];
+}
+
+export function thumbnailMetadata(anchor:HTMLAnchorElement){
+  const filename=extractFilename(anchor.title||'')||extractFilename(anchor.querySelector('[title]')?.getAttribute('title')||'');
+  const raw=anchor.getAttribute('data-orgtype')||anchor.querySelector<HTMLElement>('[data-orgtype]')?.getAttribute('data-orgtype')||filename?.split('.').pop()||'';
+  const originalType=/^(gif|webp|jpe?g|png|bmp|avif)$/i.test(raw)?raw.toLowerCase():undefined;
+  return {filename,originalType};
+}
+
+export function nextGif(pages:ReaderPageEntry[],current:number){
+  for(let offset=1;offset<pages.length;offset++){
+    const idx=(current+offset)%pages.length;
+    const entry=pages[idx]!;
+    if(entry.originalType==='gif'||(!entry.originalType&&/\.gif$/i.test(entry.filename??'')))return idx;
+  }
+  return -1;
+}
+
 export function extractThumbEntriesFromDoc(
   doc: Document,
   baseUrl: string,
@@ -88,7 +112,11 @@ export function extractThumbEntriesFromDoc(
     const rawHref = anchor.getAttribute('href') || '';
     if (!rawHref) continue;
     const absHref = resolveAbsUrl(rawHref, baseUrl);
-    const parsed = parseReaderPageUrl(absHref);
+    let url:URL;
+    try { url = new URL(absHref); } catch { continue; }
+    if (!['https://exhentai.org','https://e-hentai.org'].includes(url.origin) ||
+        url.username || url.password || !/^\/s\/[a-f0-9]+\/\d+-\d+\/?$/i.test(url.pathname)) continue;
+    const parsed = parseReaderPageUrl(url.pathname);
     if (!parsed || (expected && parsed.gid !== Number(expected)) || byPage.has(parsed.page)) continue;
 
     let thumbSrc: string | undefined;
@@ -106,6 +134,7 @@ export function extractThumbEntriesFromDoc(
       gid: parsed.gid,
       pageUrl: absHref,
       thumbSrc,
+      ...thumbnailMetadata(anchor),
     });
   }
 

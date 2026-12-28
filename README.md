@@ -17,6 +17,16 @@ Modular Tampermonkey userscript suite & UI overhaul for ExHentai / E-Hentai buil
 3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
 4. Optional: enable **Allow in Incognito** in Tampermonkey settings to sync credentials, visited history, filters, and tag bookmarks across normal and incognito windows.
 
+## What's new in 2.4
+
+- Open **Library** to save searches, highlight new results, resume reading, organize local collections and filter the current list. Use **Select** to copy links or queue galleries.
+- **Editions & export** compares titles and series, explains matches and exports metadata. **Panda Backup** sends the displayed query to panda.chaika.moe only when requested. LANraragi indexing is optional.
+- **Archive queue** saves ZIP or CBZ files with ComicInfo.xml. Each archive supports up to 250 pages and 192 MiB of image data. Downloads use the site's viewing quota. Allow multiple downloads in the browser. Closing the queue stops the current export and keeps unfinished jobs.
+- Reader controls include orientation profiles, a magnifier, filename display, GIF navigation and optional local Eagle and aria2 actions.
+- **Upload Files** supports sorting and batches. After an interruption, reselect the same files in the same tab, restore the checkpoint and verify the server list before confirming a batch. File names alone cannot prove content equality. Checkpoints expire after 24 hours. Publishing remains manual.
+- Reorder the header separately for mobile and desktop. Other additions include a calendar, dismissible encounters, local tag tools, comment history, forum filters and bounty sorting.
+- Settings from 2.3 carry over. New backups include header order, reader device preferences, local filters and tag sets. Collections and reading history stay local.
+
 ## What's new in 2.3
 
 - Use the keyboard icon in the reader to remap shortcuts, adjust auto-scroll speed or jump to pages linked in comments. Press **A** to start or stop scrolling. Long-page detection is optional.
