@@ -165,3 +165,12 @@ test('portable profiles preserve separate orders and accept older snapshots',()=
   bad.extras.localSets={active:'x',sets:[{name:'x',rules:[{key:'language:english',weight:2,color:'url(x)'}]}]};
   expect(()=>restoreBackup(JSON.stringify(bad))).toThrow();
 });
+
+test('gallery tag dimensions migrate from 2.5.0 and reject invalid heights', () => {
+  const data = JSON.parse(exportBackup());
+  delete data.tags.galleryTagScale;
+  delete data.tags.galleryTagHeight;
+  expect(parseBackup(JSON.stringify(data)).tags).toMatchObject({galleryTagScale:100,galleryTagHeight:208});
+  data.tags.galleryTagHeight = -1;
+  expect(()=>parseBackup(JSON.stringify(data))).toThrow();
+});

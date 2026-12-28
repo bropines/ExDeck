@@ -2,7 +2,7 @@ import { mountEditions } from './editions';
 import { FAVCAT_COLORS } from '@/core/api';
 import { gmCopy } from '@/core/gm';
 import { isSoftNavEligible, softNavigate } from '@/core/nav';
-import { formatTagCopyText } from '@/modules/enhancer/tagActions';
+import { appendTagActions, formatTagCopyText } from '@/modules/enhancer/tagActions';
 import { resolveLang, t } from '@/i18n';
 import { pathIcon } from './navIcons';
 import { catalogueDialog } from './catalogueDialog';
@@ -511,12 +511,14 @@ function buildHero(
   const tagsSection = document.createElement('div');
   tagsSection.className = 'ehx-hero-tags';
 
+  let anchor: HTMLAnchorElement | null = null;
   let activePopover: HTMLElement | null = null;
   let activeNativeTag: HTMLAnchorElement | null = null;
 
   const closeTagPopover = () => {
     activePopover?.remove();
     activePopover = null;
+    anchor = null;
     if (activeNativeTag && activeNativeTag.style.color !== '') {
       activeNativeTag.click();
     }
@@ -536,11 +538,28 @@ function buildHero(
       closeTagPopover();
     }
   };
+  const positionPopover = () => {
+    const popover = activePopover;
+    if (!popover || !anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const clip = tagsSection.getBoundingClientRect();
+    if (rect.bottom <= Math.max(0,clip.top) || rect.top >= Math.min(innerHeight,clip.bottom)) {
+      closeTagPopover();
+      return;
+    }
+    const left = Math.max(8, Math.min(rect.left, innerWidth - popover.offsetWidth - 8));
+    const top = rect.bottom + 5 + popover.offsetHeight <= innerHeight - 8
+      ? rect.bottom + 5 : Math.max(8,rect.top - popover.offsetHeight - 5);
+    popover.style.left = left + 'px';
+    popover.style.top = top + 'px';
+  };
+  window.addEventListener('scroll', positionPopover, true);
   window.addEventListener('resize', closeTagPopover);
   document.addEventListener('click', onDocClickForPopover);
   document.addEventListener('keydown', onDocKeyForPopover);
   cleanups.push(() => {
     closeTagPopover();
+    window.removeEventListener('scroll', positionPopover, true);
     window.removeEventListener('resize', closeTagPopover);
     document.removeEventListener('click', onDocClickForPopover);
     document.removeEventListener('keydown', onDocKeyForPopover);
@@ -627,14 +646,11 @@ function buildHero(
     closeBtn.addEventListener('click', closeTagPopover);
     popover.appendChild(closeBtn);
 
-    const tagList = tagLink.parentElement;
-    if (!tagList) return;
-    tagList.appendChild(popover);
-    const left = Math.max(0, Math.min(tagLink.offsetLeft, tagList.clientWidth - popover.offsetWidth));
-    const top = tagLink.offsetTop + tagLink.offsetHeight + 4;
-    popover.style.left = `${left}px`;
-    popover.style.top = `${top}px`;
+    // Position outside the scrolling tag list so the last row's menu stays visible.
+    document.body.append(popover);
     activePopover = popover;
+    anchor = tagLink;
+    positionPopover();
   };
 
   const renderTags = () => {
@@ -660,7 +676,9 @@ function buildHero(
 
       for (const nativeAnchor of nativeAnchors) {
         const tagLink = document.createElement('a');
-        tagLink.className = 'ehx-hero-tag';
+        const pill = document.createElement('span');
+        pill.className = 'ehx-hero-tag';
+        pill.dataset.ehxNs = ns;
         if (nativeAnchor.classList.contains('tup')) {
           tagLink.classList.add('tup');
         }
@@ -684,7 +702,9 @@ function buildHero(
           });
         }
 
-        listEl.appendChild(tagLink);
+        pill.append(tagLink);
+        appendTagActions(pill,{ns,name:tagLink.textContent});
+        listEl.appendChild(pill);
       }
 
       tagRow.appendChild(listEl);

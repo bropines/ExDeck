@@ -1,3 +1,4 @@
+import { toggleBookmark } from '../tagSuggest/bookmarks';
 import { gmCopy } from '@/core/gm';
 import { isSoftNavEligible, softNavigate } from '@/core/nav';
 import type { PageType } from '@/core/types';
@@ -88,7 +89,7 @@ export function buildTagSearchUrl(
   return `${origin.replace(/\/+$/, '')}/tag/${slug}`;
 }
 
-function setCopyIcon(button: HTMLButtonElement, copied = false): void {
+function setTagIcon(button: HTMLButtonElement, icon: 'copy'|'check'|'star' = 'copy'): void {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
@@ -101,7 +102,7 @@ function setCopyIcon(button: HTMLButtonElement, copied = false): void {
   path.setAttribute('stroke-width', '1.6');
   path.setAttribute('stroke-linejoin', 'round');
   path.setAttribute('stroke-linecap', 'round');
-  path.setAttribute('d', copied ? 'M2 8l4 4 8-8' : 'M6 6h8v8H6z M3 10H2V2h8v1');
+  path.setAttribute('d', icon === 'star' ? 'M8 1.2l2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12.1l-4.2 2.3.8-4.8-3.5-3.4 4.8-.7Z' : icon === 'check' ? 'M2 8l4 4 8-8' : 'M6 6h8v8H6z M3 10H2V2h8v1');
   svg.append(path);
   button.replaceChildren(svg);
 }
@@ -114,11 +115,11 @@ function copyTagString(value: string, btn?: HTMLButtonElement): void {
       duration: 1600,
     });
     if (btn) {
-      setCopyIcon(btn, true);
+      setTagIcon(btn,'check');
       btn.classList.add('ehx-tag-copy-btn--ok');
       setTimeout(() => {
         if (btn.isConnected) {
-          setCopyIcon(btn);
+          setTagIcon(btn);
           btn.classList.remove('ehx-tag-copy-btn--ok');
         }
       }, 900);
@@ -132,6 +133,44 @@ function copyTagString(value: string, btn?: HTMLButtonElement): void {
   if (navigator.clipboard?.writeText) {
     void navigator.clipboard.writeText(value).then(done, () => {});
   }
+}
+
+export function updateBookmarkButton(btn:HTMLButtonElement, saved:boolean) {
+  btn.setAttribute('aria-pressed',String(saved));
+  btn.title = (saved ? t('ts.unpin') : t('ts.pin')) + ': ' + btn.dataset.tag;
+  btn.setAttribute('aria-label',btn.title);
+}
+
+export function appendTagActions(pill:HTMLElement, tag:Pick<ParsedTag,'ns'|'name'>) {
+  const copyText = formatTagCopyText(tag);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ehx-tag-copy-btn';
+  btn.setAttribute(COPY_BTN_ATTR, '1');
+  btn.title = `${t('tag.copy')}: ${copyText}`;
+  btn.setAttribute('aria-label', `${t('tag.copy')}: ${copyText}`);
+  setTagIcon(btn);
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    copyTagString(copyText, btn);
+  });
+
+
+  const star = document.createElement('button');
+  star.type = 'button';
+  star.className = 'ehx-tag-bookmark-btn';
+  star.dataset.tag = tag.ns ? tag.ns + ':' + tag.name : tag.name;
+  updateBookmarkButton(star,pill.hasAttribute('data-ehx-bookmarked'));
+  setTagIcon(star,'star');
+  star.addEventListener('click', e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    updateBookmarkButton(star,toggleBookmark(tag.ns,tag.name));
+  });
+  pill.append(btn,star);
+  return [btn,star];
 }
 
 export interface TagActionsHandle {
@@ -149,40 +188,18 @@ export function mountTagActions(page: PageType): TagActionsHandle {
   const createdButtons: HTMLButtonElement[] = [];
 
   const apply = () => {
-    const sel = isList ? LIST_TAG_SEL : '.ehx-hero-tag';
-    const pills = Array.from(document.querySelectorAll<HTMLElement>(sel));
-    for (const pill of pills) {
-      if (pill.querySelector(`[${COPY_BTN_ATTR}="1"]`)) continue;
-      if (pill.parentElement?.querySelector(`[${COPY_BTN_ATTR}="1"]`) && isDetail) {
-        continue;
-      }
+    if (!isList) return; // Gallery controls are built with each tag during render.
+    for (const pill of document.querySelectorAll<HTMLElement>(LIST_TAG_SEL)) {
+      if (pill.querySelector('[data-ehx-tag-copy]')) continue;
       const tag = extractTagFromElement(pill);
-      if (!tag) continue;
-
-      const copyText = formatTagCopyText(tag);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ehx-tag-copy-btn';
-      btn.setAttribute(COPY_BTN_ATTR, '1');
-      btn.title = `${t('tag.copy')}: ${copyText}`;
-      btn.setAttribute('aria-label', `${t('tag.copy')}: ${copyText}`);
-      setCopyIcon(btn);
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        copyTagString(copyText, btn);
-      });
-
-      pill.appendChild(btn);
-      createdButtons.push(btn);
+      if (tag) createdButtons.push(...appendTagActions(pill,tag));
     }
   };
 
   const onListTagClick = (e: MouseEvent) => {
     if (!isList || e.button !== 0 || e.altKey || e.shiftKey) return;
     const target = e.target as Element | null;
-    if (!target || target.closest(`[${COPY_BTN_ATTR}="1"]`)) return;
+    if (!target || target.closest('button')) return;
     const pill = target.closest<HTMLElement>(LIST_TAG_SEL);
     if (!pill) return;
     // Skip native <a> tags inside gallery detail taglist if any

@@ -537,7 +537,8 @@ p.gpc {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 9px;
+  padding: 2px 0.42em 2px 0.7em;
+  gap: 0.18em;
   border-radius: 9999px;
   border: 1px solid var(--ehx-border);
   background-color: var(--ehx-background);
@@ -683,9 +684,9 @@ p.gpc {
 }
 
 .ehx-tag-popover {
-  position: absolute;
+  position: fixed;
   width: max-content;
-  max-width: 100%;
+  max-width: calc(100vw - 16px);
   box-sizing: border-box;
   flex-wrap: wrap;
   z-index: 40;
@@ -846,20 +847,31 @@ p.gpc {
 }
 
 .ehx-hero-tags {
+  box-sizing: border-box;
+  height: var(--tag-height, 208px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  font-size: var(--tag-size, 12px);
+  background: color-mix(in srgb, var(--ehx-background) 48%, var(--ehx-card));
+  border: 1px solid var(--ehx-border);
+  border-radius: var(--ehx-radius);
+  padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .ehx-hero-tagrow {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
 }
 
 .ehx-hero-tagns {
-  flex: 0 0 68px;
-  font-size: 11px;
+  flex: 0 0 6.2em;
+  font-size: 0.94em;
   font-weight: 600;
   color: var(--ehx-muted-foreground);
   padding-top: 3px;
@@ -887,7 +899,7 @@ p.gpc {
   border: 1px solid var(--ehx-border);
   background-color: var(--ehx-secondary);
   color: var(--ehx-secondary-foreground);
-  font-size: 11px;
+  font-size: inherit;
   font-weight: 500;
   line-height: 1.45;
   text-decoration: none;
@@ -900,11 +912,37 @@ p.gpc {
   text-decoration: none;
 }
 
-.ehx-hero-tag.tup {
+.ehx-hero-tag > a:any-link {
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ehx-hero-tag > a:hover { text-decoration: underline; }
+.ehx-hero-tag > button:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn) {
+  font-size: inherit;
+  width: max(18px, 1.5em);
+  height: max(18px, 1.5em);
+  margin: 0;
+}
+.ehx-hero-tag > button svg { width: 1.05em; height: 1.05em; }
+@media (max-width: 640px) {
+  .ehx-hero-tagrow { flex-direction: column; gap: 4px; }
+  .ehx-hero-tagns { flex: none; }
+  .ehx-hero-taglist { width: 100%; }
+  .ehx-hero-tags { padding: 8px; }
+  .ehx-hero-tag > button:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn) {
+    min-width: 24px; min-height: 24px;
+  }
+}
+
+.ehx-hero-tag > a.tup {
   color: var(--ehx-success);
 }
 
-.ehx-hero-tag.tdn {
+.ehx-hero-tag > a.tdn {
   color: var(--ehx-danger);
   text-decoration: line-through;
 }

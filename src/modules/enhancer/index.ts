@@ -488,7 +488,7 @@ function mountEnhancer(ctx: ModuleContext): () => void {
       if (!e.altKey || e.button !== 0) return;
       const target = e.target as Element | null;
       const anchor = target?.closest<HTMLAnchorElement>(
-        '#taglist a, .ehx-hero-tag',
+        '#taglist a, .ehx-hero-tag > a',
       );
       if (!anchor) return;
       const query = extractTagQueryFromAnchor(anchor);

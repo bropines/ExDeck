@@ -1,6 +1,6 @@
 import { NOT_KIT } from './shared';
 
-const NATIVE_BUTTON = `button${NOT_KIT}:where(:not(.jscolor, .ehx-hero-star-half, .ehx-cmt-btn, .ehx-sp-btn, .ehx-sp-seg-btn, .ehx-sp-more-btn, .ehx-seg-btn, .ehx-tt-btn, .ehx-tt-toggle, .ehx-tag-copy-btn, .ehx-tag-pop-btn, .ehx-hero-btn, .ehx-gtb-page, .ehx-arch-btn, .ehx-select-trigger, .ehx-select-option))`;
+const NATIVE_BUTTON = `button${NOT_KIT}:where(:not(.jscolor, .ehx-hero-star-half, .ehx-cmt-btn, .ehx-sp-btn, .ehx-sp-seg-btn, .ehx-sp-more-btn, .ehx-seg-btn, .ehx-tt-btn, .ehx-tt-toggle, .ehx-tag-copy-btn, .ehx-tag-bookmark-btn, .ehx-tag-pop-btn, .ehx-hero-btn, .ehx-gtb-page, .ehx-arch-btn, .ehx-select-trigger, .ehx-select-option))`;
 
 export const BASE_CSS = `
 /* ==========================================================================

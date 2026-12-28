@@ -489,6 +489,12 @@ export const SETTINGS_CSS = `
     justify-content:flex-start;
     flex-wrap:wrap;
   }
+  .__P__-hub-sidetabs :is(.__P__-tag-scale,.__P__-tag-height) {
+    display:grid;
+    width:100%;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .__P__-hub-sidetabs .__P__-tag-height { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .__P__-hub-grid, .__P__-hub-swatches { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .__P__-hub-mod-row { flex-wrap:wrap; }
   .__P__-hub-mod-info { flex:1 1 180px; }

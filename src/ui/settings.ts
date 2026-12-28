@@ -749,6 +749,18 @@ function buildTagSuggestPanel(): HTMLElement {
   });
 
   const ru = resolveLang() === 'ru';
+  const tagScale = segmented({
+    value: String(ts.galleryTagScale),
+    options: [80,100,125,150,175,200].map(n=>({value:String(n),label:n+'%'})),
+    onChange: next=>{ saveTagSuggestSettings({galleryTagScale:Number(next)}); },
+  });
+  const tagHeight = segmented({
+    value: String(ts.galleryTagHeight),
+    options: [144,208,280,360].map(n=>({value:String(n),label:n+' px'})),
+    onChange: next=>{ saveTagSuggestSettings({galleryTagHeight:Number(next)}); },
+  });
+  tagScale.classList.add('ehx-tag-scale');
+  tagHeight.classList.add('ehx-tag-height');
   const customDefault = '#818cf8';
   const colorGrid = el('div', { className: 'ehx-color-grid' });
   const namespaceInput = input({
@@ -948,6 +960,14 @@ function buildTagSuggestPanel(): HTMLElement {
           settingRow({ label: t('ts.cacheTtl'), control: ttlControl }),
           el('div', { className: 'ehx-hub-mod-right' }, [purgeExpiredBtn, clearCacheBtn]),
         ]),
+      ],
+    }),
+    card({
+      title: ru ? 'Теги на странице галереи' : 'Gallery tags',
+      content: [
+        settingRow({label:t('ts.galleryScale'),control:tagScale}),
+        settingRow({label:t('ts.galleryHeight'),control:tagHeight,
+          hint:ru?'Если теги не помещаются, прокручивайте внутри блока.':'Scroll inside the panel to see more tags.'}),
       ],
     }),
     card({

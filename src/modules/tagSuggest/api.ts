@@ -12,12 +12,16 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 150;
 
 export interface TagSuggestSettings {
+  readonly galleryTagScale: number;
+  readonly galleryTagHeight: number;
   readonly showChips: boolean;
   readonly cacheTtlDays: number;
   readonly colors: Readonly<Record<string, string>>;
 }
 
 const DEFAULT_SETTINGS: TagSuggestSettings = {
+  galleryTagScale: 100,
+  galleryTagHeight: 208,
   showChips: true,
   cacheTtlDays: 1,
   colors: {},
@@ -33,6 +37,11 @@ function sanitizeColors(raw: unknown): Record<string, string> {
     }
   }
   return out;
+}
+
+function dimension(value:unknown, fallback:number, low:number, high:number) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(low,Math.min(high,Math.round(value))) : fallback;
 }
 
 function clampTtlDays(days: unknown): number {
@@ -53,6 +62,8 @@ export function loadTagSuggestSettings(): TagSuggestSettings {
       typeof raw?.showChips === 'boolean'
         ? raw.showChips
         : DEFAULT_SETTINGS.showChips,
+    galleryTagScale: dimension(raw?.galleryTagScale, DEFAULT_SETTINGS.galleryTagScale, 80, 200),
+    galleryTagHeight: dimension(raw?.galleryTagHeight, DEFAULT_SETTINGS.galleryTagHeight, 144, 360),
     cacheTtlDays: clampTtlDays(raw?.cacheTtlDays),
     colors: sanitizeColors(raw?.colors),
   };
@@ -65,6 +76,8 @@ export function saveTagSuggestSettings(
   const next: TagSuggestSettings = {
     showChips:
       typeof patch.showChips === 'boolean' ? patch.showChips : current.showChips,
+    galleryTagScale: dimension(patch.galleryTagScale,current.galleryTagScale,80,200),
+    galleryTagHeight: dimension(patch.galleryTagHeight,current.galleryTagHeight,144,360),
     cacheTtlDays:
       patch.cacheTtlDays !== undefined
         ? clampTtlDays(patch.cacheTtlDays)
@@ -73,7 +86,7 @@ export function saveTagSuggestSettings(
       patch.colors !== undefined ? sanitizeColors(patch.colors) : current.colors,
   };
   writeModuleSetting(TAG_SUGGEST_MODULE_ID, SETTINGS_KEY, next);
-  if (patch.colors !== undefined && typeof window !== 'undefined') {
+  if ((patch.colors !== undefined || patch.galleryTagScale !== undefined || patch.galleryTagHeight !== undefined) && typeof window !== 'undefined') {
     window.dispatchEvent(new Event(TAG_COLORS_CHANGED));
   }
   return next;

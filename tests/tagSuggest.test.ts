@@ -467,19 +467,30 @@ describe('fetchTagSuggestions error handling, caching & settings', () => {
     expect(loadTagSuggestSettings()).toEqual({
       showChips: true,
       cacheTtlDays: 1,
+      galleryTagScale: 100, galleryTagHeight: 208,
       colors: {},
     });
 
     expect(saveTagSuggestSettings({ showChips: false, cacheTtlDays: 7 })).toEqual({
       showChips: false,
       cacheTtlDays: 7,
+      galleryTagScale: 100, galleryTagHeight: 208,
       colors: {},
     });
     expect(loadTagSuggestSettings()).toEqual({
       showChips: false,
       cacheTtlDays: 7,
+      galleryTagScale: 100, galleryTagHeight: 208,
       colors: {},
     });
+  });
+
+  test('limits gallery tag scale and panel height independently', () => {
+    setupStorage();
+    expect(saveTagSuggestSettings({ galleryTagScale: 220, galleryTagHeight: 0 }))
+      .toMatchObject({ galleryTagScale: 200, galleryTagHeight: 144 });
+    saveTagSuggestSettings({ galleryTagScale: 125 });
+    expect(loadTagSuggestSettings()).toMatchObject({ galleryTagScale: 125, galleryTagHeight: 144 });
   });
 
   test('persists custom color namespaces, folds aliases and rejects unsafe keys and values', () => {

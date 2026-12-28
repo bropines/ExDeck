@@ -159,8 +159,9 @@ export function applyShadcnPalette(): void {
   const settings = loadShadcnSettings();
   document.documentElement.setAttribute(NAV_MODE_ATTR,
     window.matchMedia(MOBILE_NAV).matches ? settings.mobileNavMode : settings.navMode);
-  const { colors } = loadTagSuggestSettings();
-  const key = `${settings.preset}|${settings.accent}|${settings.radius}|${JSON.stringify(colors)}`;
+  const { colors, galleryTagScale, galleryTagHeight } = loadTagSuggestSettings();
+  const sizing = '.ehx-hero-tags { --tag-size:' + 12 * galleryTagScale / 100 + 'px; --tag-height:' + galleryTagHeight + 'px; }';
+  const key = `${settings.preset}|${settings.accent}|${settings.radius}|${sizing}|${JSON.stringify(colors)}`;
 
   let node = document.getElementById(
     PALETTE_STYLE_ID,
@@ -172,7 +173,7 @@ export function applyShadcnPalette(): void {
 
   if (node.dataset.key !== key) {
     node.dataset.key = key;
-    node.textContent = paletteCss(settings, SCOPE) + '\n' + scopeCss(tagPaletteCss(colors), SCOPE);
+    node.textContent = paletteCss(settings, SCOPE) + '\n' + scopeCss(sizing + tagPaletteCss(colors), SCOPE);
   }
 
   const base = document.getElementById(BASE_STYLE_ID);

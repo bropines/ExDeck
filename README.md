@@ -17,6 +17,12 @@ Modular Tampermonkey userscript suite & UI overhaul for ExHentai / E-Hentai buil
 3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
 4. Optional: enable **Allow in Incognito** in Tampermonkey settings to sync credentials, visited history, filters, and tag bookmarks across normal and incognito windows.
 
+## What's new in 2.5.1
+
+- Copy any tag on a gallery page, including tags after the first one in a row. Use the star beside a tag on gallery pages and lists to add or remove it from ExDeck bookmarks.
+- Under **Tag Autocomplete → Gallery tags**, adjust the scale from 80% to 200% and choose a panel height of 144, 208, 280 or 360 px. Long lists scroll inside the panel. The tag menu stays visible near the lower edge.
+- Older settings backups import with the default 100% scale and 208 px height.
+
 ## What's new in 2.5
 
 - Enable **Reader → Image cache → Auto-cache pages in the background** to preload an entire gallery or a set number of pages ahead. The feature starts off. Open the progress meter to view individual pages, pause, resume or retry. Safe mode requires a manual start.

@@ -155,6 +155,12 @@ export function parseBackup(text: string): Backup {
       if (line && !line.startsWith('#')) new RegExp(line, 'i');
     }
   }
+  object(data.tags);
+  if (!Object.hasOwn(data.tags,'galleryTagScale')) Object.assign(data.tags,{galleryTagScale:100});
+  if (!Object.hasOwn(data.tags,'galleryTagHeight')) Object.assign(data.tags,{galleryTagHeight:208});
+  const {galleryTagScale, galleryTagHeight} = data.tags;
+  check(Number.isInteger(galleryTagScale) && galleryTagScale >= 80 && galleryTagScale <= 200);
+  check(Number.isInteger(galleryTagHeight) && galleryTagHeight >= 144 && galleryTagHeight <= 360);
   shape(data.tags, loadTagSuggestSettings(), ['colors']);
   const {cacheTtlDays, colors} = data.tags;
   check(Number.isInteger(cacheTtlDays) && cacheTtlDays >= 1 && cacheTtlDays <= 365);

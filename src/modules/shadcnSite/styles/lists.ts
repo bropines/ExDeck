@@ -563,7 +563,7 @@ table.itg.glte .gl3e .cn {
 }
 
 /* Tag Pills (.gt, .gtl, .gtw) */
-:is(.gt,.gtl,.gtw,.ehx-hero-tag)[data-ehx-bookmarked]::before {
+:is(.gt,.gtl,.gtw,.ehx-hero-tag)[data-ehx-bookmarked]:not(:has(.ehx-tag-bookmark-btn))::before {
   content:"★";
   color:#fbbf24;
   color:light-dark(#a16207,#fbbf24);
@@ -612,7 +612,7 @@ body button.ehx-tr-hide-btn:is(:hover,:focus-visible,[aria-pressed="true"]) {
   border-color:var(--ehx-primary);
 }
 
-.ehx-tag-copy-btn {
+:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn) {
   display: inline-flex;
   box-sizing: border-box;
   flex: none;
@@ -635,20 +635,26 @@ body button.ehx-tr-hide-btn:is(:hover,:focus-visible,[aria-pressed="true"]) {
   cursor: pointer;
   transition: opacity 120ms ease, background-color 120ms ease;
 }
-.ehx-tag-copy-btn svg { display:block; pointer-events:none; margin:0; }
+:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn) svg { display:block; pointer-events:none; margin:0; }
 
-.gt:hover .ehx-tag-copy-btn,
-.gtl:hover .ehx-tag-copy-btn,
-.gtw:hover .ehx-tag-copy-btn,
-.ehx-hero-tag:hover .ehx-tag-copy-btn,
-.ehx-tag-copy-btn:is(:hover, :focus-visible) {
+.gt:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
+.gtl:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
+.gtw:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
+.ehx-hero-tag:hover :is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn),
+:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn):is(:hover, :focus-visible) {
   opacity: 1;
 }
 
-.ehx-tag-copy-btn:is(:hover, :focus-visible) {
+:is(.ehx-tag-copy-btn,.ehx-tag-bookmark-btn):is(:hover, :focus-visible) {
   background-color: color-mix(in srgb, currentColor 14%, transparent);
 }
 
+button.ehx-tag-bookmark-btn[aria-pressed="true"] {
+  opacity: 1;
+  color: #fbbf24;
+  color: light-dark(#92400e,#fbbf24);
+}
+.ehx-tag-bookmark-btn[aria-pressed="true"] path { fill: currentColor; }
 .ehx-tag-copy-btn--ok {
   opacity: 1 !important;
   color: var(--ehx-success, #4ade80);

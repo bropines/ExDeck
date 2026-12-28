@@ -127,6 +127,8 @@ export const EN = {
   'ts.loading': 'Loading...',
   'ts.empty': 'No matching tags',
   'ts.error': 'Failed to load tags',
+  'ts.galleryScale': 'Tag scale',
+  'ts.galleryHeight': 'Tag panel height',
   'ts.pin': 'Bookmark tag',
   'ts.unpin': 'Remove bookmark',
   'ts.chipsToggle': 'Interactive tag chips bar',

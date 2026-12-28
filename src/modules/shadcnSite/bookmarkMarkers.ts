@@ -1,4 +1,4 @@
-import { extractTagFromElement } from '../enhancer/tagActions';
+import { extractTagFromElement, updateBookmarkButton } from '../enhancer/tagActions';
 import { bookmarkMatcher, listBookmarks, TAG_BOOKMARKS_CHANGED } from '../tagSuggest/bookmarks';
 
 const TAG = '.gt, .gtl, .gtw, .ehx-hero-tag';
@@ -11,7 +11,10 @@ export function mountBookmarkMarkers(root: Element): () => void {
     const parsed = tag.classList.contains('ehx-hero-tag')
       ? { ns: tag.getAttribute('data-ehx-ns') ?? '', name: tag.textContent ?? '' }
       : extractTagFromElement(tag);
-    tag.toggleAttribute(MARK, !!parsed && matches(parsed.ns, parsed.name));
+    const saved = !!parsed && matches(parsed.ns, parsed.name);
+    tag.toggleAttribute(MARK, saved);
+    const star = tag.querySelector<HTMLButtonElement>('.ehx-tag-bookmark-btn');
+    if (star) updateBookmarkButton(star,saved);
   }
   function scan(node: Element) {
     if (node.matches(TAG)) mark(node);

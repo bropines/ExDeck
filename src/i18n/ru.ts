@@ -129,6 +129,8 @@ export const RU: Record<UiKey, string> = {
   'ts.loading': 'Загрузка...',
   'ts.empty': 'Ничего не найдено',
   'ts.error': 'Не удалось загрузить теги',
+  'ts.galleryScale': 'Масштаб тегов',
+  'ts.galleryHeight': 'Высота блока тегов',
   'ts.pin': 'В закладки',
   'ts.unpin': 'Убрать из закладок',
   'ts.chipsToggle': 'Панель чипов тегов',
