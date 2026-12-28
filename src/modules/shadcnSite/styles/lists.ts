@@ -81,18 +81,35 @@ table.itg a:hover .gtw {
   text-decoration: none;
 }
 
+table.itg a:hover,
+.gl2e a,
+.gl2e a:hover,
 .gl4e a,
 .gl4e a:hover,
 .gl3c a:hover,
-.gl3m a:hover {
+.gl3m a:hover,
+.glname a:hover {
   text-decoration: none !important;
 }
 
+.gl2e > div > a,
+.gl3c > a,
+.gl3m > a {
+  cursor: default;
+}
+
 .gl4e td.tc,
-.gl4e a:hover td.tc {
+.gl2e a:hover td.tc {
   color: var(--ehx-muted-foreground);
   text-decoration: none !important;
   cursor: default;
+}
+
+.gl4e .glink,
+.gl3c .glink,
+.gl3m .glink {
+  display: inline-block;
+  cursor: pointer;
 }
 
 .gl4e .glink:hover,
@@ -316,8 +333,7 @@ table.itg > tbody > tr:last-child > td {
   text-decoration: none;
 }
 
-.gl4t a:hover,
-.glname a:hover {
+.gl4t a:hover {
   color: var(--ehx-link);
   text-decoration: underline;
 }
