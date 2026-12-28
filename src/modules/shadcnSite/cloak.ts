@@ -1,7 +1,7 @@
 const CLOAK_ATTR = 'data-ehx-cloak';
 const READY_ATTR = 'data-ehx-ready';
 const CLOAK_STYLE_ID = 'ehx-cloak-style';
-const FAILSAFE_MS = 1500;
+const FAILSAFE_MS = 2500;
 
 const CLOAK_CSS = [
   `html[${CLOAK_ATTR}],`,
@@ -10,6 +10,7 @@ const CLOAK_CSS = [
   '}',
   `html[${CLOAK_ATTR}] body > *:not(#ehx-root) {`,
   '  opacity: 0 !important;',
+  '  visibility: hidden !important;',
   '  pointer-events: none !important;',
   '}',
   `html[${CLOAK_ATTR}]::before {`,
@@ -111,8 +112,10 @@ export function revealPage(): void {
   }
 
   if (revealRafId !== null) return;
-  // Keep failsafeTimer armed until applyReveal() runs so hiding the tab mid-frame cannot stall the cloak.
-  revealRafId = requestAnimationFrame(applyReveal);
+  // Double rAF guarantees CSSOM styles & DOM transforms commit before lifting the cloak.
+  revealRafId = requestAnimationFrame(() => {
+    revealRafId = requestAnimationFrame(applyReveal);
+  });
 }
 
 /**
