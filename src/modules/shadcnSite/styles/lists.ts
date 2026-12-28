@@ -81,6 +81,28 @@ table.itg a:hover .gtw {
   text-decoration: none;
 }
 
+.gl4e a,
+.gl4e a:hover,
+.gl3c a:hover,
+.gl3m a:hover {
+  text-decoration: none !important;
+}
+
+.gl4e td.tc,
+.gl4e a:hover td.tc {
+  color: var(--ehx-muted-foreground);
+  text-decoration: none !important;
+  cursor: default;
+}
+
+.gl4e .glink:hover,
+.gl3c .glink:hover,
+.gl3m .glink:hover {
+  color: var(--ehx-link);
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
 .gl2e > div {
   display: flex;
   align-items: stretch;
