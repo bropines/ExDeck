@@ -13,8 +13,11 @@ import {
   toast,
   type DialogHandle,
 } from '@/ui/kit';
+import { addClientAction } from '@/ui/clients';
 import { extractMagnetFromUrl } from './helpers';
 import { openQuickFavDialog } from './quickFav';
+import { rememberTorrent } from '../shadcnSite/catalogues';
+import { catalogueDialog } from '../shadcnSite/catalogueDialog';
 import type { EnhancerSettings } from './settings';
 
 const STYLE_ID = 'ehx-enh-popups';
@@ -455,6 +458,7 @@ function buildTorrentsContent(
         }),
       );
     }
+    if (magnet) addClientAction(actions,magnet.split(':').pop() ?? '',titleText);
     if (copyMagnet && magnet) {
       actions.appendChild(
         copyButton({
@@ -532,6 +536,8 @@ function buildTorrentsContent(
 
     const href = extractPreferredTorrentUrl(link, sourceUrl);
     const title = link.textContent?.trim() || 'Torrent';
+    const hash = extractMagnetFromUrl(href ?? '')?.split(':').pop() ?? '';
+    if (hash && gParams.gid) rememberTorrent(String(gParams.gid),{name:title,hash});
     const gtid =
       block.querySelector<HTMLInputElement>('input[name="gtid"]')?.value?.trim() ?? '';
 
@@ -566,6 +572,7 @@ function buildTorrentsContent(
           onClick: markDl,
         }),
       );
+      addClientAction(actions,hash,title);
       if (copyMagnet) {
         const magnet = extractMagnetFromUrl(href);
         if (magnet) {
@@ -582,6 +589,10 @@ function buildTorrentsContent(
         }
       }
     }
+    if (hash) actions.append(button({
+      label:'Sukebei', size:'sm', variant:'outline',
+      onClick:() => catalogueDialog(heading ?? '', '', {name:title,hash}),
+    }));
     if (gtid && gParams.baseUrl && onNavigate) {
       const detailUrl = `${gParams.baseUrl}&gtid=${encodeURIComponent(gtid)}`;
       actions.appendChild(

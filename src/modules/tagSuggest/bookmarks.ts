@@ -1,5 +1,6 @@
 import { readModuleSetting, writeModuleSetting } from '@/core/storage';
 import { TAG_SUGGEST_MODULE_ID } from './api';
+import { KNOWN_QUALIFIERS } from './parser';
 
 const BOOKMARKS_SETTING_KEY = 'bookmarks';
 export const TAG_BOOKMARKS_CHANGED = 'ehx:tag-bookmarks-changed';
@@ -23,6 +24,15 @@ function normalizeTn(tn: string): string {
 
 function normalizeOp(op: unknown): '' | '-' | '~' {
   return op === '-' || op === '~' ? op : '';
+}
+
+function normalizeQualifier(value: unknown): string {
+  const qualifier = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return KNOWN_QUALIFIERS.has(qualifier) ? qualifier : '';
+}
+
+export function bookmarkPrefix(item: Pick<TagBookmark, 'operator' | 'qualifier'>): string {
+  return (item.operator || '') + (item.qualifier ? item.qualifier + ':' : '');
 }
 
 function bookmarkKey(ns: string, tn: string): string {
@@ -67,8 +77,7 @@ export function listBookmarks(): TagBookmark[] {
     if (seen.has(key)) continue;
     seen.add(key);
     const operator = normalizeOp(rec.operator);
-    const qualifier =
-      typeof rec.qualifier === 'string' ? rec.qualifier.trim().toLowerCase() : '';
+    const qualifier = normalizeQualifier(rec.qualifier);
     result.push({
       ns,
       tn,
@@ -107,7 +116,7 @@ export function toggleBookmark(
   }
 
   const operator = normalizeOp(meta?.operator);
-  const qualifier = meta?.qualifier?.trim().toLowerCase() ?? '';
+  const qualifier = normalizeQualifier(meta?.qualifier);
   const next: TagBookmark[] = [
     {
       ns: cleanNs,
@@ -124,9 +133,13 @@ export function toggleBookmark(
 }
 
 export function moveBookmark(index: number, delta: -1 | 1): TagBookmark[] {
+  return moveBookmarkTo(index, index + delta);
+}
+
+export function moveBookmarkTo(index: number, target: number): TagBookmark[] {
   const existing = listBookmarks();
-  const target = index + delta;
   if (
+    !Number.isInteger(index) || !Number.isInteger(target) || index === target ||
     index < 0 ||
     index >= existing.length ||
     target < 0 ||
@@ -136,12 +149,9 @@ export function moveBookmark(index: number, delta: -1 | 1): TagBookmark[] {
   }
 
   const next = [...existing];
-  const current = next[index];
-  const other = next[target];
-  if (!current || !other) return existing;
-
-  next[index] = other;
-  next[target] = current;
+  const [current] = next.splice(index, 1);
+  if (!current) return existing;
+  next.splice(target, 0, current);
   saveBookmarks(next);
   return next;
 }
@@ -202,7 +212,13 @@ export function importBookmarksJson(raw: string): number {
     if (seen.has(key)) continue;
 
     seen.add(key);
-    merged.push({ ns, tn, addedAt: now });
+    const operator = normalizeOp(item?.operator);
+    const qualifier = normalizeQualifier(item?.qualifier);
+    merged.push({
+      ns, tn, addedAt: now,
+      ...(operator ? { operator } : {}),
+      ...(qualifier ? { qualifier } : {}),
+    });
     added += 1;
   }
 

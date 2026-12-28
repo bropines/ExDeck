@@ -457,6 +457,10 @@ export const SETTINGS_CSS = `
   font-weight: 500;
 }
 
+.__P__-hub-bm-pill[draggable=true] { cursor:grab; }
+.__P__-hub-bm-pill[data-dragging] { opacity:.45; }
+.__P__-hub-bm-pill[data-drop] { outline:2px solid var(--bm-tint); }
+.__P__-hub-bm-del:disabled { opacity:.32; cursor:default; }
 .__P__-hub-bm-del {
   flex:none;
   width:20px;
@@ -471,7 +475,7 @@ export const SETTINGS_CSS = `
   line-height: 1;
 }
 
-.__P__-hub-bm-del:is(:hover, :focus-visible) {
+.__P__-hub-bm-del:enabled:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--bm-tint) 25%, transparent);
   color: var(--__P__-foreground);
 }

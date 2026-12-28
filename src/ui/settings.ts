@@ -1,4 +1,8 @@
+import { serviceOrigin, endpoint } from '@/core/clients';
+import { writeStored } from '@/core/storage';
 import { SETTINGS_CSS } from './settingsStyles';
+import { catalogueTemplates } from '@/modules/shadcnSite/catalogues';
+import { exportBackup, MAX_BACKUP_BYTES, parseBackup, restoreBackup } from './settingsBackup';
 import {
   addKitStyles,
   badge,
@@ -120,8 +124,10 @@ import {
 } from '@/modules/tagSuggest';
 import { DEFAULT_NS_COLORS, normalizeColorNamespace } from '@/modules/tagSuggest/namespaceColors';
 import {
+  bookmarkPrefix,
   importBookmarksJson,
   listBookmarks,
+  moveBookmarkTo,
   toggleBookmark,
 } from '@/modules/tagSuggest/bookmarks';
 import {
@@ -176,6 +182,64 @@ function saveHiddenModules(ids: Set<string>): void {
 
 interface SyncRefs {
   updateAntibanStatus?: () => void;
+}
+
+function buildBackupCard(): HTMLElement {
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.hidden = true;
+  file.accept = '.json,application/json';
+  const save = button({
+    label: t('backup.download'), variant: 'outline', size: 'sm',
+    onClick: () => {
+      try {
+        const url = URL.createObjectURL(new Blob([exportBackup()], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.download = 'ExDeck-settings-' + new Date().toISOString().slice(0, 10) + '.json';
+        link.href = url;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      } catch {
+        toast({title:t('backup.exportError'), variant:'destructive'});
+      }
+    },
+  });
+  const load = button({
+    label: t('backup.choose'), variant: 'outline', size: 'sm',
+    onClick: () => file.click(),
+  });
+  file.addEventListener('change', async () => {
+    const selected = file.files?.[0];
+    file.value = '';
+    if (!selected) return;
+    load.disabled = true;
+    try {
+      if (selected.size > MAX_BACKUP_BYTES) throw new Error('size');
+      const text = await selected.text();
+      const parsed = parseBackup(text);
+      if (!file.isConnected || !window.confirm([
+        t('backup.confirm'),
+        t('ts.bookmarksManage') + ' · ' + parsed.bookmarks.length,
+        t('antiban.profile') + ' · ' + parsed.profile,
+        t('backup.warning'),
+      ].join('\n\n'))) return;
+      try {
+        restoreBackup(text);
+        location.reload();
+      } catch {
+        toast({title:t('backup.restoreError'), variant:'destructive'});
+      }
+    } catch {
+      toast({title:t('backup.invalid'), variant:'destructive'});
+    } finally { load.disabled = false; }
+  });
+  return card({
+    title: t('backup.title'),
+    content: [el('div', {className:'ehx-hub-stack'}, [
+      el('p', {className:'ehx-hub-muted', textContent:t('backup.hint')}),
+      el('div', {className:'ehx-hub-mod-right'}, [save, load, file]),
+    ])],
+  });
 }
 
 function buildGeneralPanel(refs: SyncRefs): HTMLElement {
@@ -409,9 +473,53 @@ function buildGeneralPanel(refs: SyncRefs): HTMLElement {
 
   return el('div', { className: 'ehx-hub-stack' }, [
     generalCard,
+    buildBackupCard(),
     antibanCard,
     modulesCard,
   ]);
+}
+
+function clientsCard() {
+  const ru = resolveLang() === 'ru';
+  const qb = input({ariaLabel:'qBittorrent',placeholder:'http://127.0.0.1:8080',autocomplete:'off'});
+  const lrr = input({ariaLabel:'LANraragi',placeholder:'http://127.0.0.1:3000',autocomplete:'off'});
+  qb.value = endpoint('qb');
+  lrr.value = endpoint('lrr');
+  const status = el('small');
+  status.setAttribute('role','status');
+  const save = button({label:ru ? 'Сохранить' : 'Save',size:'sm',onClick:()=>{
+    try {
+      const origins = [serviceOrigin(qb.value),serviceOrigin(lrr.value)];
+      writeStored('clients.qb',origins[0]);
+      writeStored('clients.lrr',origins[1]);
+      status.textContent = ru ? 'Сохранено' : 'Saved';
+    } catch { status.textContent = ru ? 'Нужен HTTPS или локальный HTTP без пути, пароля и параметров' : 'Use HTTPS or loopback HTTP without a path, credentials or parameters'; }
+  }});
+  return card({title:'qBittorrent · LANraragi',content:[
+    el('p',{className:'ehx-hub-muted',textContent:ru
+      ? 'Введите адрес доверенного сервера и войдите в него в браузере. В Torrents можно отправить magnet на паузе, в поиске по названию — найти архив. Очистите адрес для отключения.'
+      : 'Enter a trusted server address and sign in through your browser. Send a stopped magnet from Torrents or search archives from Find by title. Clear an address to disable.'}),
+    el('strong',{textContent:'qBittorrent Web UI'}),qb,el('strong',{textContent:'LANraragi'}),lrr,save,status]});
+}
+
+function catalogueCard() {
+  const ru = resolveLang() === 'ru';
+  const title = ru ? 'Поиск по другим каталогам' : 'Search other catalogues';
+  const field = textarea({rows:3,placeholder:'https://example.org/search?q={q}'});
+  field.setAttribute('aria-label',title);
+  field.value = readModuleSetting('ui.shadcn','catalogues','');
+  const status = el('small');
+  status.setAttribute('role','status');
+  const save = button({label:ru ? 'Сохранить' : 'Save',size:'sm',onClick:() => {
+    try {
+      catalogueTemplates(field.value);
+      writeModuleSetting('ui.shadcn','catalogues',field.value.trim());
+      status.textContent = ru ? 'Сохранено' : 'Saved';
+    } catch { status.textContent = ru ? 'Нужен HTTPS-адрес с параметром вида ?q={q}' : 'Use an HTTPS address with a parameter like ?q={q}'; }
+  }});
+  return card({title,content:[el('p',{className:'ehx-hub-muted',textContent:ru
+    ? 'До 10 ссылок, каждая с новой строки. Вместо названия укажите {q}. Ссылки хранятся локально и не входят в резервную копию.'
+    : 'Up to 10 links, one per line. Use {q} for the title. Links stay local and are excluded from backups.'}),field,save,status]});
 }
 
 function buildAppearancePanel(): HTMLElement {
@@ -514,7 +622,7 @@ function buildAppearancePanel(): HTMLElement {
   ]);
 
   const stylusUrl =
-    'https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/ehx-preload.user.css';
+    'https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css';
 
   const stylusCard = card({
     title: t('stylus.title'),
@@ -560,6 +668,8 @@ function buildAppearancePanel(): HTMLElement {
         ]),
       ],
     }),
+    catalogueCard(),
+    clientsCard(),
     stylusCard,
   ]);
 }
@@ -725,8 +835,27 @@ function buildTagSuggestPanel(): HTMLElement {
       return;
     }
     const palette = { ...DEFAULT_NS_COLORS, ...loadTagSuggestSettings().colors };
-    for (const bm of items) {
-      const label = bm.ns ? `${bm.ns}:${bm.tn}` : bm.tn;
+    let dragging = -1;
+    for (const [index, bm] of items.entries()) {
+      const label = bookmarkPrefix(bm) + (bm.ns ? `${bm.ns}:${bm.tn}` : bm.tn);
+      const move = (from: number, to: number) => {
+        moveBookmarkTo(from, to);
+        renderBookmarks();
+        const row = bmListWrap.children[to];
+        const key = to < from ? 'prev' : 'next';
+        (row?.querySelector<HTMLButtonElement>(`[data-move="${key}"]:enabled`) ??
+          row?.querySelector<HTMLButtonElement>('[data-move]:enabled'))?.focus();
+      };
+      const step = (delta: -1 | 1) => {
+        const target = index + delta;
+        const title = delta < 0 ? t('ts.moveEarlier') : t('ts.moveLater');
+        return el('button', {
+          type: 'button', className: 'ehx-hub-bm-del', title, ariaLabel: title + ' ' + label,
+          textContent: delta < 0 ? '←' : '→', dataset: {move: delta < 0 ? 'prev' : 'next'},
+          disabled: target < 0 || target >= items.length,
+          onClick: () => move(index, target),
+        });
+      };
       const delBtn = el('button', {
         type: 'button',
         className: 'ehx-hub-bm-del',
@@ -740,8 +869,36 @@ function buildTagSuggestPanel(): HTMLElement {
       });
       const pill = el('span', { className: 'ehx-hub-bm-pill' }, [
         el('span', { textContent: label }),
+        ...(items.length > 1 ? [step(-1), step(1)] : []),
         delBtn,
       ]);
+      pill.draggable = items.length > 1;
+      pill.addEventListener('dragstart', e => {
+        if (!e.dataTransfer) return;
+        dragging = index;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('application/x-exdeck-position', String(index));
+        pill.dataset.dragging = '1';
+      });
+      pill.addEventListener('dragover', e => {
+        if (dragging < 0 || dragging === index) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        pill.dataset.drop = '1';
+      });
+      pill.addEventListener('dragleave', e => {
+        if (!(e.relatedTarget instanceof Node && pill.contains(e.relatedTarget))) delete pill.dataset.drop;
+      });
+      pill.addEventListener('dragend', () => {
+        dragging = -1;
+        delete pill.dataset.dragging;
+        bmListWrap.querySelectorAll('[data-drop]').forEach(node => node.removeAttribute('data-drop'));
+      });
+      pill.addEventListener('drop', e => {
+        if (dragging < 0 || dragging === index) return;
+        e.preventDefault();
+        move(dragging, index);
+      });
       const ns = normalizeColorNamespace(bm.ns);
       if (ns && palette[ns]) pill.style.setProperty('--bm-tint', palette[ns]);
       bmListWrap.append(pill);

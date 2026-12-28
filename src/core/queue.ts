@@ -66,12 +66,14 @@ export class RateLimitError extends Error {
 }
 
 export interface QueuedRequestOptions {
+  signal?: AbortSignal;
   redirect?: 'error' | 'follow' | 'manual';
   method?: 'GET' | 'POST';
   url: string;
   headers?: Record<string, string>;
   data?: string | FormData;
   withCredentials?: boolean;
+  anonymous?: boolean;
   timeout?: number;
   priority?: number;
   kind?: RequestKind;
@@ -294,6 +296,12 @@ function schedulePump(delayMs: number): void {
 }
 
 function pump(): void {
+  for (let i = queue.length - 1; i >= 0; i--) {
+    const entry = queue[i]!;
+    if (!entry.opts.signal?.aborted) continue;
+    queue.splice(i, 1);
+    entry.reject(new DOMException('Request cancelled', 'AbortError'));
+  }
   if (queue.length === 0) return;
 
   const cooldownMs = getCooldownRemainingMs();
@@ -341,7 +349,8 @@ function pump(): void {
     url: next.opts.url,
     headers: next.opts.headers,
     data: next.opts.data,
-    withCredentials: next.opts.withCredentials ?? true,
+    withCredentials: next.opts.anonymous ? false : next.opts.withCredentials ?? true,
+    ...(next.opts.anonymous ? { anonymous: true } : {}),
     ...(next.opts.redirect ? { redirect: next.opts.redirect } : {}),
     ...(next.opts.responseType ? { responseType: next.opts.responseType } : {}),
     timeout: next.opts.timeout ?? 15000,

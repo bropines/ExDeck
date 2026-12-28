@@ -4,9 +4,9 @@ import { readStored, writeStored } from './storage';
 export const UPDATE_CACHE_KEY = 'core.updateCache.v1';
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const LATEST_RELEASE_API =
-  'https://api.github.com/repos/bropines/exhentai-auth-userscript/releases/latest';
+  'https://api.github.com/repos/bropines/ExDeck/releases/latest';
 const LATEST_SCRIPT_URL =
-  'https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/exdeck.user.js';
+  'https://github.com/bropines/ExDeck/releases/latest/download/exdeck.user.js';
 
 export interface UpdateInfo {
   currentVersion: string;

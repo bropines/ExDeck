@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "exhentai-auth-userscript",
+      "name": "exdeck",
       "devDependencies": {
         "@types/bun": "^1.3.0",
         "pinus-ui-kit": "github:bropines/pinus-ui-kit#v0.11.0",

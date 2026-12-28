@@ -1,6 +1,8 @@
 import { gmCopy } from '@/core/gm';
 import { detectSite } from '@/core/router';
-import { t } from '@/i18n';
+import { resolveLang, t } from '@/i18n';
+import { favoriteTagStats } from './tagStats';
+import { favoriteLibrary } from './libraryPanel';
 import {
   addKitStyles,
   alert,
@@ -162,6 +164,39 @@ export function openFavExportModal(): void {
   addKitStyles(STYLE_ID, MODAL_CSS);
 
   let results: ExportedFavorite[] = [];
+  const ru = resolveLang() === 'ru';
+  const library = favoriteLibrary(ru);
+  const stats = document.createElement('details');
+  stats.hidden = true;
+  const summary = document.createElement('summary');
+  summary.style.cursor = 'pointer';
+  summary.textContent = ru ? 'Частые теги' : 'Top tags';
+  const statsBody = el('div');
+  stats.append(summary, statsBody);
+  stats.ontoggle = () => {
+    if (!stats.open || !results.length) return;
+    const { tagged, ranks } = favoriteTagStats(results);
+    statsBody.replaceChildren(el('p', { textContent: tagged
+      ? (ru ? 'Галерей с видимыми тегами' : 'Galleries with visible tags') + ' · ' + tagged + ' / ' + results.length
+      : (ru ? 'Включите режим Extended, чтобы видеть теги.' : 'Use Extended view to include tags.') }));
+    if (!tagged) return;
+    const rows = el('div');
+    rows.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:6px 12px;max-height:200px;overflow:auto;overflow-wrap:anywhere';
+    const show = (group: string) => {
+      rows.replaceChildren();
+      for (const [tag, count] of ranks.filter(([tag]) => !group || tag.startsWith(group + ':')).slice(0,20)) {
+        rows.append(el('span', { textContent:tag }), el('strong',{textContent:String(count)}));
+      }
+    };
+    const groups = [...new Set(ranks.map(([tag]) => tag.split(':')[0]!))].sort();
+    const filter = select({
+      options:[{value:'',label:ru ? 'Все группы' : 'All namespaces'}, ...groups.map(value => ({value, label:value}))],
+      value:'', onChange:show,
+    });
+    filter.setAttribute('aria-label', ru ? 'Группа тегов' : 'Tag namespace');
+    statsBody.append(filter, rows);
+    show('');
+  };
   let includeTitles = true;
   let running = false;
 
@@ -317,6 +352,9 @@ export function openFavExportModal(): void {
   function startCrawl(): void {
     if (running) return;
     results = [];
+    stats.open = false;
+    stats.hidden = true;
+    statsBody.replaceChildren();
     logBox.textContent = '';
     refreshOutputs();
 
@@ -344,6 +382,8 @@ export function openFavExportModal(): void {
         activeAbort = null;
       }
       updateButtonState(false);
+      stats.hidden = !results.length;
+      if (results.length) library.useExport(results);
     });
   }
 
@@ -422,6 +462,8 @@ export function openFavExportModal(): void {
     progressBar,
     el('div', { className: 'ehx-favexp-status' }, [statusText, counterText]),
     logBox,
+    library.panel,
+    stats,
     previewArea,
   ]);
 

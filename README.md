@@ -1,21 +1,35 @@
 # ExDeck
 
-[![CI](https://github.com/bropines/exhentai-auth-userscript/actions/workflows/build.yml/badge.svg)](https://github.com/bropines/exhentai-auth-userscript/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/bropines/exhentai-auth-userscript?label=release)](https://github.com/bropines/exhentai-auth-userscript/releases/latest)
+[![CI](https://github.com/bropines/ExDeck/actions/workflows/build.yml/badge.svg)](https://github.com/bropines/ExDeck/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/bropines/ExDeck?label=release)](https://github.com/bropines/ExDeck/releases/latest)
 [![UI Kit](https://img.shields.io/badge/ui--kit-pinus--ui--kit%20v0.11.0-18181b)](https://github.com/bropines/pinus-ui-kit)
 
 Modular Tampermonkey userscript suite & UI overhaul for ExHentai / E-Hentai built on [pinus-ui-kit](https://github.com/bropines/pinus-ui-kit) (zero runtime framework dependencies, CSSOM-only, `px`-only sizing, isolated Shadow DOM, 100% reversible).
 
 ## Install
 
-[![Install with Tampermonkey](https://img.shields.io/badge/Install-Tampermonkey-00485B?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/exdeck.user.js)
-[![Install Stylus Preload](https://img.shields.io/badge/Install-Stylus%20Preload-00B4AB?style=for-the-badge&logo=stylus&logoColor=white)](https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/extras/ehx-preload.user.css)
-[![Download Release](https://img.shields.io/badge/Releases-Latest-18181b?style=for-the-badge&logo=github&logoColor=white)](https://github.com/bropines/exhentai-auth-userscript/releases/latest)
+[![Install with Tampermonkey](https://img.shields.io/badge/Install-Tampermonkey-00485B?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://github.com/bropines/ExDeck/releases/latest/download/exdeck.user.js)
+[![Install Stylus Preload](https://img.shields.io/badge/Install-Stylus%20Preload-00B4AB?style=for-the-badge&logo=stylus&logoColor=white)](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)
+[![Download Release](https://img.shields.io/badge/Releases-Latest-18181b?style=for-the-badge&logo=github&logoColor=white)](https://github.com/bropines/ExDeck/releases/latest)
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) (or Violentmonkey).
-2. Click **Install** above (`raw.githubusercontent.com` serves `exdeck.user.js` directly for one-click installation).
-3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://raw.githubusercontent.com/bropines/exhentai-auth-userscript/main/extras/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
+2. Click **Install** above to use the latest stable GitHub release. The original userscript and Stylus namespaces are retained across the move to `bropines/ExDeck` so existing installations keep their settings.
+3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
 4. Optional: enable **Allow in Incognito** in Tampermonkey settings to sync credentials, visited history, filters, and tag bookmarks across normal and incognito windows.
+
+## What's new in 2.3
+
+- Use the keyboard icon in the reader to remap shortcuts, adjust auto-scroll speed or jump to pages linked in comments. Press **A** to start or stop scrolling. Long-page detection is optional.
+- Translate a page, then use the pencil to correct paragraphs. **Ctrl+Enter** saves and **Escape** cancels. Corrections persist with the local Lens cache when available. Clearing this cache removes them.
+- Under **General & Modules**, export or restore a settings backup. Keep the file private because it contains bookmarks and filters. Credentials, service addresses, history and caches are excluded. Drag saved tags or use the arrow buttons to reorder them.
+- The magnifier beside the gallery title opens an editable search. **Find torrents** searches the selected RSS feed (Nyaa or Sukebei). **Auto search** starts with the displayed query, then tries distinct title, archive, keyword and creator variants in sequence. It stops on an exact infohash when available from **Torrents**, otherwise on a normalized title match. Results are grouped by infohash, falling back to the listing URL. **Stop** keeps results so far. Turn off **Auto search** to send only the displayed query. Opening the dialog sends nothing. Add HTTPS search templates like `https://example.org/search?q={q}` under **Appearance**.
+- The pencil also lets you edit the OCR transcript, copy it or export the current page as TXT. Editing OCR does not trigger a new translation.
+- Select an RJ/BJ code from the gallery title or comments when available. **Search nhentai** requests the first page anonymously. Covers load individually on click. If the site challenges the request, use the external search link.
+- In **Appearance**, optionally enter trusted [qBittorrent Web UI](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-5.0)) and [LANraragi](https://sugoi.gitbook.io/lanraragi/api-documentation/search-api) origins. HTTPS or loopback HTTP only. Sign in in your browser. The integrations rely on browser sessions and may be blocked by cookie or server policies. **Torrents → qBittorrent** asks for confirmation before sending a bare magnet with the stopped flag. **Find by title → LANraragi** searches local archives. Clear the addresses to disable.
+- Open **Local library** in favorites export to browse a JSON snapshot or compare it against an earlier one. Possible versions are title-based hints. Only metadata is available offline and files stay in memory while the dialog is open.
+- In the favorites export dialog, expand **Top tags** after the crawl finishes. Statistics use only tags visible in the collected rows. Extended view works best.
+
+See the [integration notes](docs/integrations-2.3.md) for the comparison with other tools.
 
 ## Modules
 

@@ -2,7 +2,9 @@ import { FAVCAT_COLORS } from '@/core/api';
 import { gmCopy } from '@/core/gm';
 import { isSoftNavEligible, softNavigate } from '@/core/nav';
 import { formatTagCopyText } from '@/modules/enhancer/tagActions';
-import { t } from '@/i18n';
+import { resolveLang, t } from '@/i18n';
+import { pathIcon } from './navIcons';
+import { catalogueDialog } from './catalogueDialog';
 import { lightbox, toast, type LightboxHandle } from '@/ui/kit';
 import {
   computeAlternativeRating,
@@ -119,6 +121,7 @@ function buildHero(
   if (jpText) {
     const jpEl = document.createElement('p');
     jpEl.className = 'ehx-hero-jp';
+    jpEl.lang = 'ja';
     jpEl.textContent = jpText;
     head.appendChild(jpEl);
   }
@@ -156,6 +159,37 @@ function buildHero(
       headMeta.appendChild(upWrap);
     }
   }
+  const copy = document.createElement('button');
+  const ru = resolveLang() === 'ru';
+  copy.type = 'button';
+  copy.className = 'ehx-hero-copy';
+  copy.title = ru ? 'Скопировать названия, ссылку и теги' : 'Copy titles, link and tags';
+  copy.setAttribute('aria-label', copy.title);
+  copy.append(pathIcon('M8 8h12v13H8zM15 5V3H4v13h1', 'ehx-action-icon'));
+  copy.onclick = async () => {
+    const url = location.origin + location.pathname;
+    const rows = [...document.querySelectorAll('#taglist tr')].map(row => {
+      const ns = row.querySelector('td.tc')?.textContent.trim();
+      const tags = [...row.querySelectorAll('td:not(.tc) a[id^="ta_"]')].map(a => a.textContent.trim());
+      return tags.length ? [ns, tags.join(', ')].filter(Boolean).join(' ') : '';
+    });
+    const text = [titleText, jpText === titleText ? '' : jpText, url, ...rows].filter(Boolean).join('\n');
+    try {
+      if (!gmCopy(text)) await navigator.clipboard.writeText(text);
+      toast({title:ru ? 'Сведения о галерее скопированы' : 'Gallery details copied', variant:'success'});
+    } catch { window.prompt(copy.title, text); }
+  };
+  headMeta.append(copy);
+  const find = document.createElement('button');
+  find.type = 'button';
+  find.className = 'ehx-hero-copy';
+  find.title = ru ? 'Поиск по названию · Nyaa, nhentai' : 'Find by title · Nyaa, nhentai';
+  find.setAttribute('aria-label',find.title);
+  find.append(pathIcon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6','ehx-action-icon'));
+  let catalogue: ReturnType<typeof catalogueDialog> | undefined;
+  find.onclick = () => { catalogue = catalogueDialog(titleText,jpText); };
+  cleanups.push(() => catalogue?.close());
+  headMeta.append(find);
   if (headMeta.childNodes.length > 0) {
     head.appendChild(headMeta);
   }

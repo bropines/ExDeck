@@ -103,6 +103,8 @@ export interface LensResult {
    * edit then follows the picture under any address, and across reloads.
    */
   edits?: Edits;
+  /** Source corrections use OCR paragraph indices, independent of translation blocks. */
+  ocrEdits?: Record<number, string>;
 }
 
 /**

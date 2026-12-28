@@ -7,13 +7,13 @@ const pkg = JSON.parse(
   readFileSync(path.resolve(ROOT_DIR, 'package.json'), 'utf-8'),
 ) as { version: string };
 
-const REPO_URL = 'https://github.com/bropines/exhentai-auth-userscript';
+const REPO_URL = 'https://github.com/bropines/ExDeck';
 const LATEST_SCRIPT_URL =
-  'https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/exdeck.user.js';
+  'https://github.com/bropines/ExDeck/releases/latest/download/exdeck.user.js';
 
 const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         ExDeck
-// @namespace    ${REPO_URL}
+// @namespace    https://github.com/bropines/exhentai-auth-userscript
 // @version      ${pkg.version}
 // @description  ExDeck — modular ExHentai / E-Hentai suite: auth & cookie guard, shadcn/ui theme, tag autocomplete & chips, visited tracker & regex filters, infinite scroll & perks, page enhancer, and favorites export.
 // @author       bropines
@@ -39,6 +39,9 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @connect      e-hentai.org
 // @connect      upld.e-hentai.org
 // @connect      api.e-hentai.org
+// @connect      nhentai.net
+// @connect      nyaa.si
+// @connect      sukebei.nyaa.si
 // @connect      api.github.com
 // @connect      lensfrontend-pa.googleapis.com
 // @connect      translate-pa.googleapis.com

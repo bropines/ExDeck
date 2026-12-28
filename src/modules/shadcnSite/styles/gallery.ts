@@ -454,7 +454,10 @@ p.gpc {
 }
 
 .ehx-hero-jp {
-  margin: 0;
+  padding: 0 !important;
+  margin: 0 !important;
+  text-align: start;
+  line-height: 1.5;
   font-size: 13px;
   color: var(--ehx-muted-foreground);
   overflow-wrap: anywhere;
@@ -470,6 +473,12 @@ p.gpc {
   color: var(--ehx-muted-foreground);
 }
 
+.ehx-hero-head-meta .ehx-hero-copy {
+  display:inline-grid; place-items:center; box-sizing:border-box; width:30px; height:30px;
+  padding:0 !important; color:var(--ehx-foreground); cursor:pointer;
+  border:1px solid var(--ehx-control-border); border-radius:var(--ehx-radius); background:var(--ehx-layer-2);
+}
+.ehx-hero-head-meta .ehx-hero-copy:is(:hover,:focus-visible) {background:var(--ehx-accent);}
 .ehx-hero-head-meta .cs,
 .ehx-hero-head-meta .cn {
   display: inline-flex;

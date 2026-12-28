@@ -19,7 +19,7 @@ import {
   type TagSuggestion,
 } from './api';
 import { DEFAULT_NS_COLORS, normalizeColorNamespace } from './namespaceColors';
-import { isBookmarked, listBookmarks, toggleBookmark } from './bookmarks';
+import { bookmarkPrefix, isBookmarked, listBookmarks, TAG_BOOKMARKS_CHANGED, toggleBookmark } from './bookmarks';
 import {
   cycleTagOperator,
   extractActiveToken,
@@ -1104,15 +1104,10 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
         onClick: (e: MouseEvent) => {
           e.preventDefault();
           e.stopPropagation();
-          const nowSaved = toggleBookmark(item.ns, item.tn, {
+          toggleBookmark(item.ns, item.tn, {
             operator: activeToken?.operator,
             qualifier: activeToken?.qualifier,
           });
-          if (mode === 'bookmarks') {
-            showBookmarks();
-          } else {
-            updateStarButton(starBtn, nowSaved);
-          }
           inputEl.focus();
         },
       });
@@ -1141,7 +1136,8 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
           },
         },
         [
-          item.ns ? el('span', { className: nsClass }, [item.ns]) : null,
+          item.ns || item.operator || item.qualifier
+            ? el('span', { className: nsClass }, [bookmarkPrefix(item) + item.ns]) : null,
           el('div', { className: 'ehx-ts-main' }, [
             el(
               'span',
@@ -1187,12 +1183,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
       return;
     }
     mode = 'bookmarks';
-    items = bookmarks.map((b) => ({
-      ns: b.ns,
-      tn: b.tn,
-      operator: b.operator,
-      qualifier: b.qualifier,
-    }));
+    items = bookmarks;
     activeIndex = -1;
     render();
   }
@@ -1346,16 +1337,6 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
         const tagLabel = selected.ns
           ? `${selected.ns}:${selected.tn}`
           : selected.tn;
-        if (mode === 'bookmarks') {
-          showBookmarks();
-        } else {
-          const rows = menu.querySelectorAll('.ehx-ts-row');
-          const starBtn =
-            rows[activeIndex]?.querySelector<HTMLButtonElement>('.ehx-ts-star');
-          if (starBtn) {
-            updateStarButton(starBtn, nowSaved);
-          }
-        }
         toast({
           title: nowSaved ? t('ts.pin') : t('ts.unpin'),
           description: tagLabel,
@@ -1416,6 +1397,17 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     renderChips();
   });
 
+  function onBookmarksChanged() {
+    if (!isOpen) return;
+    if (mode === 'bookmarks') showBookmarks();
+    else if (mode === 'suggestions') {
+      menu.querySelectorAll<HTMLButtonElement>('.ehx-ts-star').forEach((btn, index) => {
+        const item = items[index];
+        if (item) updateStarButton(btn, isBookmarked(item.ns, item.tn));
+      });
+    }
+  }
+  window.addEventListener(TAG_BOOKMARKS_CHANGED, onBookmarksChanged);
   menu.addEventListener('mousedown', onMenuMouseDown);
   inlineBox.addEventListener('click', onBoxClick);
   inlineInput.addEventListener('focus', onFocus);
@@ -1443,6 +1435,7 @@ function attachTagSuggest(nativeInput: HTMLInputElement, ctx: ModuleContext): ()
     unsubLang();
     unregisterSurface();
     window.removeEventListener(TAG_COLORS_CHANGED, applyCustomTagColors);
+    window.removeEventListener(TAG_BOOKMARKS_CHANGED, onBookmarksChanged);
     if (activeClose === closeMenu) {
       activeClose = null;
     }

@@ -1,10 +1,10 @@
 /* ==UserStyle==
 @name         ExDeck: No-Flash Preload
 @namespace    github.com/bropines/exhentai-auth-userscript
-@version      2.1.6
-@homepageURL  https://github.com/bropines/exhentai-auth-userscript
-@supportURL   https://github.com/bropines/exhentai-auth-userscript/issues
-@updateURL    https://github.com/bropines/exhentai-auth-userscript/releases/latest/download/ehx-preload.user.css
+@version      2.1.7
+@homepageURL  https://github.com/bropines/ExDeck
+@supportURL   https://github.com/bropines/ExDeck/issues
+@updateURL    https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css
 @description  Prevents unstyled ExHentai / E-Hentai flash on load with a smooth progress bar & spinner until ExDeck marks the page ready (4s failsafe).
 @author       bropines
 @license      MIT

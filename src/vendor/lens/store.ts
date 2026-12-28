@@ -316,6 +316,13 @@ export async function getStored(
   const edits = cleanEdits(entry.result.edits, entry.result.blocks?.length ?? 0);
   if (edits) entry.result.edits = edits;
   else delete entry.result.edits;
+  if (entry.result.ocrEdits) {
+    const saved = entry.result.ocrEdits;
+    delete entry.result.ocrEdits;
+    entry.result.ocr.forEach((_, i) => {
+      if (typeof saved[i] === 'string') (entry.result.ocrEdits ??= {})[i] = saved[i].slice(0, 10000);
+    });
+  }
   keyOfResult.set(entry.result, key);
 
   // Touch it, so eviction takes the ones nobody comes back to. Only the small
@@ -477,6 +484,8 @@ export async function putEdits(result: LensResult): Promise<boolean> {
   if (!entry) return false;
   if (result.edits) entry.result.edits = result.edits;
   else delete entry.result.edits;
+  if (result.ocrEdits) entry.result.ocrEdits = result.ocrEdits;
+  else delete entry.result.ocrEdits;
   return transact('readwrite', [RESPONSES], (tx) => {
     tx.objectStore(RESPONSES).put(entry);
   });

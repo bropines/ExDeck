@@ -2,8 +2,9 @@ import {
   RateLimitError,
   getRateLimitProfile,
   isRateLimited,
+  onRateLimitChange,
 } from '@/core/queue';
-import { t } from '@/i18n';
+import { resolveLang, t } from '@/i18n';
 import { markVisited } from '@/modules/tracker/store';
 import {
   addKitStyles,
@@ -11,6 +12,7 @@ import {
   el,
   lightbox,
   setActionState,
+  setTooltip,
   svgEl,
   toast,
   tooltip,
@@ -26,6 +28,9 @@ import {
 } from './lens';
 import { activePageUrl, makePageCacheKey } from './cache';
 import { createLensPanel } from './lensPanel';
+import { editableTranslation } from './lens';
+import { openLensEditor } from './lensEditor';
+import { commentChapters } from './chapters';
 import type { ReaderPageEntry } from './parser';
 import type { GalleryResolver } from './resolver';
 import {
@@ -41,6 +46,8 @@ import {
   isWideImage,
 } from './spread';
 import { wheelPager } from './wheelPager';
+import { actions, createAutoScroll, isLongPage } from './readingControls';
+import { readingPanel } from './readingPanel';
 
 const STYLE_ID = 'ehx-reader-lightbox';
 
@@ -189,6 +196,10 @@ const READER_CSS = `
   height: auto;
   object-fit: contain;
 }
+.__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot[data-ehx-zoom="fit"] img[data-long] {
+  max-height: none;
+  width: min(100%, 940px);
+}
 
 .__P__-lb-scroll-canvas[data-layout="scroll-v"] .__P__-lb-slot:not([data-ehx-zoom="fit"]) img {
   width: 100%;
@@ -240,6 +251,15 @@ const READER_CSS = `
 .__P__-lens-panel[hidden] {
   display: none !important;
 }
+.__P__-reading-panel {
+  width: min(330px, calc(100vw - 32px));
+  max-height: calc(100dvh - 82px);
+  overscroll-behavior: contain;
+  gap: 8px;
+}
+.__P__-reading-panel > * { flex-shrink: 0; }
+.__P__-reading-panel .__P__-key-binding { min-width: 90px; }
+.__P__-reading-hint { color: var(--__P__-muted-foreground); line-height: 1.4; }
 
 .__P__-lens-panel-header {
   display: flex;
@@ -322,6 +342,11 @@ function iconSvg(
 }
 
 const ICONS = {
+  keyboard: () => iconSvg([
+    ['rect', { x: 2, y: 5, width: 20, height: 14, rx: 2 }],
+    ['path', { d: 'M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8' }],
+  ]),
+  pause: () => iconSvg([['path', { d: 'M8 5v14M16 5v14', 'stroke-width': 4 }]]),
   double: () =>
     iconSvg([
       ['path', { d: 'M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2z' }],
@@ -461,6 +486,12 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   let progressTimer: ReturnType<typeof setTimeout> | null = null;
   let reloadingNl = false;
   let disposed = false;
+  let manualMode = false;
+  const ru = resolveLang() === 'ru';
+  const controlsTitle = ru ? 'Управление чтением' : 'Reading controls';
+  const slideLabel = ru ? 'Слайд-шоу' : 'Slideshow';
+  let panel: ReturnType<typeof readingPanel> | undefined;
+  let controlsBtn: HTMLButtonElement | null = null;
 
   const isScrollMode = (m: ReaderViewMode) => m === 'scroll-v' || m === 'scroll-h';
 
@@ -508,12 +539,41 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   let wheelBtn: HTMLButtonElement | null = null;
   let rtlBtn: HTMLButtonElement | null = null;
   let translateBtn: HTMLButtonElement | null = null;
+  let editBtn: HTMLButtonElement | undefined;
+  let editor: ReturnType<typeof openLensEditor> | undefined;
+  // The lightbox swallows keydown events during window capture, before the textarea.
+  const editorKeys = (ev: KeyboardEvent) => {
+    if (!editor?.dialog.open || ev.isComposing) return;
+    ev.stopImmediatePropagation();
+    if (ev.key === 'Escape' || ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter')) {
+      ev.preventDefault();
+      if (ev.repeat) return;
+      if (ev.key === 'Escape') editor.dialog.close();
+      else editor.save();
+    }
+  };
   let lensPanelBtn: HTMLButtonElement | null = null;
   let lensPanelEl: HTMLElement | null = null;
   let lensPanelOpen = false;
   let peekingOriginal = false;
   let unsubLensDisplay: (() => void) | null = null;
   let peekAbort: AbortController | null = null;
+
+  const auto = createAutoScroll({
+    viewport:scrollVp,
+    horizontal:() => viewMode === 'scroll-h',
+    speed:() => settings.scrollSpeed,
+    canRun:() => !disposed && isScrollMode(viewMode) && !failedSlots.has(currentScrollIdx),
+    ready:() => !!slotImgs.get(currentScrollIdx)?.naturalWidth,
+    onChange:running => {
+      if (!controlsBtn) return;
+      const label = running ? (ru ? 'Остановить прокрутку' : 'Stop auto-scroll') : controlsTitle;
+      controlsBtn.querySelector('svg')?.replaceWith(running ? ICONS.pause() : ICONS.keyboard());
+      controlsBtn.setAttribute('aria-label', label);
+      setTooltip(controlsBtn, label);
+      setActionState(controlsBtn, running);
+    },
+  });
 
   const syncLinks = (entry: ReaderPageEntry | undefined): void => {
     if (!entry) return;
@@ -605,10 +665,12 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       });
       img.src = resolved.resolvedSrc;
       slot.replaceChildren(img);
-      slot.classList.add('ehx-lb-slot--loaded');
       slotImgs.set(idx, img);
       slotOrigSrc.set(idx, resolved.resolvedSrc);
       await loaded;
+      if (disposed || slotImgs.get(idx) !== img) return;
+      img.toggleAttribute('data-long', settings.autoLongPages && isLongPage(img.naturalWidth, img.naturalHeight));
+      slot.classList.add('ehx-lb-slot--loaded');
       failedSlots.delete(idx);
       if (translateMode) void translateSlotIfNeeded(idx);
     } catch (err) {
@@ -692,26 +754,45 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     { root: scrollVp, rootMargin: '250px 250px', threshold: 0.01 },
   );
 
+  const inViewport = new Set<number>();
   const currentObserver = new IntersectionObserver(
     (entries) => {
       if (!isScrollMode(viewMode)) return;
       for (const obs of entries) {
-        if (!obs.isIntersecting) continue;
         const idx = Number.parseInt(
           (obs.target as HTMLElement).dataset.ehxIdx || '-1',
           10,
         );
-        if (idx >= 0) {
-          currentScrollIdx = idx;
-          syncFloatingCounter(idx);
-          const entry = resolver.pages[idx];
-          syncLinks(entry);
-          if (entry) scheduleProgress(entry.page);
-          void pumpScrollLoads();
+        if (idx < 0) continue;
+        if (obs.isIntersecting) inViewport.add(idx);
+        else inViewport.delete(idx);
+      }
+      // Tall strips may never hit a 35% intersection ratio. Count visible pixels
+      // so that a sliver of the next page doesn't steal progress or pause playback.
+      const horizontal = viewMode === 'scroll-h';
+      const bounds = scrollVp.getBoundingClientRect();
+      let idx = currentScrollIdx;
+      let best = 0;
+      for (const candidate of inViewport) {
+        const rect = slotNodes[candidate]?.getBoundingClientRect();
+        if (!rect) continue;
+        const visible = horizontal
+          ? Math.min(bounds.right, rect.right) - Math.max(bounds.left, rect.left)
+          : Math.min(bounds.bottom, rect.bottom) - Math.max(bounds.top, rect.top);
+        if (visible > best) {
+          best = visible;
+          idx = candidate;
         }
       }
+      if (!best) return;
+      currentScrollIdx = idx;
+      syncFloatingCounter(idx);
+      const entry = resolver.pages[idx];
+      syncLinks(entry);
+      if (entry) scheduleProgress(entry.page);
+      void pumpScrollLoads();
     },
-    { root: scrollVp, threshold: 0.35 },
+    { root: scrollVp, threshold: [0, 0.35, 0.5, 0.65] },
   );
 
   const appendScrollSlots = () => {
@@ -755,6 +836,8 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     if (scrollVBtn) setActionState(scrollVBtn, viewMode === 'scroll-v');
     if (scrollHBtn) setActionState(scrollHBtn, viewMode === 'scroll-h');
     if (wheelBtn) wheelBtn.hidden = scrollActive;
+    const slide = box?.toolbar()?.querySelector<HTMLButtonElement>(`[aria-label="${slideLabel}"]`);
+    if (slide) slide.hidden = scrollActive;
   };
 
   const activateScrollMode = (startIdx: number) => {
@@ -764,6 +847,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       appendScrollSlots();
     }
     scrollVp.dataset.layout = viewMode;
+    scrollVp.dir = viewMode === 'scroll-h' && rtl ? 'rtl' : 'ltr';
     scrollCanvas.dataset.layout = viewMode;
     scrollCanvas.dataset.rtl = rtl ? '1' : '0';
     updateScrollZoom(scrollZoomPct);
@@ -792,18 +876,24 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     });
   };
 
-  const setViewMode = (next: ReaderViewMode) => {
+  const setViewMode = (next: ReaderViewMode, persist = true) => {
+    auto.stop();
+    box?.pause();
     const prevScroll = isScrollMode(viewMode);
     const nextScroll = isScrollMode(next);
     const anchorIdx = prevScroll ? currentScrollIdx : (box?.index() ?? clampedStart);
 
     viewMode = next;
-    saveReaderSettings({ viewMode: next });
+    if (persist) {
+      manualMode = true;
+      saveReaderSettings({ viewMode: next });
+    }
 
     if (nextScroll) {
       renderToken += 1;
       activateScrollMode(anchorIdx);
     } else {
+      inViewport.clear();
       syncModeUI();
       if (box && box.isOpen()) {
         if (prevScroll) {
@@ -817,6 +907,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   };
 
   const stepPage = (direction: 1 | -1): void => {
+    auto.stop();
     if (!box || !box.isOpen()) return;
     if (isScrollMode(viewMode)) {
       const nextIdx = Math.max(
@@ -1034,6 +1125,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   const toggleTranslate = (): void => {
     if (!settings.lensEnabled) return;
     translateMode = !translateMode;
+    if (editBtn) editBtn.hidden = !translateMode;
     if (translateBtn) setActionState(translateBtn, translateMode);
     if (isScrollMode(viewMode)) {
       if (translateMode) {
@@ -1047,17 +1139,62 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     }
   };
 
+  const toggleAuto = () => {
+    if (auto.running()) return auto.stop();
+    if (isRateLimited()) return;
+    if (!isScrollMode(viewMode)) setViewMode('scroll-v', false);
+    auto.start();
+  };
+  const toggleControls = () => {
+    if (auto.running()) return auto.stop();
+    if (panel) return panel.close();
+    const root = box?.element();
+    if (!controlsBtn || !root) return;
+    toggleLensPanel(false);
+    box?.pause();
+    const wasAutoLong = settings.autoLongPages;
+    controlsBtn.setAttribute('aria-expanded', 'true');
+    panel = readingPanel({
+      root, trigger:controlsBtn, settings, start:toggleAuto,
+      chapters:commentChapters(resolver.pages, resolver.getTotalPages()),
+      jump:idx => {
+        if (!isScrollMode(viewMode)) return box?.go(idx);
+        currentScrollIdx = idx;
+        slotNodes[idx]?.scrollIntoView({block:'start',inline:'center'});
+      },
+      onClose:() => {
+        panel = undefined;
+        controlsBtn?.setAttribute('aria-expanded', 'false');
+        if (disposed || settings.autoLongPages === wasAutoLong) return;
+        for (const img of slotImgs.values()) {
+          img.toggleAttribute('data-long', settings.autoLongPages && isLongPage(img.naturalWidth, img.naturalHeight));
+        }
+        const current = box?.image();
+        if (settings.autoLongPages && current && !isScrollMode(viewMode) &&
+          isLongPage(current.naturalWidth, current.naturalHeight)) {
+          manualMode = false;
+          setViewMode('scroll-v', false);
+        }
+      },
+    });
+  };
+
   box = lightbox<ReaderPageEntry>({
     items,
     index: clampedStart,
     preload: 0,
     loop: false,
     counter: true,
-    labels: { position: oneBased => position(oneBased - 1) },
+    labels: { position: oneBased => position(oneBased - 1), slideshow:slideLabel },
     thumbnails: settings.showThumbnails && items.some((it) => !!it.thumb),
     animate: settings.animations,
     controls: ['zoom', 'rotate', 'fullscreen', 'slideshow'],
     actions: () => {
+      controlsBtn = tooltip(button({
+        icon:ICONS.keyboard(), variant:'secondary', size:'icon',
+        ariaLabel:controlsTitle, onClick:toggleControls,
+      }), { text:controlsTitle, side:'bottom' });
+      controlsBtn.setAttribute('aria-expanded','false');
       doubleBtn = tooltip(
         button({
           icon: ICONS.double(),
@@ -1111,6 +1248,32 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       );
       setActionState(scrollHBtn, viewMode === 'scroll-h');
 
+      const editTitle = ru ? 'Правка перевода' : 'Edit translation';
+      editBtn = tooltip(button({
+        icon:iconSvg([['path',{d:'M4 20l4-1L21 6l-3-3L5 16zM15 6l3 3'}]]),
+        variant:'secondary', size:'icon', ariaLabel:editTitle,
+        onClick:() => {
+          const root = box?.element();
+          if (!box || !root || editor?.dialog.open) return;
+          const scrolling = isScrollMode(viewMode);
+          const idx = scrolling ? currentScrollIdx : box.index();
+          const src = scrolling ? slotOrigSrc.get(idx) : resolver.pages[idx]?.resolvedSrc || box.image()?.src;
+          const answer = src && editableTranslation(src);
+          if (!answer || (!answer.blocks.length && !answer.ocr.length)) {
+            toast({title:ru ? 'У страницы пока нет перевода' : 'No translation available for this page yet'});
+            return;
+          }
+          auto.stop();
+          box.pause();
+          panel?.close(false);
+          toggleLensPanel(false);
+          editor = openLensEditor(root, answer, () => {
+            if (scrolling) void translateSlotIfNeeded(idx, true);
+            else recomposeCurrent();
+          }, resolver.pages[idx]?.page ?? idx + 1);
+        },
+      }), {text:editTitle, side:'bottom'});
+      editBtn.hidden = !translateMode;
       translateBtn = settings.lensEnabled
         ? tooltip(
             button({
@@ -1120,7 +1283,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
               ariaLabel: t('reader.lensTranslate'),
               onClick: toggleTranslate,
             }),
-            { text: `${t('reader.lensTranslate')} (T)`, side: 'bottom' },
+            { text: t('reader.lensTranslate'), side: 'bottom' },
           )
         : null;
       if (translateBtn) setActionState(translateBtn, translateMode);
@@ -1168,6 +1331,8 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
           ariaLabel: t('reader.rtlToggle'),
           onClick: () => {
             rtl = !rtl;
+            auto.stop();
+            scrollVp.dir = viewMode === 'scroll-h' && rtl ? 'rtl' : 'ltr';
             if (rtlBtn) setActionState(rtlBtn, rtl);
             saveReaderSettings({ rtl });
             scrollCanvas.dataset.rtl = rtl ? '1' : '0';
@@ -1223,7 +1388,8 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
         offsetBtn,
         scrollVBtn,
         scrollHBtn,
-        ...(translateBtn ? [translateBtn] : []),
+        controlsBtn,
+        ...(translateBtn ? [translateBtn, editBtn] : []),
         ...(lensPanelBtn ? [lensPanelBtn] : []),
         wheelBtn,
         rtlBtn,
@@ -1234,29 +1400,35 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     },
     layer: () => statusPill,
     ownsKey: (event) => {
+      if (editor?.dialog.open) return true;
       if (!box) return false;
-      if (event.ctrlKey || event.metaKey || event.altKey) return false;
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        stepPage(rtl ? 1 : -1);
+      if (panel) {
+        panel.handleKey(event);
         return true;
       }
-      if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        stepPage(rtl ? -1 : 1);
-        return true;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return true;
+      const target = event.composedPath()[0];
+      if (event.code === 'Space' && target instanceof Element && target.closest('button')) return true;
+      const action = actions.find(key => event.code && settings.shortcuts[key] === event.code);
+      if (!action) {
+        // Do not let the lightbox re-activate a reassigned arrow or its hidden slideshow.
+        auto.stop();
+        return event.key === 'ArrowLeft' || event.key === 'ArrowRight' ||
+          (isScrollMode(viewMode) && event.code === 'KeyP');
       }
-      if (event.key === ' ') {
-        event.preventDefault();
-        stepPage(1);
-        return true;
+      event.preventDefault();
+      if (event.repeat && !['left','right','next'].includes(action)) return true;
+      switch (action) {
+        case 'left': stepPage(rtl ? 1 : -1); break;
+        case 'right': stepPage(rtl ? -1 : 1); break;
+        case 'next': stepPage(1); break;
+        case 'autoScroll': toggleAuto(); break;
+        case 'translate': toggleTranslate(); break;
+        case 'vertical': scrollVBtn?.click(); break;
+        case 'horizontal': scrollHBtn?.click(); break;
+        case 'double': doubleBtn?.click(); break;
       }
-      if ((event.key === 't' || event.key === 'T') && settings.lensEnabled) {
-        event.preventDefault();
-        toggleTranslate();
-        return true;
-      }
-      return false;
+      return true;
     },
     onOpen: (handle) => {
       const root = handle.element();
@@ -1266,6 +1438,14 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       }
 
       wheelAbort = new AbortController();
+      const unsubscribe = onRateLimitChange(() => { if (isRateLimited()) auto.stop(); });
+      wheelAbort.signal.addEventListener('abort', unsubscribe, { once:true });
+      const stopOptions = { signal:wheelAbort.signal, passive:true };
+      document.addEventListener('visibilitychange', auto.stop, stopOptions);
+      window.addEventListener('blur', auto.stop, stopOptions);
+      window.addEventListener('pagehide', auto.stop, stopOptions);
+      scrollVp.addEventListener('pointerdown', auto.stop, stopOptions);
+      scrollVp.addEventListener('wheel', auto.stop, stopOptions);
       const page = wheelPager(
         () => stepPage(rtl ? 1 : -1),
         () => stepPage(rtl ? -1 : 1),
@@ -1324,7 +1504,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
         window.addEventListener(
           'keydown',
           (ev) => {
-            if (ev.code === 'Backquote' && !ev.repeat && translateMode && !isScrollMode(viewMode)) {
+            if (!editor?.dialog.open && ev.code === 'Backquote' && !ev.repeat && translateMode && !isScrollMode(viewMode)) {
               peekingOriginal = true;
               recomposeCurrent(true);
             }
@@ -1399,6 +1579,10 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       if (isScrollMode(viewMode) || img.src === PLACEHOLDER_SRC) return;
       hideStatus();
       const idx = handle.index();
+      if (settings.autoLongPages && !manualMode && isLongPage(img.naturalWidth, img.naturalHeight)) {
+        setViewMode('scroll-v', false);
+        return;
+      }
       const entry = item.data ?? resolver.pages[idx];
       syncLinks(entry);
       void composeDisplay(idx, img);
@@ -1408,6 +1592,10 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     },
     onClose: () => {
       disposed = true;
+      window.removeEventListener('keydown', editorKeys, true);
+      editor?.dialog.close();
+      auto.stop();
+      panel?.close(false);
       renderToken += 1;
       wheelAbort?.abort();
       wheelAbort = null;
@@ -1431,5 +1619,6 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   });
 
   activeBox = box;
+  window.addEventListener('keydown', editorKeys, true);
   box.open(clampedStart, opts.origin ? { from: opts.origin } : undefined);
 }

@@ -7,12 +7,12 @@ import {
   putRender,
   renderKey,
 } from '@/vendor/lens/cache';
-import { acquireSource, fingerprint, type Source } from '@/vendor/lens/image';
+import { acquireSource, identify, markStrips, targetSize, type Source } from '@/vendor/lens/image';
 import { askLens } from '@/vendor/lens/lens/ask';
 import { tilingTag } from '@/vendor/lens/lens/tiles';
 import { ocrOnly } from '@/vendor/lens/lens/translation';
 import { renderToBlob, renderToCanvas } from '@/vendor/lens/render/canvas';
-import { clearStored, getStored, putStored, storedStats } from '@/vendor/lens/store';
+import { clearStored, getStored, putStored, storedStats, type Near } from '@/vendor/lens/store';
 import type {
   CacheOptions,
   LensOptions,
@@ -104,6 +104,9 @@ interface Pixels {
 const MAX_PICTURES = 2;
 const pictures = new Map<string, Promise<Pixels>>();
 const pendingAnswers = new Map<string, Promise<LensResult>>();
+// OCR without translation remains editable for recent pages but never
+// satisfies a translation lookup or suppresses the user's next retry.
+const recentOcr = new Map<string, LensResult>();
 const MAX_LIVE_URLS = 24;
 const liveUrls = new Map<string, string>();
 
@@ -145,23 +148,30 @@ async function readAnswer(
   const key = cacheKey(url, settings);
   const size = { width: pixels.width, height: pixels.height };
   let result: LensResult | null = usableAnswer(getCached(key, settings, size));
-  const print = result
-    ? ''
-    : fingerprint(pixels.source, pixels.width, pixels.height);
-  const hash = print ? print + tilingTag(pixels.width, pixels.height, settings) : '';
+  const identity = !result && settings.persistCache
+    ? identify(pixels.source, pixels.width, pixels.height) : null;
+  const tag = tilingTag(pixels.width, pixels.height, settings);
+  const hash = identity?.hash ? identity.hash + tag : '';
+  const target = targetSize(size.width, size.height, settings);
+  const near: Near | undefined = identity?.face ? {
+    ...size, face:identity.face, tag, size:Math.max(target.width, target.height),
+    sample:boxes => markStrips(pixels.source, size.width, size.height, boxes),
+  } : undefined;
 
   if (!result && hash && settings.persistCache) {
-    result = usableAnswer(await getStored(hash, settings));
+    result = usableAnswer(await getStored(hash, settings, near));
     if (result) putCached(key, result, settings, size);
   }
   if (!result) {
     result = await askLens(pixels.source, settings);
     if (ocrOnly(result)) {
+      if (!recentOcr.has(key)) recentOcr.set(key, result);
+      if (recentOcr.size > 8) recentOcr.delete(recentOcr.keys().next().value!);
       throw new NothingToTranslate('No translation returned');
     }
     putCached(key, result, settings, size);
     if (settings.persistCache && hash) {
-      void putStored(hash, result, settings);
+      await putStored(hash, result, settings, near).catch(() => {});
     }
   }
   if (!result.blocks.length) {
@@ -223,6 +233,13 @@ function keepUrl(key: string, blob: Blob): string {
   return url;
 }
 
+// Editing only uses an existing answer. Never send an image to start an edit.
+export function editableTranslation(url: string) {
+  const settings = currentLensSettings();
+  const key = cacheKey(url, settings);
+  return getCached(key, settings) ?? recentOcr.get(key);
+}
+
 export async function renderTranslationCanvas(
   url: string,
   draft = false,
@@ -238,6 +255,7 @@ export async function renderTranslationCanvas(
     result.blocks,
     settings,
     displayedWidthOf(pixels.width, pixels.height),
+    result.edits,
   );
 }
 
@@ -249,7 +267,8 @@ export async function translateImageToUrl(
   const pixels = await getPixels(url);
   const size = { width: pixels.width, height: pixels.height };
   const displayedWidth = displayedWidthOf(pixels.width, pixels.height);
-  const renderedKey = renderKey(cacheKey(url, settings), settings, displayedWidth);
+  const result = await getAnswer(url, settings, pixels);
+  const renderedKey = renderKey(cacheKey(url, settings), settings, displayedWidth, result.edits);
 
   if (!forceRefresh) {
     const live = reuseUrl(renderedKey);
@@ -258,7 +277,6 @@ export async function translateImageToUrl(
     if (cachedBlob) return keepUrl(renderedKey, cachedBlob);
   }
 
-  const result = await getAnswer(url, settings, pixels);
   const blob = await renderToBlob(
     pixels.source,
     pixels.width,
@@ -266,6 +284,7 @@ export async function translateImageToUrl(
     result.blocks,
     settings,
     displayedWidth,
+    result.edits,
   );
   putRender(renderedKey, blob, settings, size);
   return keepUrl(renderedKey, blob);
@@ -284,6 +303,7 @@ export async function clearLensTranslationCache(): Promise<{
 }> {
   const stats = await storedStats();
   clearCache();
+  recentOcr.clear();
   await clearStored();
   for (const url of liveUrls.values()) {
     URL.revokeObjectURL(url);

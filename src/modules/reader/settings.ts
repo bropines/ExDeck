@@ -1,4 +1,5 @@
 import { readModuleSetting, writeModuleSetting } from '@/core/storage';
+import { DEFAULT_SHORTCUTS, normalizeShortcuts, type ReaderShortcuts } from './readingControls';
 
 export const READER_MODULE_ID = 'gallery.reader';
 const SETTINGS_KEY = 'settings';
@@ -23,6 +24,9 @@ export interface ReaderSettings {
   viewMode: ReaderViewMode;
   firstPageSingle: boolean;
   autoWideSingle: boolean;
+  autoLongPages: boolean;
+  scrollSpeed: number;
+  shortcuts: ReaderShortcuts;
   // Chrome Lens & Manga translation settings
   lensEnabled: boolean;
   lensTargetLang: string;
@@ -93,6 +97,9 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   viewMode: 'single',
   firstPageSingle: true,
   autoWideSingle: true,
+  autoLongPages: false,
+  scrollSpeed: 60,
+  shortcuts: { ...DEFAULT_SHORTCUTS },
   lensEnabled: true,
   lensTargetLang: 'ru',
   lensSourceLang: '',
@@ -223,6 +230,9 @@ export function normalizeReaderSettings(raw: unknown): ReaderSettings {
     viewMode,
     firstPageSingle: bool('firstPageSingle'),
     autoWideSingle: bool('autoWideSingle'),
+    autoLongPages: bool('autoLongPages'),
+    scrollSpeed: Math.round(clampNum(obj.scrollSpeed, DEFAULT_READER_SETTINGS.scrollSpeed, 10, 300)),
+    shortcuts: normalizeShortcuts(obj.shortcuts),
     lensEnabled: bool('lensEnabled'),
     lensTargetLang,
     lensSourceLang,
