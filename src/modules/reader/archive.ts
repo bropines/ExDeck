@@ -3,7 +3,7 @@ import { Zip, ZipPassThrough, strToU8 } from 'fflate';
 export const MAX_ARCHIVE_PAGES = 250;
 export const MAX_ARCHIVE_BYTES = 192 * 1024 * 1024;
 
-export function pageRange(raw:string,min:number,max:number):number[] {
+export function pageRange(raw:string,min:number,max:number,limit=MAX_ARCHIVE_PAGES):number[] {
   const include = new Set<number>();
   const exclude = new Set<number>();
   if(raw.length > 1000) throw Error('range');
@@ -11,10 +11,10 @@ export function pageRange(raw:string,min:number,max:number):number[] {
     const m=/^\s*(!?)(\d{1,6})(?:\s*[-–~]\s*(\d{1,6}))?\s*$/.exec(token);
     if(!m) throw Error('range');
     const start=Number(m[2]), end=Number(m[3] || start);
-    if(start<min || end>max || start>end || end-start>=MAX_ARCHIVE_PAGES) throw Error('range');
+    if(start<min || end>max || start>end || end-start>=limit) throw Error('range');
     const out=m[1] ? exclude : include;
     for(let n=start;n<=end;n++) out.add(n);
-    if(out.size>MAX_ARCHIVE_PAGES) throw Error('range');
+    if(out.size>limit) throw Error('range');
   }
   for(const n of exclude) include.delete(n);
   if(!include.size) throw Error('range');

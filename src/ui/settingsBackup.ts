@@ -13,7 +13,7 @@ import {
   AUTOPAGER_MODULE_ID, loadAutopagerSettings, normalizeAutopagerSettings,
 } from '@/modules/autopager/logic';
 import { ENHANCER_MODULE_ID, loadEnhancerSettings } from '@/modules/enhancer/settings';
-import { loadReaderSettings, normalizeReaderSettings, READER_MODULE_ID } from '@/modules/reader/settings';
+import { CACHE_DEFAULTS, loadReaderSettings, normalizeReaderSettings, READER_MODULE_ID } from '@/modules/reader/settings';
 import {
   loadShadcnSettings, SHADCN_MODULE_ID, SHADCN_ACCENT_IDS, SHADCN_NAV_MODES,
   SHADCN_PRESET_IDS, SHADCN_RADIUS_IDS,
@@ -90,6 +90,11 @@ export function parseBackup(text: string): Backup {
   object(data);
   const sample = snapshot();
   if (!Object.hasOwn(data,'extras')) Object.assign(data,{extras:sample.extras});
+  // Older exports have no background cache controls. Never opt them in on import.
+  object(data.reader);
+  if (Object.keys(CACHE_DEFAULTS).every(key => !Object.hasOwn(data.reader, key))) {
+    Object.assign(data.reader, CACHE_DEFAULTS);
+  }
   shape(data, sample, ['hidden', 'bookmarks', 'tags', 'extras']);
   const extra=data.extras;
   shape(extra,sample.extras,['desktop','mobile','localSets']);

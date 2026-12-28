@@ -359,6 +359,18 @@ describe('reader session cache', () => {
     expect(getGallerySessionCache(42).showkey).toBeNull();
   });
 
+  test('background caching requires local storage and explicit opt-in', () => {
+    expect(normalizeReaderSettings({})).toMatchObject({ autoCache: false, cacheAhead: 0, cacheSizeMB: 512 });
+    expect(normalizeReaderSettings({ autoCache: 'true' }).autoCache).toBe(false);
+    expect(normalizeReaderSettings({ autoCache: true, cacheImages: false }).autoCache).toBe(false);
+    expect(normalizeReaderSettings({ autoCache: true, cacheAhead: 5, cacheSizeMB: 128 }))
+      .toMatchObject({ autoCache: true, cacheAhead: 5, cacheSizeMB: 128 });
+    expect(normalizeReaderSettings({ cacheAhead: 5000, cacheSizeMB: -4 }))
+      .toMatchObject({ cacheAhead: 2000, cacheSizeMB: 16 });
+    expect(normalizeReaderSettings({ cacheAhead: 2.8, cacheSizeMB: 10000 }))
+      .toMatchObject({ cacheAhead: 3, cacheSizeMB: 8192 });
+  });
+
   test('cacheImages defaults to true and respects false override', () => {
     expect(DEFAULT_READER_SETTINGS.cacheImages).toBe(true);
     expect(normalizeReaderSettings({ cacheImages: false }).cacheImages).toBe(false);

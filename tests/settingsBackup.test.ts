@@ -65,6 +65,8 @@ test('all built-in modules survive export, clean restore and next boot', () => {
   for (const section of [settings.autopager, settings.reader, settings.enhancer, settings.tags, settings.tracker, settings.translation]) {
     for (const [k,v] of Object.entries(section)) if (typeof v === 'boolean') Object.assign(section,{[k]:!v});
   }
+  // Background downloads require image storage.
+  Object.assign(settings.reader, { cacheImages: true, autoCache: true, cacheAhead: 32, cacheSizeMB: 1024 });
   settings.bookmarks.push({ns:'artist',tn:'test',operator:'-',qualifier:'weak',addedAt:55});
   restoreBackup(JSON.stringify(settings));
   registerModules(BUILTIN_MODULES);
@@ -106,6 +108,14 @@ test('round trip preserves preferences and excludes private stores, keys and end
   expect(exportBackup()).toBe(text);
 });
 
+test('pre-cache backups remain valid without inheriting background downloads', () => {
+  const legacy = JSON.parse(exportBackup());
+  for (const key of ['autoCache', 'cacheAhead', 'cacheSizeMB']) delete legacy.reader[key];
+  db.set('mod.gallery.reader.settings', JSON.stringify({ autoCache: true, cacheAhead: 40 }));
+  restoreBackup(JSON.stringify(legacy));
+  expect(parseBackup(exportBackup()).reader).toMatchObject({ autoCache: false, cacheAhead: 0, cacheSizeMB: 512 });
+});
+
 test('invalid backups fail before writing anything', () => {
   const source = exportBackup();
   for (const patch of [
@@ -113,6 +123,9 @@ test('invalid backups fail before writing anything', () => {
     {bookmarks:[{ns:'', tn:'x', addedAt:0, operator:'invalid'}]},
     {profile:'turbo'}, {dock:'abc'}, {appearance:null},
     {reader:{...JSON.parse(source).reader, lensMaxSide:9001}},
+    {reader:{...JSON.parse(source).reader, cacheImages:false, autoCache:true}},
+    {reader:{...JSON.parse(source).reader, cacheSizeMB:8193}},
+    {reader:{...JSON.parse(source).reader, cacheAhead:-1}},
     {translation:{...JSON.parse(source).translation, openaiBaseUrl:'https://invalid'}},
     {tags:{...JSON.parse(source).tags,colors:{temp:'red;'}}},
     {tracker:{...JSON.parse(source).tracker,titleRegex:'['}},

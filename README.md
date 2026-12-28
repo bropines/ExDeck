@@ -17,6 +17,13 @@ Modular Tampermonkey userscript suite & UI overhaul for ExHentai / E-Hentai buil
 3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
 4. Optional: enable **Allow in Incognito** in Tampermonkey settings to sync credentials, visited history, filters, and tag bookmarks across normal and incognito windows.
 
+## What's new in 2.5
+
+- Enable **Reader → Image cache → Auto-cache pages in the background** to preload an entire gallery or a set number of pages ahead. The feature starts off. Open the progress meter to view individual pages, pause, resume or retry. Safe mode requires a manual start.
+- Choose **Save images to a folder** on the gallery or in Reading controls in desktop Chrome or Edge. Save all pages or a range as numbered files. To resume, select the same folder. Use a dedicated folder because existing images are checked by name and file signature only.
+- Reading, caching and folder saves share reader-size requests within a tab. Background loading uses viewing quota. Originals are a separate option and may cost points.
+- The disk cache defaults to 512 MiB per site, adjustable from 16 to 8192 MiB. Cached pages expire after seven days. Tampermonkey now recognizes H@H and EHGT image hosts explicitly.
+
 ## What's new in 2.4
 
 - Open **Library** to save searches, highlight new results, resume reading, organize local collections and filter the current list. Use **Select** to copy links or queue galleries.
@@ -57,7 +64,8 @@ Every feature is an `EhxModule` in `src/modules/index.ts` and can be toggled liv
 - **`gallery.reader` (Lightbox Reader + Chrome Lens + IndexedDB Cache)**
   - Built on native `pinus-ui-kit` `lightbox()` preserving transparent backdrop, floating counter/toolbar, hero animation, and thumbnail strip.
   - Reading modes: **Single**, **Double-page spread** (`+1` offset, auto-single wide scans, RTL), **Vertical Scroll**, and **Horizontal Scroll** — with strict 1-by-1 anti-ban lazy loading (`lookahead = 0` in `Safe`).
-  - **ComicRead-style IndexedDB blob cache** (`ehx-reader-cache`, 80 entries / 80 MB / 7-day TTL) + session metadata cache (`showkey` & resolved URLs).
+  - **Image cache** in Lightbox Reader settings. Background caching is opt-in. Set Pages ahead to 0 for the entire gallery or 1–2000 for a rolling window. The reader shows a compact meter with an expandable page map, pause, resume and retry. Safe mode requires manual start. The disk cache lasts up to seven days and defaults to 512 MiB per origin (16–8192 MiB). In-memory URLs remain limited to 80 entries / 80 MiB.
+  - **Save images to a folder** on the gallery or in Reading controls. In desktop Edge or Chrome choose a parent directory, image size and pages (e.g. `1-30, !5, 42`). Select the same directory after interruption to skip valid numbered files. Use a dedicated folder. Existing images are checked by name and file signature, not compared against the server. Originals require a site-provided download link and may consume extra quota. Reading, background caching and folder saves share reader-size requests within a tab.
   - **Chrome Lens image translator** with full Manga & Bubble settings (bubble shape fit, box growth, horizontal reflow, vertical text, patch/hull erasing, outline scale, fonts, colors, supersample, webtoon tiling), **live in-viewer display panel**, and **Peek Original** (hold `` ` ``).
 - **`core.translate` (7-Provider Text Translator for Comments)**
   - Keyless **Google**, **Yandex**, **Lara**, **DeepL Free**, plus **OpenAI-compatible** (with presets for OpenAI, Gemini, OpenRouter, DeepSeek, Groq, Mistral, Ollama, LM Studio), **Gemini**, and **DeepL API** with automatic fallback chain and `<think>` stripping.

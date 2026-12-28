@@ -2,6 +2,11 @@ import { readModuleSetting, writeModuleSetting } from '@/core/storage';
 import { DEFAULT_SHORTCUTS, normalizeShortcuts, type ReaderShortcuts } from './readingControls';
 
 export const READER_MODULE_ID = 'gallery.reader';
+export const CACHE_LIMITS = {
+  cacheAhead: { min: 0, max: 2000 },
+  cacheSizeMB: { min: 16, max: 8192 },
+} as const;
+export const CACHE_DEFAULTS = { autoCache: false, cacheAhead: 0, cacheSizeMB: 512 };
 const SETTINGS_KEY = 'settings';
 
 export type ReaderViewMode = 'single' | 'double' | 'scroll-v' | 'scroll-h';
@@ -19,6 +24,9 @@ export interface ReaderSettings {
   rtl: boolean;
   prefetchNext: boolean;
   cacheImages: boolean;
+  autoCache: boolean;
+  cacheAhead: number;
+  cacheSizeMB: number;
   showThumbnails: boolean;
   animations: boolean;
   viewMode: ReaderViewMode;
@@ -92,6 +100,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   rtl: false,
   prefetchNext: true,
   cacheImages: true,
+  ...CACHE_DEFAULTS,
   showThumbnails: true,
   animations: true,
   viewMode: 'single',
@@ -217,6 +226,11 @@ export function normalizeReaderSettings(raw: unknown): ReaderSettings {
 
   const rawSs = Math.round(clampNum(obj.lensSupersample, DEFAULT_READER_SETTINGS.lensSupersample, 1, 3));
   const lensSupersample = VALID_SUPERSAMPLES.has(rawSs) ? rawSs : DEFAULT_READER_SETTINGS.lensSupersample;
+  const cacheImages = bool('cacheImages');
+  const cacheValue = (key: keyof typeof CACHE_LIMITS) => {
+    const { min, max } = CACHE_LIMITS[key];
+    return Math.round(clampNum(obj[key], CACHE_DEFAULTS[key], min, max));
+  };
 
   return {
     interceptThumbs: bool('interceptThumbs'),
@@ -224,7 +238,10 @@ export function normalizeReaderSettings(raw: unknown): ReaderSettings {
     wheelAction,
     rtl: bool('rtl'),
     prefetchNext: bool('prefetchNext'),
-    cacheImages: bool('cacheImages'),
+    cacheImages,
+    autoCache: cacheImages && bool('autoCache'),
+    cacheAhead: cacheValue('cacheAhead'),
+    cacheSizeMB: cacheValue('cacheSizeMB'),
     showThumbnails: bool('showThumbnails'),
     animations: bool('animations'),
     viewMode,

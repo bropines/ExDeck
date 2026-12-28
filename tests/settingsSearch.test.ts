@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 import { settingsMatcher } from '../src/i18n/settingsSearch';
 
+test('reader cache search accepts alternate spellings across locales', () => {
+  expect(settingsMatcher('автокеширование')('Auto-cache pages in the background')).toBe(true);
+  expect(settingsMatcher('autocache')('Автокэширование страниц в фоне')).toBe(true);
+});
+
 test('settings search matches translated captions in either direction', () => {
   expect(settingsMatcher('  APPEARANCE ')('Оформление')).toBe(true);
   expect(settingsMatcher('обводки  толщина')('Outline thickness')).toBe(true);

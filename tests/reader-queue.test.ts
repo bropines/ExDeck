@@ -7,6 +7,7 @@ import {
   getGallerySessionCache,
   rememberGalleryPageMeta,
 } from '../src/modules/reader/cache';
+import { gallerySource } from '../src/modules/reader/gallerySource';
 import { createGalleryResolver } from '../src/modules/reader/resolver';
 import type { GMXhrDetails, GMXhrResponse } from '../src/types/gm';
 
@@ -82,4 +83,23 @@ test('browsing a gallery does not extend stale per-page URLs', () => {
   getGallerySessionCache(42).pages.get(1)!.cachedAt -= 16 * 60_000;
   rememberGalleryPageMeta(42, 2, { resolvedSrc: url });
   expect([...getGallerySessionCache(42).pages.keys()]).toEqual([2]);
+});
+test('folder, auto cache and viewer share the same reader page while originals remain separate', async () => {
+  const fullImgUrl='https://exhentai.org/fullimg/42/1/key/file.jpg';
+  rememberGalleryPageMeta(42,1,{resolvedSrc:url,fullImgUrl});
+  const resolver=createGalleryResolver({gid:42, totalPages:1, nextThumbPageUrl:null, cacheImages:false,
+    pages:[{gid:42,page:1,imgkey:'abc',pageUrl:'https://exhentai.org/s/abc/42-1'}]});
+  const source=gallerySource(resolver);
+  const a=new AbortController(), b=new AbortController();
+  const stopped=source.get(1,false,a.signal);
+  const reading=resolver.resolvePage(0);
+  const saving=source.get(1,false,b.signal);
+  a.abort();
+  await expect(stopped).rejects.toThrow();
+  expect(await saving).toBe(response);
+  expect((await reading).resolvedSrc).toStartWith('blob:');
+  expect(requests).toHaveLength(1);
+  await source.get(1,true,b.signal);
+  expect(requests[1]?.url).toBe(fullImgUrl);
+  await expect(source.get(0,false,b.signal)).rejects.toThrow('range');
 });

@@ -17,6 +17,7 @@ import {
   settingRow,
   sideTabs,
   switchControl,
+  setSwitch,
   textarea,
   toast,
   type DialogHandle,
@@ -70,6 +71,8 @@ import {
   type EnhancerSettings,
 } from '@/modules/enhancer';
 import { openFavExportModal } from '@/modules/favExport';
+import { CACHE_LIMITS } from '@/modules/reader/settings';
+import { pruneReaderCache } from '@/modules/reader/cache';
 import {
   READER_MODULE_ID,
   LENS_RENDER_DEFAULTS,
@@ -1720,7 +1723,7 @@ function buildReaderPanel(): HTMLElement {
     size: 'sm',
     onClick: () => {
       void clearReaderImageCache().then(() => {
-        clearImageCacheBtn.textContent = `${t('reader.clearImageCache')} (0, 0.0 MB)`;
+        void refreshCacheStats();
         toast({
           title: t('reader.imageCacheCleared'),
           variant: 'success',
@@ -1728,9 +1731,49 @@ function buildReaderPanel(): HTMLElement {
       });
     },
   });
-  void getReaderCacheStats().then((stats) => {
+  const refreshCacheStats = async () => {
+    const stats = await getReaderCacheStats();
     const mb = (stats.bytes / (1024 * 1024)).toFixed(1);
-    clearImageCacheBtn.textContent = `${t('reader.clearImageCache')} (${stats.count}, ${mb} MB)`;
+    clearImageCacheBtn.textContent = `${t('reader.clearImageCache')} (${stats.count}, ${mb} MiB)`;
+  };
+  void refreshCacheStats();
+
+  const cacheNumber = (key: keyof typeof CACHE_LIMITS, label: string) => {
+    const field = input({
+      type: 'number', ariaLabel: label, value: String(s[key]), className: 'ehx-hub-num',
+      ...CACHE_LIMITS[key], step: 1, disabled: !s.cacheImages,
+      onChange: () => {
+        const n = field.valueAsNumber;
+        if (Number.isFinite(n) && field.validity.valid) {
+          const previous = s[key];
+          s[key] = saveReaderSettings({ [key]: n })[key];
+          if (key === 'cacheSizeMB' && s[key] < previous) {
+            void pruneReaderCache().then(refreshCacheStats);
+          }
+        }
+        field.value = String(s[key]);
+      },
+    });
+    return field;
+  };
+  const depth = cacheNumber('cacheAhead', t('reader.cacheAhead'));
+  const sizeLimit = cacheNumber('cacheSizeMB', t('reader.cacheSizeMB'));
+  const background = switchControl({
+    ariaLabel: t('reader.autoCache'), checked: s.autoCache, disabled: !s.cacheImages,
+    onChange: checked => {
+      s.autoCache = saveReaderSettings({ autoCache: checked }).autoCache;
+      setSwitch(background, s.autoCache);
+    },
+  });
+  const imageCache = switchControl({
+    ariaLabel: t('reader.cacheImages'), checked: s.cacheImages,
+    onChange: checked => {
+      const next = saveReaderSettings({ cacheImages: checked });
+      s.cacheImages = next.cacheImages;
+      s.autoCache = next.autoCache;
+      setSwitch(background, next.autoCache);
+      background.disabled = depth.disabled = sizeLimit.disabled = !next.cacheImages;
+    },
   });
 
   return el('div', { className: 'ehx-hub-stack' }, [
@@ -1745,10 +1788,22 @@ function buildReaderPanel(): HTMLElement {
             tog('rtl', t('reader.rtl')),
             tog('firstPageSingle', t('reader.firstPageSingle')),
             tog('autoWideSingle', t('reader.autoWideSingle')),
-            tog('prefetchNext', t('reader.prefetchNext')),
-            tog('cacheImages', t('reader.cacheImages')),
             tog('showThumbnails', t('reader.showThumbnails')),
             tog('animations', t('reader.animations')),
+          ]),
+          tog('prefetchNext', t('reader.prefetchNext')),
+        ]),
+      ],
+    }),
+    card({
+      title: t('reader.cacheTitle'),
+      content: [
+        el('div', { className: 'ehx-hub-stack' }, [
+          el('div', { className: 'ehx-hub-two-col' }, [
+            settingRow({ label: t('reader.cacheImages'), control: imageCache }),
+            settingRow({ label: t('reader.autoCache'), control: background }),
+            settingRow({ label: t('reader.cacheSizeMB'), control: sizeLimit, hint: t('reader.cacheSizeHint') }),
+            settingRow({ label: t('reader.cacheAhead'), control: depth, hint: t('reader.cacheAheadHint') }),
           ]),
           el('p', {
             className: 'ehx-hub-muted',

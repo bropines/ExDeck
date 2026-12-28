@@ -517,6 +517,7 @@ export function enhanceReaderPage(): () => void {
       token: gInfo?.token,
       pages,
       totalPages: stripData.totalPages || pages.length,
+      cacheImages: loadReaderSettings().cacheImages,
       nextThumbPageUrl: stripData.nextUrl,
       initialShowkey: getInlineShowkey() || htmlParsed.showkey,
     });

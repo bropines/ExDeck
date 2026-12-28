@@ -1,3 +1,6 @@
+import { button } from '@/ui/kit';
+import { gallerySource } from './gallerySource';
+import { openFolderPanel, closeFolderPanel } from './folderPanel';
 import { onStoredChange } from '@/core/storage';
 import { archiveQueueButton } from './archiveQueue';
 import { deviceSettings } from './readerDevice';
@@ -99,8 +102,11 @@ function mountGalleryDetail(ctx: ModuleContext): void {
   if (!galleryInfo) return;
 
   let resolver: GalleryResolver | null = null;
+  let cacheEnabled: boolean | undefined;
   const getResolver = (): GalleryResolver => {
-    if (resolver) return resolver;
+    const cacheImages=loadReaderSettings().cacheImages;
+    if (resolver && cacheImages===cacheEnabled) return resolver;
+    cacheEnabled=cacheImages;
     const pages = extractThumbEntriesFromDoc(document, location.href);
     const totalPages = extractTotalPagesFromDoc(document);
     const nextThumbPageUrl = extractNextThumbPageUrl(document, location.href);
@@ -110,7 +116,7 @@ function mountGalleryDetail(ctx: ModuleContext): void {
       pages,
       totalPages,
       nextThumbPageUrl,
-      cacheImages: loadReaderSettings().cacheImages,
+      cacheImages,
     });
     return resolver;
   };
@@ -168,9 +174,11 @@ function mountGalleryDetail(ctx: ModuleContext): void {
     });
 
     const queue=archiveQueueButton(()=>new Set([galleryInfo.key]));
+    const folder=button({label:t('reader.downloadFolder'),variant:'outline',size:'sm'});
+    folder.onclick=()=>openFolderPanel(gallerySource(getResolver()));
     targetHost.append(btn);
-    (document.querySelector('.ehx-hero-head-meta')??targetHost).append(queue.button);
-    ctx.onCleanup(() => {btn.remove();queue.cancel();queue.button.remove()});
+    (document.querySelector('.ehx-hero-head-meta')??targetHost).append(folder,queue.button);
+    ctx.onCleanup(() => {btn.remove();folder.remove();closeFolderPanel();queue.cancel();queue.button.remove()});
   }
 
   // Intercept thumbnail clicks on #gdt when enabled

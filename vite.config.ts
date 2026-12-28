@@ -34,6 +34,8 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @grant        GM_setClipboard
 // @grant        GM_xmlhttpRequest
 // @grant        GM_cookie
+// @connect      hath.network
+// @connect      ehgt.org
 // @connect      forums.e-hentai.org
 // @connect      exhentai.org
 // @connect      e-hentai.org

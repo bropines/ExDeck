@@ -1,3 +1,4 @@
+import { loadReaderSettings } from './settings';
 import { queuedRequest, triggerRateLimitCooldown, RateLimitError } from '@/core/queue';
 
 const DB_NAME = 'ehx-reader-cache';
@@ -191,12 +192,11 @@ export async function getCachedPageUrl(key: string): Promise<string | null> {
           return;
         }
         if (Date.now() - rec.cachedAt > BLOB_TTL_MS) {
-          store.delete(key);
+          void updateIndex(db,key);
           resolve(null);
           return;
         }
-        rec.lastUsed = Date.now();
-        store.put(rec);
+        void updateIndex(db,key,true);
         resolve(registerObjectUrl(key, rec.blob, rec.cachedAt));
       };
       getReq.onerror = () => resolve(null);
@@ -234,56 +234,106 @@ export async function fetchImageAsBlob(url: string, signal?:AbortSignal): Promis
   return blob;
 }
 
-async function pruneDb(db: IDBDatabase): Promise<void> {
-  return new Promise<void>((resolve) => {
+
+type PageInfo = Omit<CachedBlobRecord, 'blob'>;
+const INDEX_KEY = '@pages';
+
+// Keep the index and blobs in one transaction. Rebuild once for 2.4 caches,
+// without requiring users to close other tabs for an IDB schema upgrade.
+async function updateIndex(db: IDBDatabase, change?: CachedBlobRecord | string, touch = false): Promise<PageInfo[]> {
+  const limit = loadReaderSettings().cacheSizeMB * 1024 * 1024;
+  return new Promise(resolve => {
+    let result: PageInfo[] = [];
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => resolve([]);
       const store = tx.objectStore(STORE_NAME);
-      const req = store.getAll();
-      req.onsuccess = () => {
-        const all = (req.result as CachedBlobRecord[] | undefined) ?? [];
+      function apply(records: PageInfo[], rebuild=false) {
         const now = Date.now();
-        let totalBytes = 0;
-        const alive: CachedBlobRecord[] = [];
-        for (const rec of all) {
-          if (!rec.blob || now - rec.cachedAt > BLOB_TTL_MS) {
-            store.delete(rec.key);
-            revokeObjectUrl(rec.key);
-          } else {
-            totalBytes += rec.size || rec.blob.size || 0;
-            alive.push(rec);
+        const key = typeof change === 'string' ? change : change?.key;
+        let dirty = rebuild || !!change;
+        let size = 0;
+        for (const info of records) {
+          if (info.key === key && !touch) continue;
+          if (now - info.cachedAt > BLOB_TTL_MS) {
+            store.delete(info.key);
+            dirty = true;
+            continue;
+          }
+          if (touch && info.key === key) info.lastUsed = now;
+          result.push(info);
+          size += info.size;
+        }
+        if (typeof change === 'object') {
+          if (change.size <= limit) {
+            store.put(change);
+            const {key,size:bytes,cachedAt,lastUsed} = change;
+            result.push({key,size:bytes,cachedAt,lastUsed});
+            size += bytes;
+          } else store.delete(change.key);
+        } else if (change && !touch) store.delete(change);
+        if (size > limit) {
+          dirty = true;
+          result.sort((a,b) => a.lastUsed - b.lastUsed);
+          while (size > limit && result.length) {
+            const oldest = result.shift()!;
+            store.delete(oldest.key);
+            size -= oldest.size;
           }
         }
-        alive.sort((a, b) => (a.lastUsed || 0) - (b.lastUsed || 0));
-        while (
-          alive.length > MAX_CACHE_ENTRIES ||
-          totalBytes > MAX_CACHE_BYTES
-        ) {
-          const oldest = alive.shift();
-          if (!oldest) break;
-          totalBytes -= oldest.size || oldest.blob.size || 0;
-          store.delete(oldest.key);
-          revokeObjectUrl(oldest.key);
-        }
-        resolve();
+        if (dirty) store.put({key:INDEX_KEY,records:result});
+      }
+      const index = store.get(INDEX_KEY);
+      index.onsuccess = () => {
+        if (Array.isArray(index.result?.records)) return apply(index.result.records);
+        const all = store.getAll();
+        all.onsuccess = () => apply((all.result as CachedBlobRecord[])
+          .filter(r => isImageBlob(r.blob))
+          .map(({key,size,cachedAt,lastUsed})=>({key,size,cachedAt,lastUsed})), true);
       };
-      req.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
+    } catch { resolve([]); }
   });
+}
+
+// A memory hit can outlive disk eviction or a change in cache settings.
+export async function persistActivePage(key:string):Promise<void> {
+  const active = objectUrls.get(key);
+  if (!active) return;
+  const db = await openDb();
+  if (!db || objectUrls.get(key) !== active) return;
+  const exists = await new Promise<boolean>(resolve=>{
+    const req=db.transaction(STORE_NAME).objectStore(STORE_NAME).getKey(key);
+    req.onsuccess=()=>resolve(!!req.result);
+    req.onerror=()=>resolve(false);
+  });
+  if (!exists && objectUrls.get(key) === active)
+    await updateIndex(db,{key,blob:active.blob,size:active.size,cachedAt:active.cachedAt,lastUsed:Date.now()});
+}
+
+export async function pruneReaderCache():Promise<void> {
+  const db = await openDb();
+  if (db) await updateIndex(db);
+}
+
+export async function cachedGalleryPages(gid:number):Promise<number[]> {
+  const db = await openDb();
+  if (!db) return [];
+  const prefix = gid + ':';
+  return (await updateIndex(db)).filter(r => r.key.startsWith(prefix))
+    .map(r => Number(r.key.split(':')[1]));
 }
 
 // Render and persist a single queued download. Memory URLs are bounded even
 // when the user has disabled the persistent cache.
 export function cachePageImage(key: string, url: string, persist: boolean): Promise<string> {
-  const active = activePageUrl(key);
-  if (active) return Promise.resolve(active);
   const existing = inFlightCacheWrites.get(key);
   if (existing) return existing;
+  const active = activePageUrl(key);
+  if (active) return Promise.resolve(active);
 
   const task = fetchImageAsBlob(url).then(async (blob): Promise<string> => {
-    const db = persist && blob.size <= 15 * 1024 * 1024 ? await openDb() : null;
+    const db = persist ? await openDb() : null;
     if (inFlightCacheWrites.get(key) !== task) throw new Error('Page cache invalidated');
     const now = Date.now();
     const src = registerObjectUrl(key, blob, now);
@@ -297,19 +347,7 @@ export function cachePageImage(key: string, url: string, persist: boolean): Prom
       lastUsed: now,
     };
 
-    await new Promise<void>((resolve) => {
-      try {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put(record);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-        tx.onabort = () => resolve();
-      } catch {
-        resolve();
-      }
-    });
-
-    await pruneDb(db);
+    await updateIndex(db, record);
     return src;
   }).finally(() => {
     if (inFlightCacheWrites.get(key) === task) inFlightCacheWrites.delete(key);
@@ -324,39 +362,13 @@ export async function evictCachedPage(key: string): Promise<void> {
   revokeObjectUrl(key);
   const db = await openDb();
   if (!db) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  await updateIndex(db,key);
 }
 
 export async function getReaderCacheStats(): Promise<ReaderCacheStats> {
   const db = await openDb();
-  if (!db) return { count: 0, bytes: 0 };
-
-  return new Promise<ReaderCacheStats>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => {
-        const all = (req.result as CachedBlobRecord[] | undefined) ?? [];
-        let bytes = 0;
-        for (const rec of all) {
-          bytes += rec.size || rec.blob?.size || 0;
-        }
-        resolve({ count: all.length, bytes });
-      };
-      req.onerror = () => resolve({ count: 0, bytes: 0 });
-    } catch {
-      resolve({ count: 0, bytes: 0 });
-    }
-  });
+  const records = db ? await updateIndex(db) : [];
+  return { count: records.length, bytes: records.reduce((sum,r)=>sum+r.size,0) };
 }
 
 export async function clearReaderImageCache(): Promise<void> {

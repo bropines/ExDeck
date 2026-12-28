@@ -1,3 +1,6 @@
+import { gallerySource } from './gallerySource';
+import { mountAutoCache } from './autoCache';
+import { openFolderPanel, isFolderPanelOpen, closeFolderPanel } from './folderPanel';
 import {
   RateLimitError,
   getRateLimitProfile,
@@ -498,6 +501,12 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   const { resolver, galleryKey, settings } = opts;
   if (resolver.pages.length === 0) return;
 
+  let autoCache: ReturnType<typeof mountAutoCache> | undefined;
+  const source = galleryKey ? gallerySource(resolver, () => {
+    if (disposed) return;
+    syncItemsWithResolver();
+    if (scrollBuilt) appendScrollSlots();
+  }) : null;
   const device=deviceSettings();
   const orientationMode = ():ReaderViewMode => {
     const mode=device[orientationKey()];
@@ -581,6 +590,11 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
   let editor: ReturnType<typeof openLensEditor> | undefined;
   // The lightbox swallows keydown events during window capture, before the textarea.
   const editorKeys = (ev: KeyboardEvent) => {
+    if (isFolderPanelOpen() && !ev.isComposing) {
+      ev.stopImmediatePropagation();
+      if (ev.key==='Escape') {ev.preventDefault();closeFolderPanel()}
+      return;
+    }
     if (!editor?.dialog.open || ev.isComposing) return;
     ev.stopImmediatePropagation();
     if (ev.key === 'Escape' || ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter')) {
@@ -640,6 +654,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
 
   const scheduleProgress = (pageNumber: number): void => {
     if (!galleryKey || pageNumber <= 0) return;
+    autoCache?.go(pageNumber);
     if (progressTimer !== null) clearTimeout(progressTimer);
     progressTimer = setTimeout(() => {
       progressTimer = null;
@@ -1203,6 +1218,8 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     box?.pause();
     const wasAutoLong = settings.autoLongPages;
     controlsBtn.setAttribute('aria-expanded', 'true');
+    const folder=button({label:t('reader.downloadFolder'),variant:'outline',size:'sm'});
+    folder.onclick=()=>{if(source) openFolderPanel(source)};
     const archive=archivePanel(resolver,rtl,ru,()=>{
       if(disposed) return;
       syncItemsWithResolver();
@@ -1235,7 +1252,7 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
     const gif=button({label:(ru?'Следующий GIF':'Next GIF')+' · #'+resolver.pages[gifIndex]?.page,
       variant:'outline',size:'sm',onClick:()=>{panel?.close();jump(gifIndex)}});
     panel = readingPanel({
-      extras:[...(gifIndex<0?[]:[gif]),display,archive.panel,clients],
+      extras:[...(gifIndex<0?[]:[gif]),display,...(source?[folder]:[]),archive.panel,clients],
       root, trigger:controlsBtn, settings, start:toggleAuto,
       chapters:commentChapters(resolver.pages, resolver.getTotalPages()),
       jump,
@@ -1521,6 +1538,10 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       if(root) {
         root.classList.add('ehx-reader-window');
         root.append(filename);
+        if (source && settings.autoCache && settings.cacheImages) {
+          autoCache=mountAutoCache(root,source,settings.cacheAhead);
+          autoCache.go(resolver.pages[clampedStart]!.page);
+        }
         holdLoupe(root,handle.view()?.canvas,device,signal);
       }
       let orientation=orientationKey();
@@ -1709,12 +1730,14 @@ export function openGalleryLightbox(opts: OpenGalleryLightboxOptions): void {
       const entry = item.data ?? resolver.pages[idx];
       syncLinks(entry);
       void composeDisplay(idx, img);
-      resolver.prefetchNext(idx, settings.prefetchNext, (nextIdx, resolved) => {
+      resolver.prefetchNext(idx, !autoCache && settings.prefetchNext, (nextIdx, resolved) => {
         items[nextIdx] = toLightboxItem(resolved);
       });
     },
     onClose: () => {
       disposed = true;
+      autoCache?.destroy();
+      closeFolderPanel();
       window.removeEventListener('keydown', editorKeys, true);
       editor?.dialog.close();
       auto.stop();

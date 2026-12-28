@@ -1,7 +1,8 @@
 import { EN, type UiKey } from './en';
 import { RU } from './ru';
 
-const normalize = (text: string) => text.trim().toLowerCase().replace(/ё/g, 'е');
+const normalize = (text: string) => text.trim().toLowerCase()
+  .replace(/ё/g, 'е').replace(/кеш/g, 'кэш').replace(/auto[- ]cache/g, 'autocache');
 
 /** Match labels in either locale without changing the displayed language. */
 export function settingsMatcher(query: string): (label: string) => boolean {

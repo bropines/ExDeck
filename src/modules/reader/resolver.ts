@@ -197,7 +197,7 @@ export function createGalleryResolver(init: GalleryResolverInit): GalleryResolve
         return resolved;
       }
       entry.filename ??= extractFilename(getGallerySessionCache(entry.gid).pages.get(entry.page)?.resolvedSrc ?? url);
-      if (url.startsWith('blob:') || (!forceNl && init.pages[index]?.resolvedSrc === url)) {
+      if (url.startsWith('blob:')) {
         return entry;
       }
       // Never expose a remote src to the lightbox while downloading the blob.
