@@ -17,6 +17,13 @@ Modular Tampermonkey userscript suite & UI overhaul for ExHentai / E-Hentai buil
 3. Optional: install the companion **[Stylus No-Flash Preload UserStyle](https://github.com/bropines/ExDeck/releases/latest/download/ehx-preload.user.css)** to eliminate the unstyled flash before Tampermonkey injects.
 4. Optional: enable **Allow in Incognito** in Tampermonkey settings to sync credentials, visited history, filters, and tag bookmarks across normal and incognito windows.
 
+## What's new in 2.5.3
+
+- Translate individual news posts and changelog entries on demand. The button uses the same language and providers as comment translation. Show the original again without losing your place.
+- Expanded Russian coverage for settings, My Tags, reports, account limits, donations, Hentai@Home, perks, exchanges, credit history, rankings and bounties.
+- Search perks and log entries in English or Russian. Use the segmented bounty sorter to compare rewards on the current page or restore the original order.
+- Redesigned perk details for wide and narrow screens. Settings show a clearer Apply button while keeping the original submission value.
+
 ## What's new in 2.5.2
 
 - Choose the site language separately from the ExDeck interface in General. Keep the original site, follow ExDeck, or select Russian. Category names, gallery titles and tag values stay unchanged. The userscript manager installs the matching Russian JSON dictionary with each release.

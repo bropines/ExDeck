@@ -31,7 +31,8 @@ interface Order {
 export function parseOrder(cells: string[]): Order | null {
   if (cells.length !== 3 || cells[1]?.trim() !== '@') return null;
   const amount = cells[0]?.trim().match(/^(\d{1,3}(?:,\d{3})+|\d+)\s+(Hath|kGP)$/i);
-  const quote = cells[2]?.trim().match(/^(\d{1,3}(?:,\d{3})+|\d+)\s+Credits?$/i);
+  // Soft navigation can restore an order book that was already localized.
+  const quote = cells[2]?.trim().match(/^(\d{1,3}(?:,\d{3})+|\d+)\s+(?:Credits?|кр\.)$/i);
   if (!amount?.[1] || !quote?.[1]) return null;
   const quantity = Number(amount[1].replaceAll(',', ''));
   const price = Number(quote[1].replaceAll(',', ''));
@@ -67,8 +68,8 @@ function readBook(table: HTMLTableElement) {
     if (node instanceof Element && node.matches('table, :has(table)')) break;
     heading = (node.textContent ?? '') + ' ' + heading;
   }
-  const side: Side | null = /\bBid\s*\(Buyers\)/i.test(heading) ? 'bid'
-    : /\bAsk\s*\(Sellers\)/i.test(heading) ? 'ask' : null;
+  const side: Side | null = /\bBid\s*\(Buyers\)|^\s*Покупка\s*$/i.test(heading) ? 'bid'
+    : /\bAsk\s*\(Sellers\)|^\s*Продажа\s*$/i.test(heading) ? 'ask' : null;
   if (!side) return null;
   const stats = marketStats(orders, side);
   if (!stats) return null;

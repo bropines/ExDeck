@@ -32,7 +32,7 @@ function karmaTotal(table: HTMLTableElement, bar: HTMLElement, ru: boolean) {
 
 function perkFamily(name: string) {
   if (/^(More Thumbs|Thumbs Up|All Thumbs)$/.test(name)) return 'Thumbs';
-  if (/^(More|Lots of|Too Many) Pages$/.test(name)) return 'Pages';
+  if (/^(More|Lots of|Too Many) Pages$/.test(name)) return 'Page limits';
   return name.replace(/ (?:[IVX]+|Mk\.\d+)$/, '');
 }
 
@@ -222,7 +222,13 @@ export function enhanceRecords(root: ParentNode, path: string): () => void {
     let visible = 0;
     let previous: string | undefined;
     for (const { row, date, text, group, delta } of records) {
-      const show = (!selected || selected === group) && terms.every(term => text.includes(term));
+      // The site locale module runs after indexing. Match both the original and the
+      // current, possibly translated, text without forcing a layout on each key.
+      const family = perks && search.value
+        ? row.parentElement?.previousElementSibling?.querySelector('strong')?.textContent ?? '' : '';
+      const visibleText = search.value ? (family + ' ' + row.textContent).toLowerCase() : '';
+      const show = (!selected || selected === group) &&
+        terms.every(term => text.includes(term) || visibleText.includes(term));
       row.toggleAttribute('data-ehx-filtered', !show);
       row.toggleAttribute('data-ehx-new-day', show && !!date && !!previous && previous !== date);
       if (!show) continue;

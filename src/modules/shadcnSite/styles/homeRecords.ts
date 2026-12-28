@@ -146,18 +146,12 @@ table[data-ehx-records]:not([data-ehx-records=perks]) tr[data-ehx-group] > td:nt
   color: var(--ehx-delta, var(--ehx-foreground)) !important;
 }
 table[data-ehx-records] td > div { max-width: 100% !important; width: auto !important; white-space: normal !important; }
-table[data-ehx-records=perks] .ehx-perk-details tr > :first-child { font-weight: 600; }
-table[data-ehx-records=perks] .ehx-perk-details tr > :last-child { text-align: right !important; font-weight: 600; }
-@media (min-width: 681px) {
-  table[data-ehx-records=perks] .ehx-perk-details tr > :first-child { width: 20% !important; }
-  table[data-ehx-records=perks] .ehx-perk-details tr > :last-child { width: 132px !important; }
-}
 table[data-ehx-records=perks] td:nth-child(2) > span,
 .ehx-perk-status { color: var(--ehx-muted-foreground) !important; font-size: 12px; font-weight: 400; }
 table[data-ehx-records=perks] tr[data-ehx-group=owned] td:last-child {
   color: var(--ehx-status-good) !important;
 }
-table[data-ehx-records=perks] input[type=submit] { margin: 5px 0 0 !important; min-height: 26px; }
+
 @media (max-width: 680px) {
   .ehx-record-tools input[type=search] { max-width: none; }
   table[data-ehx-records], table[data-ehx-records] tbody { display: block; box-sizing: border-box; }
@@ -179,9 +173,7 @@ table[data-ehx-records=perks] input[type=submit] { margin: 5px 0 0 !important; m
     white-space: normal !important;
     background: transparent !important;
   }
-  table[data-ehx-records]:not([data-ehx-records=perks]) td:nth-child(n+3),
-  table[data-ehx-records=perks] td:nth-child(2) { grid-column: 1 / -1; }
-  table[data-ehx-records=perks] .ehx-perk-details td:last-child { grid-column: 2; grid-row: 1; }
+  table[data-ehx-records]:not([data-ehx-records=perks]) td:nth-child(n+3) { grid-column: 1 / -1; }
 }
 table[data-ehx-records=perks] {
   max-width:100% !important;
@@ -258,8 +250,7 @@ table[data-ehx-records=perks] > .ehx-perk-card > tr:has(td) > td:nth-child(n) {
 }
 .ehx-perk-card button[aria-expanded=true]::after { transform: rotate(225deg); }
 table[data-ehx-records=perks] > .ehx-perk-details {
-  display: table;
-  table-layout: fixed;
+  display: block;
   width: 100%;
   box-sizing: border-box;
   grid-column: 1 / -1;
@@ -267,11 +258,70 @@ table[data-ehx-records=perks] > .ehx-perk-details {
   border-radius: var(--ehx-radius);
   overflow: hidden;
 }
+table[data-ehx-records=perks] .ehx-perk-details tr:not([data-ehx-filtered]) {
+  display:grid;
+  grid-template-columns: minmax(120px, 18%) minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px 18px;
+  padding:12px 16px;
+  background:var(--ehx-record-fill);
+}
+table[data-ehx-records=perks] .ehx-perk-details tr + tr {
+  border-top:1px solid var(--ehx-border);
+}
+table[data-ehx-records=perks] .ehx-perk-details tr:only-child {
+  grid-template-columns:minmax(0,1fr) auto;
+}
+table[data-ehx-records=perks] .ehx-perk-details tr:only-child > td:first-child {
+  display:none !important;
+}
+table[data-ehx-records=perks] .ehx-perk-details tr > td:nth-child(n) {
+  display:block;
+  min-width:0;
+  width:auto !important;
+  padding:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  line-height:1.55;
+}
+table[data-ehx-records=perks] .ehx-perk-details tr > td:nth-child(2) span {
+  font-size:12px !important;
+  font-weight:400 !important;
+}
+table[data-ehx-records=perks] .ehx-perk-details tr > td:last-child:nth-child(n) {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:12px;
+  white-space:nowrap !important;
+  font-weight:600;
+}
+.ehx-perk-details td:last-child > br { display:none; }
+.ehx-perk-details [name=purchase] {
+  margin:0 !important;
+  min-height:32px;
+  min-width:90px;
+  border:1px solid var(--ehx-control-border) !important;
+  border-radius:var(--ehx-radius);
+}
+.ehx-perk-details [name=purchase]:disabled {
+  opacity:1 !important;
+  color:var(--ehx-muted-foreground) !important;
+  background:var(--ehx-layer-1) !important;
+  cursor:not-allowed;
+}
 @media (max-width: 880px) {
   table[data-ehx-records=perks] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
-  table[data-ehx-records=perks] > .ehx-perk-details { display: block; }
+  table[data-ehx-records=perks] .ehx-perk-details tr:not([data-ehx-filtered]) {
+    grid-template-columns:minmax(0,1fr);
+    padding:12px;
+  }
+  table[data-ehx-records=perks] .ehx-perk-details tr > td:last-child:nth-child(n) {
+    justify-content:space-between;
+    flex-wrap:wrap;
+  }
 }
 @media (max-width: 520px) {
   table[data-ehx-records=perks] { grid-template-columns: minmax(0, 1fr); gap: 7px; }

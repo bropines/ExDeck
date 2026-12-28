@@ -57,7 +57,7 @@ export function readPortal(html: string, base: URL, submit?: (request: Request) 
       return;
     }
     const out = document.createElement(tags.has(node.localName) ? node.localName : 'div');
-    if (base.pathname === '/bounty.php' && /^(b|t|b1|b2|d|x|c|a|g|h)$/.test(node.id)) out.id = node.id;
+    if (base.pathname === '/bounty.php' && /^(s|b|t|b1|b2|d|x|c|a|g|h)$/.test(node.id)) out.id = node.id;
     if (base.pathname === '/news.php' && node instanceof HTMLSpanElement && node.style.color === 'rgb(255, 0, 0)') out.dataset.ehxTone = 'bad';
     if (node.id === 'lb') out.className = 'ehx-portal-links';
     if (base.pathname === '/stats.php' && node.matches('h1#gn')) out.className = 'ehx-report-title';
@@ -75,7 +75,7 @@ export function readPortal(html: string, base: URL, submit?: (request: Request) 
       const color = (node as HTMLElement).style.color;
       if (color === 'red' || color === 'green') out.dataset.ehxTone = color === 'red' ? 'bad' : 'good';
     }
-    if (/^(newsouter|newsinner|hathstats|graphs|historytable|hct|tdon|coinselector|douter|bal|currate|adon|rateinfo)$/.test(node.id)) out.id = node.id;
+    if (/^(newsouter|newsinner|sdon|aas_slottype|hathstats|graphs|historytable|hct|tdon|coinselector|douter|bal|currate|adon|rateinfo)$/.test(node.id)) out.id = node.id;
     for (const attr of ['rowspan','colspan']) {
       const value = node.getAttribute(attr);
       if (value && /^\d{1,2}$/.test(value)) out.setAttribute(attr, value);

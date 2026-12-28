@@ -1,3 +1,6 @@
+import { profileText } from './profile';
+import { orderText } from './orders';
+import { perkText } from './perks';
 import { siteLabels } from '@/i18n/russian';
 
 const entries = new Map<string,string>();
@@ -24,10 +27,10 @@ function commentStamp(key: string) {
 
 /** Translate whole UI labels only. Never substitute individual words in prose. */
 export function translateLabel(source: string): string {
-  if (!source || source.length > 512 || !/[a-z]/i.test(source)) return source;
+  if (!source || source.length > 2048 || !/[a-z]/i.test(source)) return source;
   const text = source.trim();
   const key = normalize(text);
-  let translated = entries.get(key);
+  let translated = entries.get(key) ?? profileText(text) ?? orderText(text) ?? perkText(text);
   if (!translated) {
     const parts = /^(\[|←\s*|<<\s*|<\s*)?(.+?)(\s*(?:\]|:|↗|>>?|…|\(\d[\d,]*\)))?$/u.exec(text);
     if (parts) {
@@ -36,6 +39,16 @@ export function translateLabel(source: string): string {
     }
   }
   if (!translated) {
+    const posted = /^posted [a-z]+, (\d{1,2})(?:st|nd|rd|th) of ([a-z]+) (\d{4}), (\d{2}:\d{2}) utc$/.exec(key);
+    if (posted && monthNames.has(posted[2]!)) {
+      translated = 'Опубликовано ' + posted[1] + ' ' + monthNames.get(posted[2]!) + ' ' + posted[3] + ', ' + posted[4] + ' UTC';
+    }
+    const discussion = /^show ([\d,]+) comments?$/.exec(key);
+    if (discussion) translated = 'Комментарии · ' + discussion[1];
+    const results = /^(\d+) results?$/.exec(key);
+    if (results) translated = results[1] + ' на странице';
+    const cap = /^\(capped to ([\d,]+)\)$/.exec(key);
+    if (cap) translated = '(лимит ' + cap[1] + ')';
     const images = /^showing ([\d,]+)\s*[-–]\s*([\d,]+) of ([\d,]+) images$/i.exec(key);
     if (images) translated = 'Изображения ' + images[1] + '–' + images[2] + ' из ' + images[3];
     const found = /^found (about )?([\d,]+) results?\.?(?: filtered ([\d,]+) galler(?:y|ies) from this page\.?)?$/i.exec(key);

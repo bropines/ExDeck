@@ -61,8 +61,16 @@ function applyReveal(): void {
   clearTimers();
   const root = document.documentElement;
   if (!root) return;
+  const initialReveal = root.hasAttribute(CLOAK_ATTR);
   root.removeAttribute(CLOAK_ATTR);
   root.setAttribute(READY_ATTR, '');
+  // The native bounty script targets a missing #focusme during parsing.
+  // Wait for the search field to become visible and never steal existing focus.
+  if (initialReveal && document.location?.pathname === '/bounty.php' && !document.location.hash &&
+      document.activeElement === document.body && !document.getElementById('focusme') &&
+      window.matchMedia('(pointer: fine)').matches) {
+    document.querySelector<HTMLInputElement>('#searchform input[name=search]')?.focus({ preventScroll:true });
+  }
   cleanupStyleTimer = setTimeout(() => {
     cleanupStyleTimer = null;
     document.getElementById(CLOAK_STYLE_ID)?.remove();

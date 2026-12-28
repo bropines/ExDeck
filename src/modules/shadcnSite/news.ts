@@ -1,3 +1,4 @@
+import { articleText, newsTranslation } from './newsTranslation';
 import { resolveLang } from '@/i18n';
 
 function category(item: Element) {
@@ -27,8 +28,7 @@ function choices(items: [string, string][], name: string, onSelect: (key: string
 
 function excerpt(body: Element, ru: boolean, undo: (() => void)[]) {
   // Superseded announcements must not look current in the plain-text excerpt.
-  const text = [...body.childNodes].map(n => n instanceof Element && n.matches('strike,s,del,br') ? ' ' : n.textContent).join('')
-    .replace(/\s+/g, ' ').trim();
+  const text = articleText(body).replace(/\s+/g, ' ');
   if (text.length <= 480) return;
   const preview = document.createElement('div');
   preview.className = 'ehx-news-preview';
@@ -116,7 +116,16 @@ export function enhanceNews(root: ParentNode): () => void {
   const feed = sidebar.nextElementSibling;
   const status = sidebar.querySelector('.ehx-news-status, .ehx-news-warning')?.closest('.nwo');
   const changes = sidebar.querySelector('.ehx-news-change')?.closest('.nwo');
-  if (table && feed && status && changes && status !== changes && feed.querySelector('.newstable')) {
+  // Translating an article must also work if the status or changelog panel is missing.
+  const posts = [...(feed?.querySelectorAll('.newstable') ?? [])].map(item => ({ item, type: category(item) }));
+  for (const { item } of posts) {
+    const body = item.querySelector('.newstext');
+    if (body) {
+      excerpt(body, ru, undo);
+      undo.push(newsTranslation(body));
+    }
+  }
+  if (table && feed && status && changes && status !== changes && posts.length) {
     const archive = feed.querySelector('a[href*="showforum=2"]')?.parentElement;
     if (archive && !archive.closest('.newstable')) {
       archive.classList.add('ehx-news-archive');
@@ -128,11 +137,6 @@ export function enhanceNews(root: ParentNode): () => void {
         undo.push(() => { child.data = original; });
       }
     }
-    const posts = [...feed.querySelectorAll('.newstable')].map(item => ({ item, type: category(item) }));
-    for (const { item } of posts) {
-      const body = item.querySelector('.newstext');
-      if (body) excerpt(body, ru, undo);
-    }
     const entries = [...changes.querySelectorAll('.ehx-news-change')];
     for (const entry of entries) {
       const copy = document.createElement('div');
@@ -140,6 +144,7 @@ export function enhanceNews(root: ParentNode): () => void {
       copy.append(...[...entry.childNodes].slice(1));
       entry.append(copy);
       excerpt(copy, ru, undo);
+      undo.push(newsTranslation(copy));
       undo.push(() => copy.replaceWith(...copy.childNodes));
     }
     batchChanges(entries, ru, undo);

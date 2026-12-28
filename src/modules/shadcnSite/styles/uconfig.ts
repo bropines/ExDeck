@@ -497,7 +497,19 @@ input[name="ry"] {
   box-shadow: var(--ehx-shadow);
 }
 
-#apply input[type="submit"] {
+body #apply {
+  padding: 6px !important;
+  box-sizing: border-box;
+  background: var(--ehx-layer-3) !important;
+  border: 1px solid var(--ehx-control-border) !important;
+  box-shadow: 0 4px 16px #0006;
+}
+body #apply :is(input,button)[type="submit"] {
+  width: auto !important;
+  min-width: 108px;
+  min-height: 36px;
+  border-radius: var(--ehx-radius);
+  cursor: pointer;
   background-color: var(--ehx-primary);
   color: var(--ehx-primary-foreground);
   border-color: var(--ehx-primary);

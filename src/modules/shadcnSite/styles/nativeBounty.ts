@@ -5,7 +5,7 @@ export const NATIVE_BOUNTY_CSS = `
 }
 #b.stuffbox[data-ehx-native-bounty] > h1 {
   border: none !important;
-  text-align: left !important;
+  text-align: center !important;
   padding: 2px 6px !important;
   font-size: 19px !important;
 }
@@ -64,6 +64,13 @@ export const NATIVE_BOUNTY_CSS = `
   height: clamp(122px, 20vh, 220px);
   min-height: 100px;
   line-height: 1.55;
+}
+#b.stuffbox[data-ehx-native-bounty] form tr:has(input[name="btitle"]) {
+  align-items:center;
+}
+#b.stuffbox[data-ehx-native-bounty] form td.r > input#t[name="btitle"] {
+  width:100% !important; min-width:0 !important; box-sizing:border-box;
+  height:44px !important; padding:0 14px !important; font-size:15px !important;
 }
 .ehx-bounty-count {
   display: block;
@@ -131,6 +138,10 @@ export const NATIVE_BOUNTY_CSS = `
   gap: 8px;
 }
 #b.stuffbox[data-ehx-native-bounty] form td.b p { margin: 0; }
+#b.stuffbox[data-ehx-native-bounty] td.b .ehx-submit-caption {
+  margin-left:auto;
+  color:var(--ehx-primary-foreground);
+}
 #b.stuffbox[data-ehx-native-bounty] form input[type="submit"] {
   margin-left: auto;
   padding: 8px 18px;
@@ -144,7 +155,7 @@ export const NATIVE_BOUNTY_CSS = `
     gap: 8px;
     padding: 10px;
   }
-  #b.stuffbox[data-ehx-native-bounty] form input[type="submit"] {
+  #b.stuffbox[data-ehx-native-bounty] form :is(input[type="submit"],.ehx-submit-caption) {
     width: 100%;
   }
 }

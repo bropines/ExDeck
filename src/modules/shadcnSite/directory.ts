@@ -1,3 +1,4 @@
+import { bountyTranslation } from './newsTranslation';
 import { resolveLang } from '@/i18n';
 import { enableBountySort } from './bountySort';
 
@@ -72,7 +73,11 @@ export function enhanceDirectory(root: ParentNode, url: URL): Cleanup {
   if (path === '/toplist.php') {
     const groups = Array.from(root.querySelectorAll<HTMLElement>('.ido > div:has(> .tdo)'));
     if (groups.length > 1) {
-      tabs(groups,groups.map(el => el.querySelector('h2')?.textContent?.replace(/ Toplists$/i,'') ?? ''),undo);
+      tabs(groups,groups.map(el => {
+        const title = el.querySelector('h2')?.textContent.trim().replace(/ Toplists$/i,'') ?? '';
+        // Avoid the singular uploader metadata caption on the leaderboard.
+        return title === 'Uploader' ? 'Uploaders' : title === 'Gallery' ? 'Galleries' : title;
+      }),undo);
     }
     for (const group of groups) {
       const cls = group.getAttribute('class');
@@ -109,6 +114,11 @@ export function enhanceDirectory(root: ParentNode, url: URL): Cleanup {
       description.after(toggle);
       undo.push(()=>{toggle.remove();description.removeAttribute('data-ehx-short');});
     }
+    if (description) {
+      const title = root.querySelector('#b.stuffbox > h1');
+      if (title) undo.push(bountyTranslation(title, ru ? 'Название заказа' : 'Bounty title'));
+      undo.push(bountyTranslation(description, ru ? 'Описание заказа' : 'Bounty description'));
+    }
     // The bounty directory already has server-side pagination. Only split detail tables.
     for (const table of root.querySelectorAll<HTMLTableElement>('#b.stuffbox #c table')) {
       paginate(table,undo);
@@ -120,7 +130,11 @@ export function enhanceDirectory(root: ParentNode, url: URL): Cleanup {
         if (!cover || !info) continue;
         const marker = document.createComment('cover');
         cover.before(marker);
-        info.prepend(cover);
+        const content = document.createElement('div');
+        content.className = 'ehx-order-info';
+        content.append(...info.childNodes);
+        info.append(cover, content);
+        undo.push(() => content.replaceWith(...content.childNodes));
         undo.push(()=>marker.replaceWith(cover));
       }
     }
